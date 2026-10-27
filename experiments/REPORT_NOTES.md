@@ -96,6 +96,19 @@ trajectory (the within-week volume group is only the 3rd-5th group and never pas
 - E0054: same search on the E0046 features (running); E0055: E0031's best parameters on the E0046 features, 3 seeds.
 
 ## 5. Model interpretation
+(tools/interpret.py E0046: LightGBM trained on the 2021 fold's training rows, SHAP = LightGBM pred_contrib on 300k
+validation rows of 2021; outputs in experiments/E0046_lgbm_mix_sys_econ/interpret/)
+- SHAP share by feature group: base 34 %, econ 24 %, sys_econ 15 %, wv_all 12 %, sys 4 %, mix_econ 4 %, mix 4 %,
+  constraints 2 %. Top features: unit_id, in_run_value (margin sum of the current run over the intake threshold x
+  p_max / start cost), sys_run_value (same over the Totak-Vinjevatn threshold), mix20_m, p_div_wve, p_z_wk.
+  Start-cost economics of contiguous runs above the threshold dominate; Tokke and Vinje units use sys_run_value as
+  their 2nd-3rd feature, the plants far from the Tokke-Vinje cascade (Byrte, Vesle Kjela) use their own intake.
+- Single-feature PDPs are flat (pdp.png): the margins are redundant, moving one alone changes little. A price-shift
+  curve (price_shift.png: constant added to all hourly prices, all features rebuilt) shows a smooth increasing
+  response for every unit; Vesle Kjela commits first, Kjela last, Tokke G1 > G3 > G4 > G2 and Vinje G1 > G2 > G3
+  reproduce the start order seen in the labels.
+- Oracle decomposition (E0046 OOF): with the true weekly ON count per unit and the model's hour ranking AUC would be
+  0.9936; with the model's weekly level and perfect timing 0.9603. The remaining error is mainly the weekly level.
 
 ## 6. Ensembling and final selection
 

@@ -123,7 +123,8 @@ def main():
     fig, ax = plt.subplots(figsize=(7, 4.5))
     for u in UNITS:
         d = shift[shift.unit == u]
-        ax.plot(d["shift"], d.p_on, label=u, ls="--" if u.endswith(("G2", "G3", "G4")) else "-")
+        ax.plot(d["shift"], d.p_on, label=u, ls="--" if u.endswith(("G2", "G3", "G4")) else "-",
+                color=plt.cm.tab20(UNITS.index(u) / 20))
     ax.set_xlabel("constant added to every hourly price (EUR/MWh)")
     ax.set_ylabel("mean predicted P(ON)")
     ax.set_title(f"{a.exp_id}: response to a price shift, {len(cases)} cases of {a.year}")
