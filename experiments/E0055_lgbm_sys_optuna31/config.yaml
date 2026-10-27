@@ -1,0 +1,38 @@
+exp_id: E0055
+parent_id: E0046
+hypothesis: 'The best E0031 parameters (found on the E0018 features: feature_fraction 0.97, bagging 0.84, min_data_in_leaf
+  853, 171 leaves, lr 0.081, 493 rounds) transfer to the E0046 features.'
+change: LightGBM params from E0031 trial 6 (lr 0.081, 493 rounds, 171 leaves, min_data 853, ff 0.966, bf 0.841, l2 0.041,
+  min_gain 0.0056)
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+model:
+  type: lgbm
+  num_boost_round: 493
+  categorical:
+  - unit_id
+  params:
+    learning_rate: 0.08106
+    num_leaves: 171
+    min_data_in_leaf: 853
+    feature_fraction: 0.96625
+    bagging_fraction: 0.84091
+    bagging_freq: 1
+    lambda_l2: 0.0407
+    max_bin: 255
+    num_threads: 16
+    min_gain_to_split: 0.0056
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022

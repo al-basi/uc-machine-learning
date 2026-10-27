@@ -1,0 +1,18 @@
+exp_id: E0054
+parent_id: E0046
+hypothesis: E0031 (on the E0018 features) found +0.0007 over the hand-set parameters with higher feature_fraction (~0.95), bagging ~0.84, min_data_in_leaf ~850, low L2 and more leaves. The optimum may shift with the 34 new threshold features, so the search is repeated on the E0046 features, starting from the reference and the E0031 best trial.
+change: Optuna study (not a model by itself) on the E0046 features; the best parameters are re-run with 3 seeds as a separate experiment
+model_family: optuna
+uses_future_volume: false
+base_exp: E0046
+num_threads: 16
+lr_rounds_product: 40.0
+sampler_seed: 1
+enqueue_extra:
+- {learning_rate: 0.08106, num_leaves: 171, min_data_in_leaf: 853, feature_fraction: 0.96625, bagging_fraction: 0.84091, lambda_l2: 0.0407, min_gain_to_split: 0.0056}
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ]
+model:
+  type: optuna
+seeds: [0]
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022 never used

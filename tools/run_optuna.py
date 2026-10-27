@@ -90,6 +90,8 @@ def main():
         # the current hand-set parameters as the first trial, so the study starts from a known reference
         study.enqueue_trial({"learning_rate": 0.1, "num_leaves": 127, "min_data_in_leaf": 500, "feature_fraction": 0.8,
                              "bagging_fraction": 0.7, "lambda_l2": 1.0, "min_gain_to_split": 1e-4})
+        for extra in cfg.get("enqueue_extra", []):   # e.g. the best trial of an earlier study
+            study.enqueue_trial(extra)
     done = len([t for t in study.trials if t.state.is_finished()])
     study.optimize(objective, n_trials=max(0, a.trials - done), timeout=a.hours * 3600)
     best = study.best_trial
