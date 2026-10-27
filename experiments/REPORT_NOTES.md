@@ -109,6 +109,9 @@ validation rows of 2021; outputs in experiments/E0046_lgbm_mix_sys_econ/interpre
   p_max / start cost), sys_run_value (same over the Totak-Vinjevatn threshold), mix20_m, p_div_wve, p_z_wk.
   Start-cost economics of contiguous runs above the threshold dominate; Tokke and Vinje units use sys_run_value as
   their 2nd-3rd feature, the plants far from the Tokke-Vinje cascade (Byrte, Vesle Kjela) use their own intake.
+- Final model E0070 (experiments/E0070_lgbm_combo_all/interpret/): SHAP shares base 32 %, econ 23 %, sys_econ 14 %,
+  wv_all 8 %, sys 4 %, mix 4 %, mix_econ 4 %, price_shape 3.5 %, sys_econ_hv 2 %, vol_all 2 %, inflow_all 1.7 %,
+  constraints 1.5 %. The groups added last carry little SHAP mass each but together gave +0.0019 dev AUC.
 - Single-feature PDPs are flat (pdp.png): the margins are redundant, moving one alone changes little. A price-shift
   curve (price_shift.png: constant added to all hourly prices, all features rebuilt) shows a smooth increasing
   response for every unit; Vesle Kjela commits first, Kjela last, Tokke G1 > G3 > G4 > G2 and Vinje G1 > G2 > G3
@@ -117,6 +120,14 @@ validation rows of 2021; outputs in experiments/E0046_lgbm_mix_sys_econ/interpre
   0.9936; with the model's weekly level and perfect timing 0.9603. The remaining error is mainly the weekly level.
 
 ## 6. Ensembling and final selection
+- Seed averaging: 3 seeds per model (about +0.001 AUC per fold at lr 0.1; at lr 0.05 the seeds agree closely, 6-seed
+  std 0.0001 for E0070).
+- Logit blends with leave-one-fold-out simplex weights next to a plain average (tools/blend.py): E0037 (E0018+XGB),
+  E0039 (+NN), E0056 (E0046+XGB), E0065 (E0060+XGB), E0077 (E0070+XGB). LOFO-fitted weights were never better than
+  the plain average; blends gain only in 2020 (the low-price year) and lose slightly in 2019/2021, never above the
+  noise threshold. Stacking (E0028) overfit (holdout down). So the final picks are single-family models.
+- Final selection (FINAL_REPORT.md): #1 E0070 LightGBM (best dev CV and holdout), #2 E0072 XGBoost on the same
+  features (most different valid model, close on dev and holdout). Public LB was not used to choose.
 
 ## 7. Validation design
 - Leakage audits: label shuffle within year, cell level: E0012 0.508, E0018 0.523 (about 0.5). Case-block level keeps
