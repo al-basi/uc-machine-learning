@@ -41,6 +41,39 @@ class LGBM:
         return m.predict(X, num_threads=self.params.get("num_threads", 0))
 
 
+class LGBMPerPlant:
+    """One LightGBM per plant (Tokke and Vinje models are shared by their units). Rows are routed by unit_id."""
+
+    PLANT_OF_UNIT = np.array([0, 1, 1, 1, 1, 2, 3, 4, 4, 4, 5, 6, 7, 8])
+
+    def __init__(self, cfg, names):
+        self.base = LGBM(cfg, names)
+        self.uid = names.index("unit_id")
+        self.overrides = cfg.get("plant_rounds", {})
+
+    def dataset(self, key, X, y, case_idx):
+        if key != getattr(self, "_key", None):
+            plant = self.PLANT_OF_UNIT[X[:, self.uid].astype(int)]
+            self._ds = {}
+            for p in range(9):
+                m = plant == p
+                self.base._key = None
+                self._ds[p] = self.base.dataset((key, p), X[m], y[m], case_idx)
+            self._key = key
+        return self._ds
+
+    def fit(self, ds, seed):
+        return {p: self.base.fit(d, seed) for p, d in ds.items()}
+
+    def predict(self, m, X, case_idx):
+        plant = self.PLANT_OF_UNIT[X[:, self.uid].astype(int)]
+        out = np.empty(len(X), np.float64)
+        for p, booster in m.items():
+            idx = np.flatnonzero(plant == p)
+            out[idx] = self.base.predict(booster, X[idx], case_idx)
+        return out
+
+
 class XGB:
     def __init__(self, cfg, names):
         import xgboost as xgb
@@ -118,4 +151,4 @@ class UnitLogit:
 
 
 def make_model(cfg, names):
-    return {"lgbm": LGBM, "xgb": XGB, "prior": Prior, "unit_logit": UnitLogit}[cfg["type"]](cfg, names)
+    return {"lgbm": LGBM, "lgbm_per_plant": LGBMPerPlant, "xgb": XGB, "prior": Prior, "unit_logit": UnitLogit}[cfg["type"]](cfg, names)

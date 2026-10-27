@@ -1,0 +1,11 @@
+exp_id: E0037
+parent_id: E0018
+hypothesis: LightGBM and XGBoost on the same features have nearly equal skill and logit correlation 0.988; averaging them reduces variance (seed averaging alone is worth about +0.001 per fold).
+change: logit blend of E0018 + E0029 (LOFO-fitted weights reported next to the plain average)
+model_family: blend
+uses_future_volume: false
+members: [E0018, E0029]
+features:
+  groups: [base, wv_all, econ, constraints]
+model:
+  type: blend
