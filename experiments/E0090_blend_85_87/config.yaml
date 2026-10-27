@@ -1,0 +1,12 @@
+exp_id: E0090
+parent_id: E0088
+hypothesis: As E0088 with the better LightGBM member E0085 (lr 0.025) in place of E0070.
+change: plain logit average of E0085 + E0087
+model_family: blend
+uses_future_volume: false
+members: [E0085, E0087]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
