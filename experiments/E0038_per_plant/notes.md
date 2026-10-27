@@ -10,4 +10,4 @@ Runtime 24.0 min on IDUN idun-05-35 | 16 cpus | job 25802946; 88 features; uses_
 
 Per unit AUC (OOF, seed-averaged): Hogga_G1 0.978, Tokke_G1 0.984, Tokke_G2 0.984, Tokke_G3 0.986, Tokke_G4 0.983, Lio_G1 0.987, Byrte_G1 0.996, Vinje_G1 0.980, Vinje_G2 0.975, Vinje_G3 0.957, Haukeli_G1 0.895, Songa_G1 0.995, Kjela_G1 0.979, Vesle Kjela_G1 0.985
 
-**Status.** Dropped: -0.0022 vs E0018. Per-plant models lose the shared structure across plants, which matters most in the unusual year 2020 (-0.0085); 2021 improves (+0.0024). One joint model with unit_id stays.
+**Status.** Dropped: -0.0022 vs E0018. Per-plant models lose the shared structure across plants, which matters most in the unusual year 2020 (-0.0080); 2021 improves (+0.0028). One joint model with unit_id stays.
