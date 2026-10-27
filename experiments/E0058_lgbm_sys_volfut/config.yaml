@@ -1,0 +1,37 @@
+exp_id: E0058
+parent_id: E0046
+hypothesis: Within-week realised storage (flagged uses_future_volume) was +0.00105 on E0018; weekly level is now the main
+  error (true weekly ON count would give 0.9936), and storage change over the week measures how much water was released.
+change: add feature group volume_future (8, uses_future_volume=true)
+uses_future_volume: true
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - volume_future
+model:
+  type: lgbm
+  num_boost_round: 400
+  categorical:
+  - unit_id
+  params:
+    learning_rate: 0.1
+    num_leaves: 127
+    min_data_in_leaf: 500
+    feature_fraction: 0.8
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 1.0
+    max_bin: 255
+    num_threads: 16
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022

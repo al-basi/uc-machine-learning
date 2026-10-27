@@ -1,0 +1,58 @@
+exp_id: E0057
+parent_id: E0046
+hypothesis: SHOP commits a unit when the price beats its threshold; the ON probability should not fall when the price rises
+  relative to the unit's own thresholds. Monotone constraints on these margins regularise the trees and should help most in
+  the unusual price regime of 2020 (and the unseen 2024).
+change: 'monotone_increasing on own-threshold margins: price, p_minus_wve, p_div_wve, p_minus_wvs, p_minus_wve_out, in/out/mix60/sys
+  m_z and roll*, mix*_m, sys_tv*/sys_hv50_m (method intermediate)'
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+model:
+  type: lgbm
+  num_boost_round: 400
+  categorical:
+  - unit_id
+  params:
+    learning_rate: 0.1
+    num_leaves: 127
+    min_data_in_leaf: 500
+    feature_fraction: 0.8
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 1.0
+    max_bin: 255
+    num_threads: 16
+  monotone_increasing:
+  - price
+  - p_minus_wve
+  - p_div_wve
+  - p_minus_wvs
+  - p_minus_wve_out
+  - in_m_z
+  - out_m_z
+  - mix60_m_z
+  - sys_m_z
+  - in_roll*
+  - out_roll*
+  - mix60_roll*
+  - sys_roll*
+  - mix20_m
+  - mix40_m
+  - mix60_m
+  - mix80_m
+  - sys_tv*
+  - sys_hv50_m
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022

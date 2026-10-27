@@ -20,6 +20,12 @@ class LGBM:
         self.cat = [c for c in cfg.get("categorical", ["unit_id"]) if c in names]
         self.names = names
         self._key, self._ds = None, None
+        # optional: ON probability non-decreasing in the listed features (exact names or prefixes ending in "*")
+        mono = cfg.get("monotone_increasing", [])
+        if mono:
+            hit = lambda nm: any(nm.startswith(m[:-1]) if m.endswith("*") else nm == m for m in mono)  # noqa: E731
+            self.params["monotone_constraints"] = [1 if hit(nm) else 0 for nm in names]
+            self.params.setdefault("monotone_constraints_method", "intermediate")
 
     def dataset(self, key, X, y, case_idx):
         # bins are computed on the training rows of this fit only
