@@ -3,8 +3,7 @@
     python tools/blend.py E0040 [--holdout]
 
 Config (experiments/<EXP>/config.yaml): members: [E0018, E0029, E0032], model.type: blend.
-Weights are non-negative and sum to 1, found by maximising micro AUC with Nelder-Mead on softmax-parametrised
-weights. Honest blend CV: for each dev year the weights are fitted on the OOF predictions of the other two years
+Weights are non-negative and sum to 1, found by a grid search over the simplex maximising micro AUC. Honest blend CV: for each dev year the weights are fitted on the OOF predictions of the other two years
 and applied to that year (leave-one-fold-out). The plain logit average is always reported next to it.
 Final weights (for holdout and test) are fitted on all three dev years.
 """
@@ -17,7 +16,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
-from scipy.optimize import minimize
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -31,19 +29,29 @@ def logit(p):
     return np.log(p / (1 - p))
 
 
-def fit_weights(Ls, y, sub=4):
-    """Ls: list of logit arrays (cases, cells). Returns weights on the simplex."""
+def _compositions(total, parts):
+    if parts == 1:
+        yield (total,)
+        return
+    for i in range(total + 1):
+        for rest in _compositions(total - i, parts - 1):
+            yield (i,) + rest
+
+
+def fit_weights(Ls, y, sub=8, step=None):
+    """Grid search over the weight simplex (step 0.05 for <= 3 members, 0.1 above), maximising micro AUC of the
+    logit blend on a fixed subsample of cells. Ties go to the first (lowest) grid point."""
     k = len(Ls)
-    Lsub = [L[:, ::sub].ravel() for L in Ls]
+    step = step or (0.05 if k <= 3 else 0.1)
+    Lsub = np.stack([L[:, ::sub].ravel() for L in Ls])
     ysub = y[:, ::sub].ravel()
-
-    def neg(z):
-        w = np.exp(z) / np.exp(z).sum()
-        return -micro_auc(ysub, sum(wi * L for wi, L in zip(w, Lsub)))
-
-    r = minimize(neg, np.zeros(k), method="Nelder-Mead", options={"xatol": 1e-3, "fatol": 1e-6, "maxiter": 200})
-    w = np.exp(r.x) / np.exp(r.x).sum()
-    return w
+    best, best_w = -1.0, None
+    for w in _compositions(int(round(1 / step)), k):
+        w = np.array(w, float) * step
+        sc = micro_auc(ysub, w @ Lsub)
+        if sc > best + 1e-7:
+            best, best_w = sc, w
+    return best_w
 
 
 def load(member, name, run_nos):

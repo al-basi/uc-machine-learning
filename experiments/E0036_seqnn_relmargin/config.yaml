@@ -1,0 +1,27 @@
+exp_id: E0036
+parent_id: E0030
+hypothesis: The NN fails on 2020 (0.929 vs 0.969 for LightGBM), when prices and water values are near 10 EUR/MWh and all asinh
+  margins look tiny. Scale-free margins (over a case-level price scale, and over the case price std) make the input regime
+  invariant.
+change: channels_version 1 -> 2 (adds 18 scale-free margin channels)
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups:
+  - nn_channels
+model:
+  type: seqnn
+  lr: 0.002
+  weight_decay: 0.0001
+  epochs: 40
+  batch_size: 32
+  net:
+    width: 128
+    gru: 128
+    layers: 2
+    dropout: 0.1
+  channels_version: 2
+seeds:
+- 0
+- 1
+- 2

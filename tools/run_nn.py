@@ -49,7 +49,7 @@ def main():
     art.mkdir(exist_ok=True)
     D = load_data(ROOT / "data")
     unit_static(D["topology"])  # fills MAX_VOL
-    X, names = nn_channels(D["T"], MAX_VOL)
+    X, names = nn_channels(D["T"], MAX_VOL, mcfg.get("channels_version", 1))
     Y = D["Y"].astype(np.float32)
     n_tr = len(Y)
     print(f"channels: {len(names)}, cases {len(X)}", flush=True)

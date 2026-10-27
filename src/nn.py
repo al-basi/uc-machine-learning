@@ -16,8 +16,10 @@ WV_GROUPS = ["Kjelavatn", "Foersvatn", "Totak", "Botnedalsvatn", "Songavatn", "V
 VOL_RES = [r for r in RES if r not in ("Hyljelihyl", "Vatjern")]
 
 
-def nn_channels(T, max_vol):
-    """Returns float32 array (n, 168, C) and channel names."""
+def nn_channels(T, max_vol, version=1):
+    """Returns float32 array (n, 168, C) and channel names.
+    version 2 adds scale-free margins per water value group: margin over a case-level price scale
+    (0.5 x (mean price + water value) + 2) and margin divided by the case's price std."""
     P = T["P"].astype(np.float64)
     n = len(P)
     ash = lambda x: np.arcsinh(x / 10.0)  # noqa: E731
@@ -42,6 +44,10 @@ def nn_channels(T, max_vol):
         ch += [(f"m_{r}", ash(P - we)), (f"above_{r}", (P > we).astype(np.float64)),
                (f"wve_{r}", np.broadcast_to(ash(we), (n, H))), (f"wvtr_{r}", np.broadcast_to(ash(ws - we), (n, H))),
                (f"frac_above_{r}", np.broadcast_to((P > we).mean(1, keepdims=True), (n, H)))]
+        if version >= 2:
+            scale = 0.5 * (np.abs(P).mean(1, keepdims=True) + np.abs(we)) + 2.0
+            ch += [(f"mrel_{r}", np.clip((P - we) / scale, -5, 5)),
+                   (f"mz_{r}", np.clip((P - we) / (P.std(1, keepdims=True) + 1.0), -8, 8))]
     for j, c in enumerate(MINF_COLS):
         ch.append((f"minf_{c}", T["MINF"][:, :, j] / 10.0))
     rv = T["MINF"][:, :, MINF_COLS.index("r_Vest_Vassdraget")] - T["INF"][:, :, INFLOW_COLS.index("r_Vest_Vassdraget")]

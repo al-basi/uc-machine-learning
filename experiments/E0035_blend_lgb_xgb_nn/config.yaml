@@ -1,0 +1,11 @@
+exp_id: E0035
+parent_id: E0018
+hypothesis: LightGBM (E0018), XGBoost (E0029) and the sequence NN (E0030) make partly different errors (NN logit correlation with LightGBM 0.93); a logit-space blend with weights fitted on out-of-fold predictions beats the single best model.
+change: logit blend of E0018 + E0029 + E0030, weights fitted leave-one-fold-out on OOF (final weights on all 3 dev years)
+model_family: blend
+uses_future_volume: false
+members: [E0018, E0029, E0030]
+features:
+  groups: [base, wv_all, econ, constraints]
+model:
+  type: blend
