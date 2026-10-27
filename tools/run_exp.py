@@ -124,8 +124,13 @@ def main():
     ap.add_argument("--holdout", action="store_true")
     ap.add_argument("--no-full", action="store_true")
     ap.add_argument("--seeds", type=int, nargs="*")
-    ap.add_argument("--shuffle-labels", action="store_true",
-                    help="leakage audit: permute label blocks between training cases (1 seed, no holdout/full fit)")
+    ap.add_argument("--shuffle-labels", choices=["case", "cell"],
+                    help="leakage audit (1 seed, no holdout/full fit). Labels are permuted within each calendar year, "
+                         "so no validation-year labels move into training. case: whole 14x168 blocks move between "
+                         "cases (unit/hour structure kept, expect about the unit x hour prior); cell: every cell is "
+                         "permuted within its year (expect about 0.5)")
+    ap.add_argument("--holdout-only", action="store_true",
+                    help="skip CV; train on dev, score the 2022 holdout and add it to metrics.json")
     ap.add_argument("--register-only", action="store_true",
                     help="only (re)build the registry row from metrics.json, e.g. after pulling from IDUN")
     a = ap.parse_args()
@@ -162,9 +167,16 @@ def main():
     print(f"features: {len(names)} cols, {X.shape[0]} rows, built in {time.time() - t1:.0f}s", flush=True)
     yrow = Y.reshape(-1).astype(np.float32)
     if a.shuffle_labels:
-        # whole (14 x 168) label blocks are moved to a random other training case; scoring uses the true labels
-        perm = np.random.default_rng(12345).permutation(len(Y))
-        yrow = Y[perm].reshape(-1).astype(np.float32)
+        rng = np.random.default_rng(12345)
+        yr = pd.DatetimeIndex(D["train_cases"]["starttime"]).year.to_numpy()
+        Ys = Y.copy()
+        for y_ in np.unique(yr):
+            idx = np.flatnonzero(yr == y_)
+            if a.shuffle_labels == "case":
+                Ys[idx] = Y[rng.permutation(idx)]
+            else:
+                Ys[idx] = rng.permutation(Y[idx].reshape(-1)).reshape(Y[idx].shape)
+        yrow = Ys.reshape(-1).astype(np.float32)  # scoring below uses the true Y
 
     starts = D["train_cases"]["starttime"]
     dev_idx, hold_idx, folds = make_folds(starts)
@@ -172,7 +184,12 @@ def main():
         folds = [f for f in folds if f[2] == 2021]
 
     model = make_model(cfg["model"], names)
-    res = {"folds": {}, "per_seed": {}}
+    if a.holdout_only:
+        res = json.loads((exp_dir / "metrics.json").read_text())
+        folds = []
+        a.holdout, a.no_full = True, True
+    else:
+        res = {"folds": {}, "per_seed": {}}
     oof = {s: np.full((n_tr, NU * H), np.nan, np.float32) for s in seeds}
     for tr, va, year in folds:
         tf = time.time()
@@ -188,25 +205,26 @@ def main():
             "auc_seed_mean": float(np.mean([res["per_seed"][f"{year}_s{s}"] for s in seeds])),
             "auc_seed_avg_pred": micro_auc(Y[va], avg),
         }
-    years = [f[2] for f in folds]
-    seed_cv = [np.mean([res["per_seed"][f"{y}_s{s}"] for y in years]) for s in seeds]
-    res["cv_mean"] = float(np.mean(seed_cv))
-    res["seed_std"] = float(np.std(seed_cv, ddof=1)) if len(seeds) > 1 else None
-    va_all = np.concatenate([f[1] for f in folds])
-    oof_avg = np.mean([oof[s] for s in seeds], 0)
-    res["per_unit_auc"] = per_unit_auc(Y[va_all], oof_avg[va_all])
-    print(f"CV mean {res['cv_mean']:.5f} seed_std {res['seed_std']} folds "
-          + " ".join(f"{y}:{res['folds'][y]['auc_seed_mean']:.5f}" for y in years), flush=True)
-    oof_df = pd.DataFrame(oof_avg[va_all], columns=D["sample_cols"][1:])
-    oof_df.insert(0, "Run No", D["train_cases"]["Run No"].to_numpy()[va_all])
-    if a.shuffle_labels:
-        res.update({"shuffle_labels": True, "git_commit": git_hash(), "runtime_min": (time.time() - t0) / 60})
-        (exp_dir / "metrics_shuffle.json").write_text(json.dumps(res, indent=1, default=str))
-        print("label shuffle test written", flush=True)
-        return
-    oof_df.to_parquet(art / ("oof_screen.parquet" if a.screen else "oof.parquet"))
-    if not a.screen:
-        np.save(art / "oof_seeds.npy", np.stack([oof[s][va_all] for s in seeds]).astype(np.float16))
+    if not a.holdout_only:
+        years = [f[2] for f in folds]
+        seed_cv = [np.mean([res["per_seed"][f"{y}_s{s}"] for y in years]) for s in seeds]
+        res["cv_mean"] = float(np.mean(seed_cv))
+        res["seed_std"] = float(np.std(seed_cv, ddof=1)) if len(seeds) > 1 else None
+        va_all = np.concatenate([f[1] for f in folds])
+        oof_avg = np.mean([oof[s] for s in seeds], 0)
+        res["per_unit_auc"] = per_unit_auc(Y[va_all], oof_avg[va_all])
+        print(f"CV mean {res['cv_mean']:.5f} seed_std {res['seed_std']} folds "
+              + " ".join(f"{y}:{res['folds'][y]['auc_seed_mean']:.5f}" for y in years), flush=True)
+        oof_df = pd.DataFrame(oof_avg[va_all], columns=D["sample_cols"][1:])
+        oof_df.insert(0, "Run No", D["train_cases"]["Run No"].to_numpy()[va_all])
+        if a.shuffle_labels:
+            res.update({"shuffle_labels": a.shuffle_labels, "git_commit": git_hash(), "runtime_min": (time.time() - t0) / 60})
+            (exp_dir / f"metrics_shuffle_{a.shuffle_labels}.json").write_text(json.dumps(res, indent=1, default=str))
+            print("label shuffle test written", flush=True)
+            return
+        oof_df.to_parquet(art / ("oof_screen.parquet" if a.screen else "oof.parquet"))
+        if not a.screen:
+            np.save(art / "oof_seeds.npy", np.stack([oof[s][va_all] for s in seeds]).astype(np.float16))
 
     if a.holdout:
         ds = model.dataset(("dev",), X[case_rows(dev_idx)], yrow[case_rows(dev_idx)], dev_idx)
@@ -235,6 +253,12 @@ def main():
         print("wrote submission", sub.shape, flush=True)
 
     runtime = (time.time() - t0) / 60
+    if a.holdout_only:
+        res.update({"holdout_runtime_min": runtime, "holdout_git_commit": git_hash(), "holdout_hardware": hardware()})
+        (exp_dir / "metrics.json").write_text(json.dumps(res, indent=1, default=str))
+        register(exp_dir)
+        print(f"done in {runtime:.1f} min", flush=True)
+        return
     res.update({"runtime_min": runtime, "seeds": seeds, "screen": a.screen, "n_features": len(names),
                 "features": names, "hardware": hardware(),
                 "git_commit": git_hash(), "date": f"{dt.datetime.now():%Y-%m-%d %H:%M}"})
