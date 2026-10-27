@@ -134,6 +134,8 @@ def main():
                          "permuted within its year (expect about 0.5)")
     ap.add_argument("--holdout-only", action="store_true",
                     help="skip CV; train on dev, score the 2022 holdout and add it to metrics.json")
+    ap.add_argument("--after-cv", action="store_true",
+                    help="skip CV (metrics.json exists); run --holdout if given and the full fit unless --no-full")
     ap.add_argument("--register-only", action="store_true",
                     help="only (re)build the registry row from metrics.json, e.g. after pulling from IDUN")
     a = ap.parse_args()
@@ -193,10 +195,11 @@ def main():
         folds = [f for f in folds if f[2] == 2021]
 
     model = make_model(cfg["model"], names)
-    if a.holdout_only:
+    if a.holdout_only or a.after_cv:
         res = json.loads((exp_dir / "metrics.json").read_text())
         folds = []
-        a.holdout, a.no_full = True, True
+        if a.holdout_only:
+            a.holdout, a.no_full = True, True
     else:
         res = {"folds": {}, "per_seed": {}}
     oof = {s: np.full((n_tr, NU * H), np.nan, np.float32) for s in seeds}
@@ -214,7 +217,7 @@ def main():
             "auc_seed_mean": float(np.mean([res["per_seed"][f"{year}_s{s}"] for s in seeds])),
             "auc_seed_avg_pred": micro_auc(Y[va], avg),
         }
-    if not a.holdout_only:
+    if not (a.holdout_only or a.after_cv):
         years = [f[2] for f in folds]
         seed_cv = [np.mean([res["per_seed"][f"{y}_s{s}"] for y in years]) for s in seeds]
         res["cv_mean"] = float(np.mean(seed_cv))
@@ -262,7 +265,7 @@ def main():
         print("wrote submission", sub.shape, flush=True)
 
     runtime = (time.time() - t0) / 60
-    if a.holdout_only:
+    if a.holdout_only or a.after_cv:
         res.update({"holdout_runtime_min": runtime, "holdout_git_commit": git_hash(), "holdout_hardware": hardware()})
         (exp_dir / "metrics.json").write_text(json.dumps(res, indent=1, default=str))
         register(exp_dir)
