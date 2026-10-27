@@ -1,0 +1,12 @@
+exp_id: E0077
+parent_id: E0070
+hypothesis: LightGBM E0070 and XGBoost E0072 on the same features make partly different errors; their plain logit average is a lower-variance, more diverse final model than LightGBM alone.
+change: plain logit average of E0070 + E0072 (LOFO-fitted weights reported next to it)
+model_family: blend
+uses_future_volume: false
+members: [E0070, E0072]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
