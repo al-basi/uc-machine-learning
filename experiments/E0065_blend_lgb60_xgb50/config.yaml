@@ -1,0 +1,12 @@
+exp_id: E0065
+parent_id: E0046
+hypothesis: E0060 (LightGBM, E0046 features + Haukeli econ, lr 0.05) and E0050 (XGBoost, E0046 features) are each about equal to or slightly above E0046 and make partly different errors (E0056 showed a plain LGBM+XGB average helps mainly 2020). Their plain logit average should beat E0046's seed-averaged predictions by more than the noise threshold.
+change: plain logit average of E0060 + E0050 (LOFO-fitted weights reported next to it)
+model_family: blend
+uses_future_volume: false
+members: [E0060, E0050]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv]
+model:
+  type: blend
