@@ -67,7 +67,7 @@ if FEATURE_DROP:
 print("feature matrix", X.shape, f"{time.time() - T0:.0f}s")
 '''
 
-FIT = '''all_idx = np.arange(n_tr)
+FIT = '''all_idx = np.flatnonzero(~np.isin(pd.DatetimeIndex(raw["train_cases"]["starttime"]).year, TRAIN_EXCLUDE_YEARS))
 te_idx = np.arange(n_tr, n_tr + n_te)
 yrow = Y.reshape(-1).astype(np.float32)
 model = make_model(MODEL_CFG, names)
@@ -222,7 +222,8 @@ def main(exp_id):
              f"FEATURE_PARAMS = {feats.get('params', {})!r}\n"
              f"FEATURE_DROP = {feats.get('drop', [])!r}\n"
              f"MODEL_CFG = {model_cfg!r}\n"
-             f"SEEDS = {cfg.get('seeds', [0, 1, 2])!r}\n")
+             f"SEEDS = {cfg.get('seeds', [0, 1, 2])!r}\n"
+             f"TRAIN_EXCLUDE_YEARS = {cfg.get('train_exclude_years', [])!r}   # years left out of training\n")
     nb.cells.append(nbformat.v4.new_code_cell(const))
     titles = {"data": "Data loading and per-case tensors", "features": "Feature engineering",
               "models": "Models", "train": "Helpers"}
