@@ -307,8 +307,14 @@ def g_sys_econ(T, S):
     return _econ_for(T["P"], np.repeat(thr[:, None], len(UNITS), 1), S, "sys")
 
 
+def g_sys_econ_hv(T, S):
+    """Run / rolling / daily margin features over 0.5 Vatjern + 0.5 Vinjevatn (Haukeli's system threshold)."""
+    thr = 0.5 * _wv_end(T, "Vatjern") + 0.5 * _wv_end(T, "Vinjevatn")
+    return _econ_for(T["P"], np.repeat(thr[:, None], len(UNITS), 1), S, "syshv")
+
+
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
-          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ,
+          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 
