@@ -313,8 +313,15 @@ def g_sys_econ_hv(T, S):
     return _econ_for(T["P"], np.repeat(thr[:, None], len(UNITS), 1), S, "syshv")
 
 
+def g_sys_hogga(T, S):
+    """Hogga's cascade threshold 0.6 Bandak + 0.2 Vinjevatn + 0.2 Totak (Bandak is fed by Tokke): single-feature AUC
+    0.890 vs 0.863 for Bandak alone on 2015-2018. Margin plus econ features over it, for every unit."""
+    thr = 0.6 * _wv_end(T, "Bandak") + 0.2 * _wv_end(T, "Vinjevatn") + 0.2 * _wv_end(T, "Totak")
+    return [("syshg_m", _h(T["P"] - thr[:, None]))] + _econ_for(T["P"], np.repeat(thr[:, None], len(UNITS), 1), S, "syshg")
+
+
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
-          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv,
+          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 
