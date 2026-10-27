@@ -1,0 +1,12 @@
+exp_id: E0056
+parent_id: E0046
+hypothesis: As in E0037 (on the E0018 features), LightGBM and XGBoost on the same features make partly different errors; their plain logit average reduces variance. Members E0046 (LightGBM) and E0050 (XGBoost), same E0046 features.
+change: plain logit average of E0046 + E0050 (LOFO-fitted weights reported next to it)
+model_family: blend
+uses_future_volume: false
+members: [E0046, E0050]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ]
+model:
+  type: blend
