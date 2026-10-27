@@ -74,6 +74,10 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   login node. Account `share-ie-idi` (default; `studiegrupper-ascend` also exists). Partitions CPUQ (30 d), GPUQ (14 d),
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
+## Running jobs (IDUN)
+- vE0070 notebook reproduction; E0072 XGBoost on E0070 features; E0073-E0075 greedy round 6 (volume_future, prehist,
+  budget); E0076 seed variance of E0070; E0054opt Optuna (E0046 features)
+
 ## Cloud resources
 - none
 
