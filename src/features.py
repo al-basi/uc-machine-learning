@@ -359,8 +359,20 @@ def g_budget(T, S):
             ("budget_minus_above", _u(np.clip(cap - n_above, -200, 1000)))]
 
 
+def g_lp(T, S):
+    """Dispatch of a small LP per case for the Totak -> Vinje -> Vinjevatn -> Tokke cascade (src/dispatch.py):
+    Tokke and Vinje output fractions, Vinjevatn level, and the unit's own plant output (0 for other plants)."""
+    from src.dispatch import lp_cascade_parallel
+    gT, gV, lev = lp_cascade_parallel(T, S, MAX_VOL)
+    plant = S["plant"].to_numpy()
+    own = np.where((plant == "Tokke")[None, :, None], gT[:, None, :], np.where((plant == "Vinje")[None, :, None],
+                                                                               gV[:, None, :], 0.0))
+    return [("lp_tokke", _h(gT)), ("lp_vinje", _h(gV)), ("lp_vinjevatn_level", _h(lev)), ("lp_own", own),
+            ("lp_tokke_wk", _c(gT.mean(1))), ("lp_vinje_wk", _c(gV.mean(1)))]
+
+
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
-          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget,
+          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 
