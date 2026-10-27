@@ -1,8 +1,11 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~12:00 CET (phase 3)
+Last update: 2026-10-27 ~12:45 CET (phase 3)
 
 ## Current best
+- **E0046** (E0018 + mix + mix_econ + sys + sys_econ, 110 features, LightGBM): dev CV 0.98117 (seed-avg 0.98191),
+  seed std 0.00051, +0.0026 vs E0018 (2/3 folds), holdout 2022 0.98797, label shuffle (cell) 0.491. Notebook
+  reproduction running on IDUN; submit when verified.
 - **E0018** (base + wv_all + econ + constraints, 76 features, LightGBM): dev CV 0.97857 (seed-avg 0.97956), seed std
   0.00055, holdout 2022 0.98570, **public 0.98822**, notebook verified (IDUN 4 cpu / 32 GB, 8.9 min, 6.9 GB). Valid.
 - E0012: dev 0.97668, holdout 0.98480, public 0.98767 (valid, verified). E0001: 0.91588 / 0.93338 / 0.95059.
@@ -60,9 +63,10 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- 25802857 E0031 Optuna study LightGBM (45 trials / 6 h cap, SQLite on IDUN)
-- 25802946 E0038 per-plant LightGBM; 25802976 E0040 prehist group
-- 25803105 E0042 mix group; 25803106 E0043 mix + mix_econ; 25803109 E0044 NN channels v3 (GPU)
+- 25802857 E0031 Optuna (on E0018 features)
+- E0047 sys only (ablation), E0048 + sys_econ_hv (Haukeli), E0049 lr 0.05 / 900 rounds, E0050 XGBoost on E0046
+  features, E0051 + sys_hogga, E0052 fold-fitted per-unit linear thresholds (lgbm_linthr)
+- vE0046 notebook reproduction (4 cpu / 32 GB)
 
 ## Cloud resources
 - none
