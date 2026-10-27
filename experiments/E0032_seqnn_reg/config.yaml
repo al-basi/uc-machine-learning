@@ -1,0 +1,25 @@
+exp_id: E0032
+parent_id: E0030
+hypothesis: E0030 overfits (train loss 0.054 vs much weaker validation); stronger dropout and weight decay should generalise
+  better.
+change: dropout 0.1 -> 0.3, weight decay 1e-4 -> 1e-3
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups:
+  - nn_channels
+model:
+  type: seqnn
+  lr: 0.002
+  weight_decay: 0.001
+  epochs: 40
+  batch_size: 32
+  net:
+    width: 128
+    gru: 128
+    layers: 2
+    dropout: 0.3
+seeds:
+- 0
+- 1
+- 2

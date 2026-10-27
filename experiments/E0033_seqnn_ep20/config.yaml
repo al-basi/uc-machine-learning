@@ -1,0 +1,24 @@
+exp_id: E0033
+parent_id: E0030
+hypothesis: Fewer epochs (one-cycle schedule over 20 instead of 40) limit overfitting.
+change: epochs 40 -> 20
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups:
+  - nn_channels
+model:
+  type: seqnn
+  lr: 0.002
+  weight_decay: 0.0001
+  epochs: 20
+  batch_size: 32
+  net:
+    width: 128
+    gru: 128
+    layers: 2
+    dropout: 0.1
+seeds:
+- 0
+- 1
+- 2

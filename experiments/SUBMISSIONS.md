@@ -6,3 +6,4 @@ Message format: `<EXP_ID> <short git hash> cv=<dev cv mean>`. Daily cap for the 
 |---|---|---|---|---|---|---|
 | 2026-10-27 09:55 CET | E0001 | dd464cb | 0.91588 | 0.93338 | 0.95059 | proves the notebook system end to end (notebook verified on IDUN, Spearman 0.99999997). Beats VT6-VT10 on public (k=5). |
 | 2026-10-27 10:58 CET | E0012 | 038647a | 0.97668 | 0.98480 | 0.98767 | first valid candidate (notebook verified on IDUN). Beats VT3-VT10 on public (k=8). |
+| 2026-10-27 11:08 CET | E0018 | da6cc13 | 0.97857 | 0.98570 | 0.98822 | notebook verified on IDUN (4 cpu / 32 GB, 8.9 min, 6.9 GB). Beats VT3-VT10 on public (k=8). |

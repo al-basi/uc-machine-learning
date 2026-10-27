@@ -1,0 +1,24 @@
+exp_id: E0034
+parent_id: E0030
+hypothesis: A smaller network (width 64, GRU 64) has less capacity to memorise 2,200 training weeks.
+change: width 128 -> 64, GRU hidden 128 -> 64
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups:
+  - nn_channels
+model:
+  type: seqnn
+  lr: 0.002
+  weight_decay: 0.0001
+  epochs: 40
+  batch_size: 32
+  net:
+    width: 64
+    gru: 64
+    layers: 2
+    dropout: 0.1
+seeds:
+- 0
+- 1
+- 2
