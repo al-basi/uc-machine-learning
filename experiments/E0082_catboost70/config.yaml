@@ -1,0 +1,36 @@
+exp_id: E0082
+parent_id: E0071
+hypothesis: CatBoost on the E0070 features as the least correlated third tree family for a three-family blend (E0071 logit
+  correlation with LightGBM 0.971).
+change: 'features: E0046 groups -> E0070 groups'
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+model:
+  type: catboost
+  num_boost_round: 600
+  params:
+    learning_rate: 0.12
+    depth: 8
+    l2_leaf_reg: 3.0
+    border_count: 254
+    task_type: GPU
+    thread_count: 8
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022
+model_family: catboost
