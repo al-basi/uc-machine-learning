@@ -1,0 +1,27 @@
+exp_id: E0028
+parent_id: E0018
+hypothesis: Timing inside the week is now the larger error (perfect timing would give 0.9875). A level-2 LightGBM that sees each unit's level-1 predictions in neighbouring hours, rolling means, the unit-week mean and rank, and all 14 units' predictions at the same hour can correct timing and use cross-unit coupling (Tokke follows Vinje through the tiny Vinjevatn). Level 2 is trained only on nested out-of-fold level-1 predictions.
+change: two-level stack on top of E0018 (level 1 = E0018 features and model, 1 seed, inner leave-one-year-out with 7 day purge; level 2 = LightGBM on 39 level-1 derived features)
+model_family: stack
+uses_future_volume: false
+l1_exp: E0018
+l1_seeds: [0]
+features:
+  groups: [base, wv_all, econ, constraints]
+model:
+  type: stack
+l2_model:
+  type: lgbm
+  num_boost_round: 300
+  categorical: [unit_id]
+  params:
+    learning_rate: 0.05
+    num_leaves: 63
+    min_data_in_leaf: 1000
+    feature_fraction: 0.8
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 1.0
+    max_bin: 255
+    num_threads: 16
+seeds: [0, 1, 2]
