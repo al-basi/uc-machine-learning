@@ -286,8 +286,29 @@ def g_mix_econ(T, S):
     return _econ_for(T["P"], 0.4 * wv_in + 0.6 * wv_out, S, "mix60")
 
 
+def _wv_end(T, r):
+    return T["WV"][:, 7, RES.index(r)]
+
+
+def g_sys(T, S):
+    """Margins over mixed thresholds of the Tokke-Vinje system, the same for every unit: Vinjevatn is tiny (9.4 Mm3),
+    so Tokke and Vinje follow a mix of the Totak (upstream) and Vinjevatn water values, Haukeli a mix of Vatjern and
+    Vinjevatn. Single-feature AUC (2015-2018 only): Tokke_G1 0.930 at 0.35 Totak + 0.65 Vinjevatn vs 0.872 intake."""
+    to, vi, va = _wv_end(T, "Totak"), _wv_end(T, "Vinjevatn"), _wv_end(T, "Vatjern")
+    P = T["P"]
+    out = [(f"sys_tv{int(a * 100)}_m", _h(P - ((1 - a) * to + a * vi)[:, None])) for a in (0.5, 0.65, 0.8)]
+    out.append(("sys_hv50_m", _h(P - (0.5 * va + 0.5 * vi)[:, None])))
+    return out
+
+
+def g_sys_econ(T, S):
+    """Run / rolling / daily margin features (as in econ) over 0.35 Totak + 0.65 Vinjevatn, for every unit."""
+    thr = 0.35 * _wv_end(T, "Totak") + 0.65 * _wv_end(T, "Vinjevatn")
+    return _econ_for(T["P"], np.repeat(thr[:, None], len(UNITS), 1), S, "sys")
+
+
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
-          "mix": g_mix, "mix_econ": g_mix_econ,
+          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 
