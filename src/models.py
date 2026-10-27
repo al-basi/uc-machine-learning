@@ -150,5 +150,55 @@ class UnitLogit:
         return out
 
 
+class LGBMLinThr:
+    """LightGBM plus fold-fitted threshold features. Per unit, a logistic regression of the label on price and the
+    end water values of the 9 groups is fitted on the training rows of each fit only (every `lr_stride`-th row).
+    Its logit divided by the price coefficient is price minus a learned linear threshold (EUR/MWh), a per-unit
+    generalisation of the hand-made mixed thresholds. Appended as column `linthr_m` (and `linthr_z`, the logit)."""
+    WV_COLS = ["wve_Kjelavatn", "wve_Foersvatn", "wve_Totak", "wve_Botnedalsvatn", "wve_Songavatn", "wve_Vatjern",
+               "wve_Vinjevatn", "wve_Bandak", "wve_Byrtevatn"]
+
+    def __init__(self, cfg, names):
+        self.cols = [names.index(c) for c in ["price"] + self.WV_COLS]
+        self.uid = names.index("unit_id")
+        self.stride = cfg.get("lr_stride", 4)
+        self.C = cfg.get("lr_C", 1.0)
+        self.base = LGBM(cfg, names + ["linthr_m", "linthr_z"])
+        self._key, self.coef = None, None
+
+    def _extra(self, X):
+        u = X[:, self.uid].astype(int)
+        F = X[:, self.cols].astype(np.float64)
+        b0, b = self.coef
+        z = b0[u] + np.einsum("ij,ij->i", F, b[u])
+        m = z / np.maximum(b[u, 0], 1e-6)
+        return np.column_stack([m, z]).astype(np.float32)
+
+    def dataset(self, key, X, y, case_idx):
+        if key != self._key:
+            from sklearn.linear_model import LogisticRegression
+            u = X[:, self.uid].astype(int)
+            b0, b = np.zeros(NU), np.zeros((NU, len(self.cols)))
+            for k in range(NU):
+                idx = np.flatnonzero(u == k)[::self.stride]
+                F = X[idx][:, self.cols].astype(np.float64)
+                mu, sd = F.mean(0), F.std(0) + 1e-6
+                lr = LogisticRegression(C=self.C, max_iter=1000).fit((F - mu) / sd, y[idx])
+                b[k] = lr.coef_[0] / sd
+                b0[k] = lr.intercept_[0] - (lr.coef_[0] * mu / sd).sum()
+            self.coef = (b0, b)
+            self.base._key = None
+            self.base.dataset(key, np.hstack([X, self._extra(X)]), y, case_idx)
+            self._key = key
+        return self.base._ds
+
+    def fit(self, ds, seed):
+        return self.base.fit(ds, seed)
+
+    def predict(self, m, X, case_idx):
+        return self.base.predict(m, np.hstack([X, self._extra(X)]), case_idx)
+
+
 def make_model(cfg, names):
-    return {"lgbm": LGBM, "lgbm_per_plant": LGBMPerPlant, "xgb": XGB, "prior": Prior, "unit_logit": UnitLogit}[cfg["type"]](cfg, names)
+    return {"lgbm": LGBM, "lgbm_per_plant": LGBMPerPlant, "xgb": XGB, "prior": Prior, "unit_logit": UnitLogit,
+            "lgbm_linthr": LGBMLinThr}[cfg["type"]](cfg, names)
