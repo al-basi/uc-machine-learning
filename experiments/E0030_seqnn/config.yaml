@@ -1,0 +1,16 @@
+exp_id: E0030
+parent_id: E0018
+hypothesis: A sequence model over the 168 hours that predicts all 14 units jointly can learn timing (blocks, start costs) and cross-unit coupling that row-wise GBDTs only see through hand-made context features. Its errors should differ from the GBDTs, which helps the blend; it is also a third predictor type for the report.
+change: model family -> sequence NN (dilated residual 1D CNN + 2-layer BiGRU, 14 x 168 joint output), 117 channels built from the same raw inputs as E0018 plus hourly inflow
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups: [nn_channels]
+model:
+  type: seqnn
+  lr: 0.002
+  weight_decay: 0.0001
+  epochs: 40
+  batch_size: 32
+  net: {width: 128, gru: 128, layers: 2, dropout: 0.1}
+seeds: [0, 1, 2]

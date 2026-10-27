@@ -1,0 +1,130 @@
+"""Sequence neural network over the 168 hours of a case, predicting all 14 units jointly. No work at import time.
+
+Inputs per case: hourly channels (price transforms, price minus each water value group, calendar, constraints,
+inflow) and case-level channels broadcast over the hours (water values, trends, start storage, weekly inflow).
+Price-like quantities go through asinh(x / 10), which is close to linear near 0 and logarithmic for large values,
+so the very different price levels of 2020 (about 9 EUR/MWh) and 2022 (about 211) stay on one scale.
+Channel means and stds are fitted on the training cases of each fit only.
+"""
+import numpy as np
+import pandas as pd
+
+from src.data import UNITS, RES, INFLOW_COLS, MINF_COLS, MINV_COLS, H
+
+WV_GROUPS = ["Kjelavatn", "Foersvatn", "Totak", "Botnedalsvatn", "Songavatn", "Vatjern", "Vinjevatn", "Bandak",
+             "Byrtevatn"]
+VOL_RES = [r for r in RES if r not in ("Hyljelihyl", "Vatjern")]
+
+
+def nn_channels(T, max_vol):
+    """Returns float32 array (n, 168, C) and channel names."""
+    P = T["P"].astype(np.float64)
+    n = len(P)
+    ash = lambda x: np.arcsinh(x / 10.0)  # noqa: E731
+    hours = np.arange(H)
+    start = pd.DatetimeIndex(T["start"])
+    dow0 = start.dayofweek.to_numpy()[:, None]
+    dow = (dow0 * 24 + hours[None, :]) // 24 % 7
+    doy = start.dayofyear.to_numpy()[:, None] / 365.25
+    ch = [("p_ash", ash(P)),
+          ("p_z", (P - P.mean(1, keepdims=True)) / (P.std(1, keepdims=True) + 1e-3)),
+          ("p_rank_wk", P.argsort(1).argsort(1) / (H - 1)),
+          ("p_rank_day", P.reshape(n, 7, 24).argsort(-1).argsort(-1).reshape(n, H) / 23),
+          ("hod_sin", np.broadcast_to(np.sin(2 * np.pi * hours / 24), (n, H))),
+          ("hod_cos", np.broadcast_to(np.cos(2 * np.pi * hours / 24), (n, H))),
+          ("dow_sin", np.sin(2 * np.pi * dow / 7)), ("dow_cos", np.cos(2 * np.pi * dow / 7)),
+          ("t", np.broadcast_to(hours / (H - 1), (n, H))),
+          ("doy_sin", np.broadcast_to(np.sin(2 * np.pi * doy), (n, H))),
+          ("doy_cos", np.broadcast_to(np.cos(2 * np.pi * doy), (n, H)))]
+    for r in WV_GROUPS:
+        i = RES.index(r)
+        we, ws = T["WV"][:, 7, i][:, None], T["WV"][:, 0, i][:, None]
+        ch += [(f"m_{r}", ash(P - we)), (f"above_{r}", (P > we).astype(np.float64)),
+               (f"wve_{r}", np.broadcast_to(ash(we), (n, H))), (f"wvtr_{r}", np.broadcast_to(ash(ws - we), (n, H))),
+               (f"frac_above_{r}", np.broadcast_to((P > we).mean(1, keepdims=True), (n, H)))]
+    for j, c in enumerate(MINF_COLS):
+        ch.append((f"minf_{c}", T["MINF"][:, :, j] / 10.0))
+    rv = T["MINF"][:, :, MINF_COLS.index("r_Vest_Vassdraget")] - T["INF"][:, :, INFLOW_COLS.index("r_Vest_Vassdraget")]
+    ch.append(("rvest_def", rv / 10.0))
+    for j, c in enumerate(MINV_COLS):
+        ch.append((f"minv_hr_{c}", (T["VOL"][:, 0, RES.index(c)][:, None] - T["MINV"][:, :, j]) / max_vol[c]))
+    for j, c in enumerate(INFLOW_COLS):
+        ch.append((f"inf_{c}", np.log1p(np.maximum(T["INF"][:, :, j], 0))))
+        ch.append((f"infwk_{c}", np.broadcast_to(np.log1p(np.maximum(T["INF"][:, :, j], 0)).mean(1, keepdims=True), (n, H))))
+    for r in VOL_RES:
+        ch.append((f"vol0_{r}", np.broadcast_to(T["VOL"][:, 0, RES.index(r)][:, None] / max_vol[r], (n, H))))
+    X = np.stack([np.asarray(a, dtype=np.float32) for _, a in ch], -1)
+    return X, [c for c, _ in ch]
+
+
+def build_net(n_in, n_out=len(UNITS), width=128, gru=128, layers=2, dropout=0.1):
+    import torch.nn as nn
+
+    class Block(nn.Module):
+        def __init__(self, d, dil):
+            super().__init__()
+            self.conv = nn.Conv1d(d, d, 5, padding=2 * dil, dilation=dil)
+            self.norm = nn.LayerNorm(d)
+            self.act = nn.GELU()
+            self.drop = nn.Dropout(dropout)
+
+        def forward(self, x):                      # x (B, L, d)
+            h = self.conv(x.transpose(1, 2)).transpose(1, 2)
+            return x + self.drop(self.act(self.norm(h)))
+
+    class Net(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.inp = nn.Sequential(nn.Linear(n_in, width), nn.GELU())
+            self.blocks = nn.Sequential(*[Block(width, d) for d in (1, 2, 4, 8)])
+            self.gru = nn.GRU(width, gru, num_layers=layers, batch_first=True, bidirectional=True, dropout=dropout)
+            self.out = nn.Linear(2 * gru + width, n_out)
+
+        def forward(self, x):                      # (B, 168, C) -> (B, 14, 168) logits
+            h = self.blocks(self.inp(x))
+            g, _ = self.gru(h)
+            return self.out(__import__("torch").cat([g, h], -1)).transpose(1, 2)
+
+    return Net()
+
+
+def fit_predict_nn(Xtr, Ytr, Xpr, cfg, seed, device="cpu", log=print):
+    """Xtr (n, 168, C), Ytr (n, 14, 168) in {0,1}; returns probabilities for Xpr, shape (m, 14, 168)."""
+    import torch
+
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    mu = Xtr.reshape(-1, Xtr.shape[-1]).mean(0)
+    sd = Xtr.reshape(-1, Xtr.shape[-1]).std(0) + 1e-4
+    xt = torch.tensor((Xtr - mu) / sd, dtype=torch.float32)
+    yt = torch.tensor(Ytr, dtype=torch.float32)
+    xp = torch.tensor((Xpr - mu) / sd, dtype=torch.float32)
+    net = build_net(Xtr.shape[-1], **cfg.get("net", {})).to(device)
+    opt = torch.optim.AdamW(net.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
+    epochs, bs = cfg["epochs"], cfg["batch_size"]
+    steps = epochs * int(np.ceil(len(xt) / bs))
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=steps, pct_start=0.1)
+    lossf = torch.nn.BCEWithLogitsLoss()
+    g = torch.Generator().manual_seed(seed)
+    for ep in range(epochs):
+        net.train()
+        perm = torch.randperm(len(xt), generator=g)
+        tot = 0.0
+        for k in range(0, len(xt), bs):
+            b = perm[k:k + bs]
+            xb, yb = xt[b].to(device), yt[b].to(device)
+            opt.zero_grad()
+            loss = lossf(net(xb), yb)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+            opt.step()
+            sched.step()
+            tot += loss.item() * len(b)
+        if (ep + 1) % 5 == 0 or ep == 0:
+            log(f"    epoch {ep + 1}/{epochs} train loss {tot / len(xt):.4f}")
+    net.eval()
+    out = []
+    with torch.no_grad():
+        for k in range(0, len(xp), 128):
+            out.append(torch.sigmoid(net(xp[k:k + 128].to(device))).cpu().numpy())
+    return np.concatenate(out)

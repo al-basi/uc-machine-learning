@@ -1,0 +1,113 @@
+"""Run a sequence-NN experiment (config key model.type = seqnn) on the same purged folds as run_exp.py.
+
+    python tools/run_nn.py E0031 [--screen] [--holdout] [--no-full] [--device cuda]
+Outputs match run_exp.py (metrics.json, artifacts/oof.parquet, holdout_pred.parquet, submission.csv, registry row).
+"""
+import argparse
+import datetime as dt
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from src.data import UNITS, H  # noqa: E402
+from src.features import unit_static, MAX_VOL  # noqa: E402
+from src.folds import make_folds  # noqa: E402
+from src.train import micro_auc, per_unit_auc  # noqa: E402
+from src.nn import nn_channels, fit_predict_nn  # noqa: E402
+from tools.run_exp import load_data, find_exp, git_hash, hardware, register, EXP  # noqa: E402
+
+NU = len(UNITS)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("exp_id")
+    ap.add_argument("--screen", action="store_true")
+    ap.add_argument("--holdout", action="store_true")
+    ap.add_argument("--no-full", action="store_true")
+    ap.add_argument("--device", default="cpu")
+    a = ap.parse_args()
+    import torch
+    torch.set_num_threads(int(__import__("os").environ.get("OMP_NUM_THREADS", "4")))
+
+    t0 = time.time()
+    exp_dir = find_exp(a.exp_id)
+    cfg = yaml.safe_load((exp_dir / "config.yaml").read_text())
+    mcfg = cfg["model"]
+    seeds = cfg.get("seeds", [0, 1, 2])
+    if a.screen:
+        seeds = seeds[:1]
+    art = exp_dir / "artifacts"
+    art.mkdir(exist_ok=True)
+    D = load_data(ROOT / "data")
+    unit_static(D["topology"])  # fills MAX_VOL
+    X, names = nn_channels(D["T"], MAX_VOL)
+    Y = D["Y"].astype(np.float32)
+    n_tr = len(Y)
+    print(f"channels: {len(names)}, cases {len(X)}", flush=True)
+    dev_idx, hold_idx, folds = make_folds(D["train_cases"]["starttime"])
+    if a.screen:
+        folds = [f for f in folds if f[2] == 2021]
+    log = lambda s: print(s, flush=True)  # noqa: E731
+    res = {"folds": {}, "per_seed": {}}
+    oof = {s: np.full((n_tr, NU, H), np.nan, np.float32) for s in seeds}
+    for tr, va, year in folds:
+        for s in seeds:
+            tf = time.time()
+            oof[s][va] = fit_predict_nn(X[tr], Y[tr], X[va], mcfg, s, a.device, log)
+            res["per_seed"][f"{year}_s{s}"] = micro_auc(Y[va], oof[s][va])
+            print(f"  fold {year} seed {s}: auc={res['per_seed'][f'{year}_s{s}']:.5f} ({time.time() - tf:.0f}s)",
+                  flush=True)
+        avg = np.mean([oof[s][va] for s in seeds], 0)
+        res["folds"][year] = {"auc_seed_mean": float(np.mean([res["per_seed"][f"{year}_s{s}"] for s in seeds])),
+                              "auc_seed_avg_pred": micro_auc(Y[va], avg)}
+    years = [f[2] for f in folds]
+    seed_cv = [np.mean([res["per_seed"][f"{y}_s{s}"] for y in years]) for s in seeds]
+    res["cv_mean"] = float(np.mean(seed_cv))
+    res["seed_std"] = float(np.std(seed_cv, ddof=1)) if len(seeds) > 1 else None
+    va_all = np.concatenate([f[1] for f in folds])
+    oof_avg = np.mean([oof[s] for s in seeds], 0)
+    res["per_unit_auc"] = per_unit_auc(Y[va_all], oof_avg[va_all])
+    print(f"CV mean {res['cv_mean']:.5f} seed_std {res['seed_std']} folds "
+          + " ".join(f"{y}:{res['folds'][y]['auc_seed_mean']:.5f}" for y in years)
+          + " | seed-avg " + " ".join(f"{y}:{res['folds'][y]['auc_seed_avg_pred']:.5f}" for y in years), flush=True)
+    cols = D["sample_cols"][1:]
+    df = pd.DataFrame(oof_avg[va_all].reshape(len(va_all), -1), columns=cols)
+    df.insert(0, "Run No", D["train_cases"]["Run No"].to_numpy()[va_all])
+    df.to_parquet(art / ("oof_screen.parquet" if a.screen else "oof.parquet"))
+    if a.holdout and not a.screen:
+        hp = np.mean([fit_predict_nn(X[dev_idx], Y[dev_idx], X[hold_idx], mcfg, s, a.device, log) for s in seeds], 0)
+        res["holdout_2022"] = micro_auc(Y[hold_idx], hp)
+        res["holdout_per_unit"] = per_unit_auc(Y[hold_idx], hp)
+        print(f"HOLDOUT 2022: {res['holdout_2022']:.5f}", flush=True)
+        h = pd.DataFrame(hp.reshape(len(hold_idx), -1), columns=cols)
+        h.insert(0, "Run No", D["train_cases"]["Run No"].to_numpy()[hold_idx])
+        h.to_parquet(art / "holdout_pred.parquet")
+    if not a.no_full and not a.screen:
+        te = np.arange(n_tr, len(X))
+        tp = np.mean([fit_predict_nn(X[:n_tr], Y, X[te], mcfg, s, a.device, log) for s in seeds], 0)
+        sub = pd.DataFrame(np.clip(tp.reshape(len(te), -1), 0, 1), columns=cols)
+        sub.insert(0, "Run No", D["test_cases"]["Run No"].to_numpy())
+        sub.to_parquet(art / "test_pred.parquet")
+        sub.to_csv(art / "submission.csv", index=False, float_format="%.6f")
+        print("wrote submission", sub.shape, flush=True)
+    runtime = (time.time() - t0) / 60
+    res.update({"runtime_min": runtime, "seeds": seeds, "screen": a.screen, "n_features": len(names),
+                "features": names, "hardware": hardware() + f" | device {a.device}", "git_commit": git_hash(),
+                "date": f"{dt.datetime.now():%Y-%m-%d %H:%M}"})
+    (exp_dir / ("metrics_screen.json" if a.screen else "metrics.json")).write_text(json.dumps(res, indent=1, default=str))
+    if not a.screen:
+        register(exp_dir)
+    print(f"done in {runtime:.1f} min", flush=True)
+
+
+if __name__ == "__main__":
+    main()
