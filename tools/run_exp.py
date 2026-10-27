@@ -65,7 +65,9 @@ def load_data(data_dir):
     out = {"T": allT, "Y": raw["Y"], "train_cases": raw["train_cases"], "test_cases": raw["test_cases"],
            "sample_cols": raw["sample_cols"], "topology": raw["topology"]}
     cache.parent.mkdir(exist_ok=True)
-    pd.to_pickle(out, cache)
+    tmp = cache.with_suffix(f".{os.getpid()}.tmp")   # atomic: parallel jobs may build the cache at once
+    pd.to_pickle(out, tmp)
+    os.replace(tmp, cache)
     return out
 
 
