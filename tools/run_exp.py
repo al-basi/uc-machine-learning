@@ -183,6 +183,12 @@ def main():
 
     starts = D["train_cases"]["starttime"]
     dev_idx, hold_idx, folds = make_folds(starts)
+    # optional: leave whole years out of every training set (validation sets are unchanged)
+    excl = cfg.get("train_exclude_years", [])
+    keep_tr = ~np.isin(pd.DatetimeIndex(starts).year.to_numpy(), excl)
+    if excl:
+        folds = [(tr[keep_tr[tr]], va, y) for tr, va, y in folds]
+        dev_idx = dev_idx[keep_tr[dev_idx]]
     if a.screen:
         folds = [f for f in folds if f[2] == 2021]
 
@@ -244,7 +250,7 @@ def main():
                     f"cv={res['cv_mean']:.5f} | holdout={res['holdout_2022']:.5f} |\n")
 
     if not a.no_full and not a.screen:
-        all_idx = np.arange(n_tr)
+        all_idx = np.flatnonzero(keep_tr)
         te_idx = np.arange(n_tr, n_tr + len(D["test_cases"]))
         ds = model.dataset(("all",), X[case_rows(all_idx)], yrow[case_rows(all_idx)], all_idx)
         tp = np.mean([model.predict(model.fit(ds, s), X[case_rows(te_idx)], te_idx) for s in seeds], 0)
