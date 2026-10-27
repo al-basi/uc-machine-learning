@@ -262,7 +262,32 @@ def g_prehist(T, S):
     return out
 
 
+def _wv_in_out(T, S):
+    """End water values of each unit's intake and outlet (outlet = intake for Hogga, which discharges to the sea)."""
+    in_idx, out_idx = S["in_idx"].to_numpy(), S["out_idx"].to_numpy()
+    wve = T["WV"][:, 7, :]
+    wv_in = wve[:, in_idx]
+    wv_out = np.where(out_idx[None, :] >= 0, wve[:, np.maximum(out_idx, 0)], wv_in).astype(np.float32)
+    return wv_in, wv_out
+
+
+def g_mix(T, S):
+    """Margins over thresholds between the intake and outlet end water value, (1 - a) wv_in + a wv_out.
+    Single-feature AUC: Vinje 0.76 at a = 0 (intake), 0.88 at a = 1 (outlet), 0.96 at a = 0.6; Haukeli best at 0.3.
+    Fixed grid of a, no fitting on labels."""
+    wv_in, wv_out = _wv_in_out(T, S)
+    return [(f"mix{int(a * 100)}_m", T["P"][:, None, :] - ((1 - a) * wv_in + a * wv_out)[:, :, None])
+            for a in (0.2, 0.4, 0.6, 0.8)]
+
+
+def g_mix_econ(T, S):
+    """Run / rolling / daily margin features (as in econ) over the a = 0.6 intake-outlet mix threshold."""
+    wv_in, wv_out = _wv_in_out(T, S)
+    return _econ_for(T["P"], 0.4 * wv_in + 0.6 * wv_out, S, "mix60")
+
+
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+          "mix": g_mix, "mix_econ": g_mix_econ,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 
