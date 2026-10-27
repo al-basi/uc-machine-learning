@@ -237,7 +237,8 @@ class LGBMLevel:
     entropy on the weekly ON fraction) on the weekly means of the hourly features. It is fitted on the training cases
     of each fit only; the training rows get out-of-fold stage-1 predictions from `level_folds` contiguous case blocks
     (cases are in time order, so the blocks are time periods), new rows the average of the block models. Stage 2: the
-    hourly LightGBM with the stage-1 logit appended as column `level_z` (same value for all hours of a case-unit)."""
+    hourly model (LightGBM, or XGBoost with level_base: xgb) with the stage-1 logit appended as column `level_z`
+    (same value for all hours of a case-unit)."""
 
     def __init__(self, cfg, names):
         import lightgbm as lgb
@@ -247,8 +248,9 @@ class LGBMLevel:
                                                 "feature_fraction": 0.7, "bagging_fraction": 0.8,
                                                 "bagging_freq": 1, "lambda_l2": 1.0}))
         self.lrounds = int(cfg.get("level_rounds", 600))
-        self.nthr = cfg["params"].get("num_threads", 0)
-        self.base = LGBM(cfg, names + ["level_z"])
+        self.nthr = cfg["params"].get("num_threads", cfg["params"].get("nthread", 0))
+        base = {"lgbm": LGBM, "xgb": XGB}[cfg.get("level_base", "lgbm")]          # stage-2 model family
+        self.base = base(cfg, names + ["level_z"])
         self._key, self.lms = None, None
 
     @staticmethod
