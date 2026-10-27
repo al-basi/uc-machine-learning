@@ -1,0 +1,16 @@
+{
+ "notebook": "experiments/E0081_xgb72_eta05/Short_notebook.ipynb",
+ "returncode": 0,
+ "wall_min": 40.00655675331752,
+ "peak_ram_gb": 14.360846336,
+ "threads": 4,
+ "network": "blocked (non-localhost)",
+ "machine": "IDUN idun-03-11 Slurm job 25806832 (4 cpus, 32768 MB)",
+ "workdir": "/tmp/verify_6yl5iu08",
+ "same_ids": true,
+ "same_columns": true,
+ "spearman": 0.9999999999999999,
+ "max_abs_diff": 0.0,
+ "mean_abs_diff": 0.0,
+ "passed": true
+}
