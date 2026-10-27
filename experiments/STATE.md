@@ -47,6 +47,9 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 - `.venv`: Python 3.14.6, pandas 3.0.6, numpy 2.5.4, lightgbm 4.7.0, xgboost 3.4.1, scikit-learn 1.9.1. Installed by agent: pyarrow 26.0.0, nbformat, nbconvert 7.17.2, nbclient, optuna 5.0.0, catboost 1.2.10.
 - `kaggle` CLI 2.2.5: authenticated, works.
 - `pdftotext` available (mingw64).
+- **IDUN** (set up by Alper 2026-10-27, `ssh idun` key based, login node idun-login1): Slurm only, never compute on the
+  login node. Account `share-ie-idi` (default; `studiegrupper-ascend` also exists). Partitions CPUQ (30 d), GPUQ (14 d),
+  short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs
 - none. Two background jobs were **stopped by Claude Code because the machine ran critically low on memory**
@@ -67,7 +70,6 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   `CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1` in its environment, and the agent will run jobs strictly one at a time.
   Planned memory fixes: build the feature matrix only for the cases needed, use float32 views, and do not run CV and the
   notebook check at the same time.
-- **IDUN**: `ssh -o BatchMode=yes idun hostname` fails with "Could not resolve hostname idun" (no `idun` alias in `~/.ssh/config`). Skipped; all compute is local.
 - **GROUP_VM**: placeholder `tdt4173-<NN>.idi.ntnu.no` not filled in AGENT_GOAL.md section 0. Skipped. Notebook reproduction runs locally with threads capped at 4 instead.
 - **gcloud / az**: CLIs not installed. Cloud skipped.
 - **TEAM_HEADER**: names, student IDs and team name are placeholders in AGENT_GOAL.md. Notebooks carry a clearly marked TODO header.

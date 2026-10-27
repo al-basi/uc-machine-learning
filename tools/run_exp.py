@@ -83,6 +83,38 @@ def update_registry(row):
         w.writerows(rows)
 
 
+def hardware():
+    host = platform.node()
+    if "idun" in host or os.environ.get("SLURM_JOB_ID"):
+        return f"IDUN {host} | {os.environ.get('SLURM_CPUS_PER_TASK', '?')} cpus | job {os.environ.get('SLURM_JOB_ID', '?')}"
+    return f"local {platform.processor() or host} | {os.cpu_count()} threads"
+
+
+def register(exp_dir):
+    """Build or refresh the registry row of an experiment from its config.yaml and metrics.json."""
+    cfg = yaml.safe_load((exp_dir / "config.yaml").read_text())
+    res = json.loads((exp_dir / "metrics.json").read_text())
+    exp_id = cfg["exp_id"]
+    years = sorted(int(y) for y in res["folds"])
+    uses_future = bool(set(cfg["features"]["groups"]) & FUTURE_VOLUME_GROUPS) or cfg.get("uses_future_volume", False)
+    old = {}
+    if (EXP / "registry.csv").exists():
+        r = pd.read_csv(EXP / "registry.csv", dtype=str).set_index("exp_id")
+        if exp_id in r.index:
+            old = r.loc[exp_id].fillna("").to_dict()
+    update_registry({
+        "exp_id": exp_id, "date": res["date"], "parent_id": cfg.get("parent_id") or "",
+        "git_commit": res["git_commit"], "hypothesis": cfg.get("hypothesis", ""), "change": cfg.get("change", ""),
+        "model_family": cfg["model"]["type"], "uses_future_volume": str(uses_future).lower(),
+        **{f"cv_{y}": f"{res['folds'][str(y)]['auc_seed_mean']:.5f}" for y in years},
+        "cv_mean": f"{res['cv_mean']:.5f}",
+        "seed_std": f"{res['seed_std']:.5f}" if res.get("seed_std") is not None else "",
+        "holdout_2022": f"{res['holdout_2022']:.5f}" if "holdout_2022" in res else old.get("holdout_2022", ""),
+        "public_lb": old.get("public_lb", ""), "runtime_min": f"{res['runtime_min']:.1f}",
+        "hardware": res.get("hardware", ""), "status": old.get("status", "") or "pending", "notes": old.get("notes", ""),
+    })
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("exp_id")
@@ -90,7 +122,12 @@ def main():
     ap.add_argument("--holdout", action="store_true")
     ap.add_argument("--no-full", action="store_true")
     ap.add_argument("--seeds", type=int, nargs="*")
+    ap.add_argument("--register-only", action="store_true",
+                    help="only (re)build the registry row from metrics.json, e.g. after pulling from IDUN")
     a = ap.parse_args()
+    if a.register_only:
+        register(find_exp(a.exp_id))
+        return
 
     t0 = time.time()
     exp_dir = find_exp(a.exp_id)
@@ -179,30 +216,14 @@ def main():
 
     runtime = (time.time() - t0) / 60
     res.update({"runtime_min": runtime, "seeds": seeds, "screen": a.screen, "n_features": len(names),
-                "features": names, "hardware": f"{platform.processor()} | {os.cpu_count()} threads | local",
+                "features": names, "hardware": hardware(),
                 "git_commit": git_hash(), "date": f"{dt.datetime.now():%Y-%m-%d %H:%M}"})
     name = "metrics_screen.json" if a.screen else "metrics.json"
     (exp_dir / name).write_text(json.dumps(res, indent=1, default=str))
     (exp_dir / "env.txt").write_text(subprocess.run([sys.executable, "-m", "pip", "freeze"], capture_output=True,
                                                     text=True).stdout)
     if not a.screen:
-        uses_future = bool(set(cfg["features"]["groups"]) & FUTURE_VOLUME_GROUPS) or cfg.get("uses_future_volume", False)
-        old = {}
-        if (EXP / "registry.csv").exists():
-            r = pd.read_csv(EXP / "registry.csv", dtype=str).set_index("exp_id")
-            if a.exp_id in r.index:
-                old = r.loc[a.exp_id].fillna("").to_dict()
-        update_registry({
-            "exp_id": a.exp_id, "date": res["date"], "parent_id": cfg.get("parent_id") or "",
-            "git_commit": res["git_commit"], "hypothesis": cfg.get("hypothesis", ""), "change": cfg.get("change", ""),
-            "model_family": cfg["model"]["type"], "uses_future_volume": str(uses_future).lower(),
-            **{f"cv_{y}": f"{res['folds'][y]['auc_seed_mean']:.5f}" for y in years},
-            "cv_mean": f"{res['cv_mean']:.5f}",
-            "seed_std": f"{res['seed_std']:.5f}" if res["seed_std"] is not None else "",
-            "holdout_2022": f"{res['holdout_2022']:.5f}" if "holdout_2022" in res else old.get("holdout_2022", ""),
-            "public_lb": old.get("public_lb", ""), "runtime_min": f"{runtime:.1f}", "hardware": "local i7-1360P",
-            "status": old.get("status", "") or "pending", "notes": old.get("notes", ""),
-        })
+        register(exp_dir)
     print(f"done in {runtime:.1f} min", flush=True)
 
 

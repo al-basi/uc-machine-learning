@@ -1,0 +1,18 @@
+#!/bin/bash
+# push: copy code, data and experiment configs to IDUN (no artifacts, no venvs, no caches)
+# pull <EXP_ID>: copy that experiment folder (incl. artifacts) and the remote registry row back
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+R=/cluster/work/alpery/uc-ml/repo
+case "$1" in
+  push)
+    tar czf - --exclude='experiments/*/artifacts' --exclude='__pycache__' --exclude='*.pyc' \
+        src tools experiments data requirements.txt AGENT_GOAL.md \
+      | ssh -o BatchMode=yes idun "mkdir -p $R /cluster/work/alpery/uc-ml/logs && tar xzf - -C $R"
+    echo pushed ;;
+  pull)
+    d=$(ssh -o BatchMode=yes idun "cd $R/experiments && ls -d $2_*")
+    ssh -o BatchMode=yes idun "cd $R/experiments && tar czf - $d" | tar xzf - -C experiments
+    ssh -o BatchMode=yes idun "grep '^$2,' $R/experiments/registry.csv" > /tmp/regrow_$2.csv || true
+    echo "pulled experiments/$d" ;;
+esac

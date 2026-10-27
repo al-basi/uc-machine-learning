@@ -11,7 +11,7 @@ Groups that read storage after the case start day are listed in FUTURE_VOLUME_GR
 import numpy as np
 import pandas as pd
 
-from src.data import UNITS, RES, INFLOW_COLS, H, INTAKE, OUTLET, plant_of
+from src.data import UNITS, RES, INFLOW_COLS, MINF_COLS, MINV_COLS, H, INTAKE, OUTLET, plant_of
 
 FUTURE_VOLUME_GROUPS = {"volume_future"}
 MAX_VOL = {}  # filled by unit_static from the topology
@@ -180,7 +180,66 @@ def g_econ(T, S):
         ("wve_out", _u(wv_out)), ("p_minus_wve_out", _h(T["P"]) - _u(wv_out)), ("wv_in_minus_out", _u(wv_in - wv_out))]
 
 
-GROUPS = {"base": g_base, "econ": g_econ, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
+def g_constraints(T, S):
+    """Hourly min flow / min volume constraints, the r_Vest_Vassdraget min-flow deficit against its own inflow,
+    and start storage headroom above the min volume (fraction of max volume)."""
+    out = []
+    for j, c in enumerate(MINF_COLS):
+        out.append((f"minf_{c}", _h(T["MINF"][:, :, j])))
+    rv = T["MINF"][:, :, MINF_COLS.index("r_Vest_Vassdraget")] - T["INF"][:, :, INFLOW_COLS.index("r_Vest_Vassdraget")]
+    out.append(("rvest_deficit", _h(rv)))
+    out.append(("rvest_deficit_wk", _c(rv.mean(1))))
+    for j, c in enumerate(MINV_COLS):
+        mv = T["MINV"][:, :, j]
+        out.append((f"minv_{c}", _h(mv / MAX_VOL[c])))
+        out.append((f"minv_headroom_{c}", _h((T["VOL"][:, 0, RES.index(c)][:, None] - mv) / MAX_VOL[c])))
+    return out
+
+
+def g_volume_future(T, S):
+    """uses_future_volume = true. Realised storage inside the week (start of each day d..d+7) for the intake
+    and outlet reservoir of each unit: storage at the start of the hour's day, implied daily outflow
+    (storage drop + inflow of that day, Mm3), the week's storage change, and the price rank within the day."""
+    n = len(T["P"])
+    in_idx, out_idx = S["in_idx"].to_numpy(), S["out_idx"].to_numpy()
+    inf_day = T["INF"].reshape(n, 7, 24, -1).sum(2) * 3600 / 1e6               # (n, 7, 18) Mm3 per day
+    res_inf = inf_day[:, :, [INFLOW_COLS.index(r) for r in RES]]                # (n, 7, 17)
+    outflow = T["VOL"][:, :-1, :] - T["VOL"][:, 1:, :] + res_inf               # (n, 7, 17)
+    maxv = np.array([MAX_VOL[r] for r in RES], np.float32)
+    out = []
+    for tag, idx in (("in", in_idx), ("out", np.maximum(out_idx, 0))):
+        valid = (np.ones(len(idx)) if tag == "in" else (out_idx >= 0)).astype(np.float32)[None, :, None]
+        vol_day = (T["VOL"][:, :7, idx] / maxv[idx]).transpose(0, 2, 1)       # (n, U, 7)
+        of = outflow[:, :, idx].transpose(0, 2, 1)                             # (n, U, 7)
+        dv = ((T["VOL"][:, 7, idx] - T["VOL"][:, 0, idx]) / maxv[idx])[:, :, None]
+        out += [(f"fv_{tag}_vol_day", np.repeat(vol_day, 24, -1) * valid),
+                (f"fv_{tag}_outflow_day", np.repeat(of, 24, -1) * valid),
+                (f"fv_{tag}_outflow_wk", of.mean(-1, keepdims=True) * valid),
+                (f"fv_{tag}_dvol_wk", dv * valid)]
+    return out
+
+
+def g_price_shape(T, S):
+    """Shape of the weekly price curve (regime invariant: ranks, z-scores, differences)."""
+    P = T["P"]
+    n = len(P)
+    day = P.reshape(n, 7, 24)
+    sd = P.std(1, keepdims=True) + 1e-3
+    out = [("p_rank_day", _h(_rank_last(day).reshape(n, H))),
+           ("p_z_day", _h(((day - day.mean(-1, keepdims=True)) / (day.std(-1, keepdims=True) + 1e-3)).reshape(n, H))),
+           ("p_day_mean_rel", _h(np.repeat((day.mean(-1) - P.mean(1, keepdims=True)) / sd, 24, -1))),
+           ("p_diff_prev", _h(np.diff(P, axis=1, prepend=P[:, :1]) / sd)),
+           ("p_diff_next", _h(np.diff(P, axis=1, append=P[:, -1:]) / sd))]
+    for w in (5, 11, 25):
+        out.append((f"p_roll{w}_rel", _h((_roll_sum(P, w) / w - P) / sd)))
+    # rank of the hour among the remaining hours of the horizon (end effect)
+    rem = np.array([(P[:, t:] < P[:, t:t + 1]).mean(1) for t in range(H)]).T
+    out.append(("p_rank_remaining", _h(rem.astype(np.float32))))
+    return out
+
+
+GROUPS = {"base": g_base, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+          "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 
 def build_matrix(T, S, groups, params=None):
