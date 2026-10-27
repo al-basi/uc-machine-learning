@@ -82,5 +82,11 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 - see `experiments/PLAN.md`. Queue: results of E0038/E0040/E0042-44 -> best Optuna params with 3 seeds -> blend of the
   best LightGBM + XGBoost (+ NN if it adds) -> multi-member notebook builder -> submit valid candidates.
 
+## Protocol deviations (recorded honestly)
+- 2026-10-27 until 13:30: `--holdout` was run for every LightGBM/NN experiment, so the 2022 holdout was computed (and
+  logged in HOLDOUT_LOG.md) also for experiments that did not pass the noise threshold. These looks were not used to
+  select anything (all non-passing experiments were dropped on dev CV alone), but AGENT_GOAL section 5 says to look
+  only for passing experiments. From 13:30 on: dev CV first (`--no-full`), holdout via `--holdout-only` only after a pass.
+
 ## Open questions
 - none yet
