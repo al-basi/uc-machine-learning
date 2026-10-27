@@ -320,8 +320,24 @@ def g_sys_hogga(T, S):
     return [("syshg_m", _h(T["P"] - thr[:, None]))] + _econ_for(T["P"], np.repeat(thr[:, None], len(UNITS), 1), S, "syshg")
 
 
+def g_wkdist(T, S):
+    """Weekly distribution of the margin over the unit's thresholds (intake, outlet, intake-outlet mix a = 0.6, and the
+    Totak-Vinjevatn system threshold): quantiles 10/25/50/75/90 % of price - threshold over the 168 hours. Case-unit
+    level; aimed at the weekly number of ON hours, the largest remaining error."""
+    wv_in, wv_out = _wv_in_out(T, S)
+    sys_thr = 0.35 * _wv_end(T, "Totak") + 0.65 * _wv_end(T, "Vinjevatn")
+    P = T["P"]
+    out = []
+    for tag, thr in (("in", wv_in), ("out", wv_out), ("mix60", 0.4 * wv_in + 0.6 * wv_out)):
+        q = np.quantile(P[:, None, :] - thr[:, :, None], [0.1, 0.25, 0.5, 0.75, 0.9], axis=-1)   # (5, n, U)
+        out += [(f"wk_{tag}_q{int(qq * 100)}", _u(q[k])) for k, qq in enumerate((0.1, 0.25, 0.5, 0.75, 0.9))]
+    q = np.quantile(P - sys_thr[:, None], [0.1, 0.25, 0.5, 0.75, 0.9], axis=-1)                  # (5, n)
+    out += [(f"wk_sys_q{int(qq * 100)}", _c(q[k])) for k, qq in enumerate((0.1, 0.25, 0.5, 0.75, 0.9))]
+    return out
+
+
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
-          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga,
+          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 
