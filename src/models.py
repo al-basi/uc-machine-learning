@@ -239,7 +239,9 @@ class LGBMLevel:
     (cases are in time order, so the blocks are time periods), new rows the average of the block models. Stage 2: the
     hourly model (LightGBM, or XGBoost with level_base: xgb) with the stage-1 logit appended as column `level_z`
     (same value for all hours of a case-unit). With `level_offset: true` (LightGBM only) the stage-1 logit is also the
-    starting score of stage 2, so its trees model the hourly deviation from the weekly level."""
+    starting score of stage 2, so its trees model the hourly deviation from the weekly level. With `level_rank: true`
+    a second column `level_rank_m` = (price rank of the hour within the week, 0..1) - (1 - stage-1 ON fraction) is
+    added: positive when the hour is among the predicted number of most expensive hours."""
 
     def __init__(self, cfg, names):
         import lightgbm as lgb
@@ -251,7 +253,9 @@ class LGBMLevel:
         self.lrounds = int(cfg.get("level_rounds", 600))
         self.nthr = cfg["params"].get("num_threads", cfg["params"].get("nthread", 0))
         base = {"lgbm": LGBM, "xgb": XGB}[cfg.get("level_base", "lgbm")]          # stage-2 model family
-        self.base = base(cfg, names + ["level_z"])
+        self.rank = bool(cfg.get("level_rank", False))
+        self.ip = names.index("price")
+        self.base = base(cfg, names + ["level_z"] + (["level_rank_m"] if self.rank else []))
         self.offset = bool(cfg.get("level_offset", False))
         self._key, self.lms = None, None
 
@@ -265,7 +269,12 @@ class LGBMLevel:
         return self.lgb.train(p, self.lgb.Dataset(A, label=t), num_boost_round=self.lrounds)
 
     def _with_level(self, X, z):
-        return np.hstack([X, np.repeat(z.astype(np.float32), H)[:, None]])
+        zr = np.repeat(z.astype(np.float32), H)[:, None]
+        if not self.rank:
+            return np.hstack([X, zr])
+        P = X[:, self.ip].reshape(-1, H)                                   # (case-unit, hour)
+        r = (P.argsort(1).argsort(1) / (H - 1)).astype(np.float32).reshape(-1, 1)
+        return np.hstack([X, zr, r - (1 - 1 / (1 + np.exp(-zr)))])
 
     def dataset(self, key, X, y, case_idx):
         if key != self._key:
