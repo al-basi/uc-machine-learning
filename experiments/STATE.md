@@ -1,6 +1,6 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~12:45 CET (phase 3)
+Last update: 2026-10-27 ~13:15 CET (phase 3)
 
 ## Current best
 - **E0046** (E0018 + mix + mix_econ + sys + sys_econ, 110 features, LightGBM): dev CV 0.98117 (seed-avg 0.98191),
@@ -13,6 +13,10 @@ Last update: 2026-10-27 ~12:45 CET (phase 3)
   noise threshold. E0028 stack: overfit (holdout drop). E0037 LGBM+XGB plain logit average 0.98020 (+0.0006 vs E0018
   seed-avg, borderline), holdout 0.98575. Seq NN: E0036 (scale-free margins) 0.96533, holdout 0.98198; E0039 blend with
   NN no dev gain; E0041 (NN without absolute channels) dropped.
+- After E0046: E0047 sys only 0.98099 (ablation), E0048 +Haukeli econ +0.0006 (below noise), E0049 lr 0.05 +0.0006
+  (below noise), E0050 XGBoost on E0046 features 0.98128 (holdout 0.98758), E0051 Hogga cascade noise, E0052 fold-fitted
+  thresholds -0.0085 (dropped), E0056 LGBM+XGB plain average 0.98258 vs E0046 seed-avg 0.98191 (+0.0007, below noise;
+  holdout 0.98817).
 - New finding (12:00): Vinje follows a threshold between intake and outlet water value (0.4 wv_in + 0.6 wv_out:
   single-feature AUC 0.963 vs 0.760 intake); Haukeli best at 0.7/0.3. Tested in E0042/E0043 (LGBM) and E0044 (NN).
 - Public margin over VT1: 0.99061 - 0.99040 = +0.0002 (small; private is a different year, keep improving).
@@ -63,10 +67,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- 25802857 E0031 Optuna (on E0018 features)
-- E0047 sys only (ablation), E0048 + sys_econ_hv (Haukeli), E0049 lr 0.05 / 900 rounds, E0050 XGBoost on E0046
-  features, E0051 + sys_hogga, E0052 fold-fitted per-unit linear thresholds (lgbm_linthr)
-- vE0046 notebook reproduction (4 cpu / 32 GB)
+- E0054opt Optuna on the E0046 features (40 trials / 6 h); E0055 E0031-best params on E0046; E0057 monotone margins;
+  E0058 + volume_future (flagged); iE0046 SHAP/PDP interpretation; E0049 (lr 0.05) full fit
 
 ## Cloud resources
 - none

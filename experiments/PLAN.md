@@ -85,3 +85,13 @@ Expected payoff (H/M/L), cost in minutes of local CPU (3 folds x 3 seeds), how j
   logit average +0.0007 on OOF. A sequence NN (E0030, CNN + BiGRU) is weaker alone (0.971 on 2021) but less
   correlated (0.93) and adds +0.0013 in a 0.2-weight blend on 2021. Next: regularise the NN, Optuna for LightGBM
   (E0031, running), then a blend of LightGBM + XGBoost + NN with leave-one-fold-out weights (tools/blend.py).
+- 2026-10-27 12:00-13:10: physics search over water value pairs found mixed thresholds (Vinje: 0.4 Vaamarvatn/Totak +
+  0.6 Vinjevatn; Tokke: 0.35 Totak + 0.65 Vinjevatn; Haukeli: Vatjern/Vinjevatn), same pairs on 2015-2018 only.
+  E0046 (mix + sys groups with econ features) +0.0026, holdout 0.98797, public 0.99061 (above VT1). Ablation E0047: the
+  Totak-Vinjevatn system thresholds carry the gain. Dropped: fold-fitted linear thresholds (E0052, does not transfer
+  across price regimes), Hogga cascade (E0051), Haukeli econ (E0048, just below noise), per-plant models (E0038),
+  previous-day prices (E0040), NN without absolute channels (E0041).
+- 2026-10-27 13:10: oracle decomposition of E0046 OOF: true weekly ON count per unit + model timing would give 0.9936,
+  model level + perfect timing 0.9603 -> weekly level is the remaining error. No single case-level driver (residual
+  correlations <= 0.21). Next: monotone constraints (E0057), volume_future on E0046 (E0058), Optuna on E0046 features
+  (E0054), LGBM+XGB blend (E0056 borderline), interpretation (SHAP/PDP) for the report.
