@@ -12,4 +12,4 @@ Per unit AUC (OOF, seed-averaged): Hogga_G1 0.981, Tokke_G1 0.990, Tokke_G2 0.98
 
 **Label shuffle test (cell).** every label cell permuted within its year: dev CV 0.54081 (folds 2019 0.5866, 2020 0.5011, 2021 0.5347).
 
-**Status.** Candidate. +0.0019 vs E0046 (threshold 0.00098), positive in all folds (2019 +0.0014, 2020 +0.0040, 2021 +0.0002), seed std 0.00011; holdout 2022 0.98931 (E0046 0.98797); label shuffle (cell) 0.541 (fold values 0.50-0.59, in the range of earlier audits). The individually sub-threshold changes (Haukeli system econ, lr 0.05 / 900 rounds, start storage, inflow and price shape of all reservoirs) add up. Pending: notebook reproduction.
+**Status.** Candidate, submitted: public 0.99135. +0.0019 vs E0046 (threshold 0.00098), positive in all folds; seed std 0.00011 (6 seeds with E0076 about 0.0001); holdout 2022 0.98931; label shuffle (cell) 0.541; notebook verified on IDUN 4 cpu / 32 GB in 34.1 min, peak 13.3 GB, Spearman 0.99999977.
