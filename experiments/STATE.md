@@ -4,8 +4,8 @@ Last update: 2026-10-27 ~12:45 CET (phase 3)
 
 ## Current best
 - **E0046** (E0018 + mix + mix_econ + sys + sys_econ, 110 features, LightGBM): dev CV 0.98117 (seed-avg 0.98191),
-  seed std 0.00051, +0.0026 vs E0018 (2/3 folds), holdout 2022 0.98797, label shuffle (cell) 0.491. Notebook
-  reproduction running on IDUN; submit when verified.
+  seed std 0.00051, +0.0026 vs E0018 (2/3 folds), holdout 2022 0.98797, label shuffle (cell) 0.491, notebook verified
+  (IDUN 4 cpu / 32 GB, 12.2 min, 9.4 GB). **Public 0.99061** (above VT1 0.99040). Valid.
 - **E0018** (base + wv_all + econ + constraints, 76 features, LightGBM): dev CV 0.97857 (seed-avg 0.97956), seed std
   0.00055, holdout 2022 0.98570, **public 0.98822**, notebook verified (IDUN 4 cpu / 32 GB, 8.9 min, 6.9 GB). Valid.
 - E0012: dev 0.97668, holdout 0.98480, public 0.98767 (valid, verified). E0001: 0.91588 / 0.93338 / 0.95059.
@@ -15,11 +15,11 @@ Last update: 2026-10-27 ~12:45 CET (phase 3)
   NN no dev gain; E0041 (NN without absolute channels) dropped.
 - New finding (12:00): Vinje follows a threshold between intake and outlet water value (0.4 wv_in + 0.6 wv_out:
   single-feature AUC 0.963 vs 0.760 intake); Haukeli best at 0.7/0.3. Tested in E0042/E0043 (LGBM) and E0044 (NN).
-- Gap to VT2 on public: 0.99022 - 0.98822 = 0.0020.
+- Public margin over VT1: 0.99061 - 0.99040 = +0.0002 (small; private is a different year, keep improving).
 
 ## Milestones
-- M1 (beat weakest-needed VT on public): literally reached (E0001 0.95059 beats VT6-VT10); as intended (above VT2 0.99022) not reached
-- M2 (>= 0.990 public and above VT1): not reached (best public 0.98822, E0018; beats VT3-VT10 = k 8)
+- M1 (above VT2 on public): reached 2026-10-27 12:23 (E0046 0.99061)
+- M2 (>= 0.990 public and above VT1): **reached 2026-10-27 12:23** (E0046 public 0.99061, beats VT1-VT10)
 - M3 (A): not reached
 
 ## Grading arithmetic
@@ -50,7 +50,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   "You can submit more. Limit for a day is 100", so the agent cap was raised to 10 per day; later the same day Alper set "agent cap is 50 from now on".
   **Agent cap: 50 per day.**
   Unchanged: only valid candidates are submitted, never chosen by public LB.
-- Submissions used today (2026-10-27): 3 (E0001 0.95059; E0012 0.98767; E0018 0.98822)
+- Submissions used today (2026-10-27): 4 (E0001 0.95059; E0012 0.98767; E0018 0.98822; E0046 0.99061)
 - Our team had no submissions before the agent started (`kaggle competitions submissions` returned none).
 
 ## Hardware and tools (checked 2026-10-27)
