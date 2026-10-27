@@ -1,12 +1,12 @@
 #!/bin/bash
-# Generic GPU Slurm job (one GPU of any type):
+# Generic GPU Slurm job (one A100: the installed cuDNN 9.24 needs compute capability >= 7.5):
 #   sbatch [--cpus-per-task=N --mem=XG --time=HH:MM:SS -J name] tools/idun/job.sbatch <command ...>
 #SBATCH --account=share-ie-idi
 #SBATCH --partition=GPUQ
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
-#SBATCH --gres=gpu:1
+#SBATCH --gres=gpu:a100:1
 #SBATCH --time=03:00:00
 #SBATCH --output=/cluster/work/alpery/uc-ml/logs/%x-%j.out
 set -euo pipefail

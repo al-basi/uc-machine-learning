@@ -1,0 +1,14 @@
+exp_id: E0031
+parent_id: E0018
+hypothesis: The LightGBM parameters of E0001-E0018 are untuned defaults. A TPE search over leaves, min data in leaf, feature/bagging fractions, L2, min gain and learning rate (rounds = 40 / lr) on the dev folds finds a better and stable setting.
+change: Optuna study (not a model by itself); the best parameters are re-run with 3 seeds as a separate experiment
+model_family: optuna
+uses_future_volume: false
+base_exp: E0018
+num_threads: 16
+lr_rounds_product: 40.0
+sampler_seed: 0
+features:
+  groups: [base, wv_all, econ, constraints]
+model:
+  type: optuna
