@@ -1,30 +1,34 @@
 # FINAL REPORT (agent run, branch `agent/auc99`)
 
-**Status: DRAFT, updated while the run continues.** Last update: 2026-10-27 ~16:30 CET.
+**Status: DRAFT, updated while the run continues.** Last update: 2026-10-27 ~18:35 CET.
 Numbers come from `experiments/registry.csv` and the experiment folders; `python tools/registry_table.py` prints the
 full table.
 
 ## 1. Recommended Kaggle selections (choose these 2 by hand; the agent never selects)
 
-| | #1 E0070 | #2 E0072 |
+| | #1 E0070 | #2 E0081 |
 |---|---|---|
-| model | LightGBM, lr 0.05, 900 rounds, 127 leaves, 3 seeds | XGBoost (lossguide), eta 0.1, 400 rounds, 127 leaves, 3 seeds |
+| model | LightGBM, lr 0.05, 900 rounds, 127 leaves, 3 seeds | XGBoost (lossguide), eta 0.05, 800 rounds, 127 leaves, 3 seeds |
 | features | 177 (base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape) | same 177 |
-| dev CV 2019 / 2020 / 2021 | 0.98837 / 0.97215 / 0.98859 | 0.98718 / 0.97230 / 0.98648 |
-| dev CV mean (3 seeds) | **0.98304** | 0.98199 |
-| seed std | 0.00011 (6 seeds with E0076: about 0.0001) | 0.00011 |
-| holdout 2022 | **0.98931** | 0.98855 |
-| public LB | 0.99135 | 0.99126 |
+| dev CV 2019 / 2020 / 2021 | 0.98837 / 0.97215 / 0.98859 | 0.98729 / 0.97349 / 0.98738 |
+| dev CV mean (3 seeds) | **0.98304** | 0.98272 |
+| seed std | 0.00011 (6 seeds with E0076: about 0.0001) | 0.00023 |
+| holdout 2022 | **0.98931** | 0.98862 |
+| public LB | 0.99135 | 0.99123 |
 | uses_future_volume | false | false |
-| leakage audit (label shuffle, cell, within year) | 0.541 | 0.532 |
-| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 34.1 min, peak 13.3 GB, Spearman 0.99999977 | passed: IDUN 4 cpu / 32 GB, 16.0 min, peak 14.4 GB, identical |
-| notebook | `experiments/E0070_lgbm_combo_all/Short_notebook.ipynb` | `experiments/E0072_xgb_combo_all/Short_notebook.ipynb` |
+| leakage audit (label shuffle, cell, within year) | 0.541 | 0.521 |
+| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 34.1 min, peak 13.3 GB, Spearman 0.99999977 | passed: IDUN 4 cpu / 32 GB, 40.0 min, peak 14.4 GB, identical |
+| notebook | `experiments/E0070_lgbm_combo_all/Short_notebook.ipynb` | `experiments/E0081_xgb72_eta05/Short_notebook.ipynb` |
 
 Why: E0070 has the best dev CV and the best 2022 holdout of all valid candidates, it improved over its parent in all
-three dev years, and it is very seed-stable. E0072 is the most different valid model (other library and tree
-growth) on the same validated features; it is close on dev and holdout and gives a hedge if the private year (2024)
+three dev years, and it is very seed-stable. E0081 is the most different valid model (other library and tree
+growth; E0081 replaced E0072 at 18:30 on dev +0.0007 and holdout +0.0001) on the same validated features; it is close on dev and holdout and gives a hedge if the private year (2024)
 favours a different model. Both choices come from dev CV and the holdout, not from the public LB.
 (TODO before stopping: copy both to repo root as Short_notebook_1.ipynb / Short_notebook_2.ipynb and re-verify.)
+
+**Under evaluation (18:35):** E0088 = plain average of E0070 and the two-stage weekly level model E0087: dev 0.98419
+(+0.0008, gain mostly 2020), holdout 0.98941. E0085 (E0070 at lr 0.025): dev 0.98331 (+0.00027, 3/3 folds). If they
+verify, #1 may change.
 
 ## 2. Where we stand versus the Virtual Teams (public LB, 27 Oct)
 E0070 public 0.99135 is above every VT: VT1 0.99040 (+0.0010), VT2 0.99022 (+0.0011), VT3 0.97816, ..., VT10 0.50000.
