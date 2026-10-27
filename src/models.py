@@ -232,6 +232,65 @@ class CatB:
         return m.predict_proba(X, thread_count=self.params.get("thread_count", -1))[:, 1]
 
 
+class LGBMLevel:
+    """Two-stage LightGBM aimed at the weekly ON level. Stage 1: per (case, unit), a LightGBM regression (cross
+    entropy on the weekly ON fraction) on the weekly means of the hourly features. It is fitted on the training cases
+    of each fit only; the training rows get out-of-fold stage-1 predictions from `level_folds` contiguous case blocks
+    (cases are in time order, so the blocks are time periods), new rows the average of the block models. Stage 2: the
+    hourly LightGBM with the stage-1 logit appended as column `level_z` (same value for all hours of a case-unit)."""
+
+    def __init__(self, cfg, names):
+        import lightgbm as lgb
+        self.lgb = lgb
+        self.k = int(cfg.get("level_folds", 5))
+        self.lp = dict(cfg.get("level_params", {"learning_rate": 0.03, "num_leaves": 31, "min_data_in_leaf": 50,
+                                                "feature_fraction": 0.7, "bagging_fraction": 0.8,
+                                                "bagging_freq": 1, "lambda_l2": 1.0}))
+        self.lrounds = int(cfg.get("level_rounds", 600))
+        self.nthr = cfg["params"].get("num_threads", 0)
+        self.base = LGBM(cfg, names + ["level_z"])
+        self._key, self.lms = None, None
+
+    @staticmethod
+    def _agg(X):
+        n = len(X) // (NU * H)
+        return X.reshape(n, NU, H, -1).mean(2).reshape(n * NU, -1)
+
+    def _level_fit(self, A, t, seed=0):
+        p = dict(self.lp, objective="cross_entropy", verbose=-1, seed=seed, num_threads=self.nthr)
+        return self.lgb.train(p, self.lgb.Dataset(A, label=t), num_boost_round=self.lrounds)
+
+    def _with_level(self, X, z):
+        return np.hstack([X, np.repeat(z.astype(np.float32), H)[:, None]])
+
+    def dataset(self, key, X, y, case_idx):
+        if key != self._key:
+            A = self._agg(X)
+            t = y.reshape(-1, H).mean(1)
+            n = len(A) // NU
+            blocks = np.array_split(np.arange(n), self.k)
+            z = np.zeros(len(A))
+            self.lms = []
+            for b in blocks:
+                rows = (b[:, None] * NU + np.arange(NU)).ravel()
+                tr = np.setdiff1d(np.arange(len(A)), rows)
+                m = self._level_fit(A[tr], t[tr])
+                z[rows] = m.predict(A[rows], raw_score=True, num_threads=self.nthr)
+                self.lms.append(m)
+            self.base._key = None
+            self.base.dataset(key, self._with_level(X, z), y, case_idx)
+            self._key = key
+        return self.base._ds
+
+    def fit(self, ds, seed):
+        return self.base.fit(ds, seed)
+
+    def predict(self, m, X, case_idx):
+        A = self._agg(X)
+        z = np.mean([lm.predict(A, raw_score=True, num_threads=self.nthr) for lm in self.lms], 0)
+        return self.base.predict(m, self._with_level(X, z), case_idx)
+
+
 def make_model(cfg, names):
     return {"lgbm": LGBM, "lgbm_per_plant": LGBMPerPlant, "xgb": XGB, "prior": Prior, "unit_logit": UnitLogit,
-            "lgbm_linthr": LGBMLinThr, "catboost": CatB}[cfg["type"]](cfg, names)
+            "lgbm_linthr": LGBMLinThr, "catboost": CatB, "lgbm_level": LGBMLevel}[cfg["type"]](cfg, names)
