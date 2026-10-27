@@ -35,6 +35,9 @@ def unit_static(topology):
     order = {"Tokke_G1": 0, "Tokke_G3": 1, "Tokke_G4": 2, "Tokke_G2": 3, "Vinje_G1": 0, "Vinje_G2": 1, "Vinje_G3": 2}
     S["unit_order"] = [order.get(u, 0) for u in UNITS]
     S["n_units_plant"] = S.groupby("plant")["plant"].transform("size")
+    # maximum discharge (m3/s): last point of the unit's turbine efficiency curves; plant total for the water budget
+    S["q_max"] = [max(c["x"][-1] for c in gen[u]["turb_eff_curves"]) for u in UNITS]
+    S["plant_q_max"] = S.groupby("plant")["q_max"].transform("sum")
     return S
 
 
@@ -336,8 +339,28 @@ def g_wkdist(T, S):
     return out
 
 
+def g_budget(T, S):
+    """Water budget of the intake reservoir: hours the whole plant could run at full discharge on the start storage
+    above the min volume (Totak, Byrtevatn, Staavatn) plus the week's local inflow, and its ratio to the number of hours
+    the price beats the intake threshold. Binding for Kjela / Vesle Kjela / Byrte in 6-16 % of weeks."""
+    in_idx = S["in_idx"].to_numpy()
+    V0 = T["VOL"][:, 0, :][:, in_idx]                                              # (n, U) Mm3
+    vmin = np.zeros_like(V0)
+    for j, c in enumerate(MINV_COLS):
+        hit = in_idx == RES.index(c)
+        if hit.any():
+            vmin[:, hit] = T["MINV"][:, 0, j][:, None]
+    inflow = (T["INF"].sum(1) * 3600 / 1e6)[:, [INFLOW_COLS.index(RES[i]) for i in in_idx]]   # (n, U) Mm3 / week
+    q = S["plant_q_max"].to_numpy()[None, :] * 3600 / 1e6                          # Mm3 per hour
+    cap = np.clip((np.maximum(V0 - vmin, 0) + inflow) / q, 0, 1000)
+    wv_in, _ = _wv_in_out(T, S)
+    n_above = (T["P"][:, None, :] > wv_in[:, :, None]).sum(-1)
+    return [("budget_hours", _u(cap)), ("budget_ratio", _u(np.clip(cap / np.maximum(n_above, 1), 0, 50))),
+            ("budget_minus_above", _u(np.clip(cap - n_above, -200, 1000)))]
+
+
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
-          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist,
+          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 
