@@ -85,10 +85,10 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- none
+- E0094, E0095, E0096 (level model variants), started ~23:35
 
 ## Cloud resources
-- none
+- E0094, E0095, E0096 (level model variants), started ~23:35
 
 ## Skipped, needs Alper
 - **GROUP_VM**: placeholder `tdt4173-<NN>.idi.ntnu.no` not filled in AGENT_GOAL.md section 0. Skipped. Notebook reproduction runs locally with threads capped at 4 instead.
