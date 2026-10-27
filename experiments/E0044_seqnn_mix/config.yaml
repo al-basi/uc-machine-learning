@@ -1,0 +1,26 @@
+exp_id: E0044
+parent_id: E0036
+hypothesis: Vinje and Haukeli follow thresholds between the intake and outlet end water value (single-feature AUC 0.963 for
+  Vinje at 0.4 wv_in + 0.6 wv_out). Giving the NN these per-plant mixed margins directly should help its weakest units.
+change: channels_version 2 -> 3 (adds 32 per-plant mixed-threshold margin channels)
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups:
+  - nn_channels
+model:
+  type: seqnn
+  lr: 0.002
+  weight_decay: 0.0001
+  epochs: 40
+  batch_size: 32
+  net:
+    width: 128
+    gru: 128
+    layers: 2
+    dropout: 0.1
+  channels_version: 3
+seeds:
+- 0
+- 1
+- 2

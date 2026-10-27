@@ -9,7 +9,7 @@ Channel means and stds are fitted on the training cases of each fit only.
 import numpy as np
 import pandas as pd
 
-from src.data import UNITS, RES, INFLOW_COLS, MINF_COLS, MINV_COLS, H
+from src.data import UNITS, RES, INFLOW_COLS, MINF_COLS, MINV_COLS, H, INTAKE, OUTLET
 
 WV_GROUPS = ["Kjelavatn", "Foersvatn", "Totak", "Botnedalsvatn", "Songavatn", "Vatjern", "Vinjevatn", "Bandak",
              "Byrtevatn"]
@@ -19,7 +19,9 @@ VOL_RES = [r for r in RES if r not in ("Hyljelihyl", "Vatjern")]
 def nn_channels(T, max_vol, version=1):
     """Returns float32 array (n, 168, C) and channel names.
     version 2 adds scale-free margins per water value group: margin over a case-level price scale
-    (0.5 x (mean price + water value) + 2) and margin divided by the case's price std."""
+    (0.5 x (mean price + water value) + 2) and margin divided by the case's price std.
+    version 3 adds, per plant, margins over intake-outlet water value mixes 0.4 wv_in + 0.6 wv_out and
+    0.7 wv_in + 0.3 wv_out (asinh and scale-free); Vinje and Haukeli follow such mixed thresholds."""
     P = T["P"].astype(np.float64)
     n = len(P)
     ash = lambda x: np.arcsinh(x / 10.0)  # noqa: E731
@@ -48,6 +50,16 @@ def nn_channels(T, max_vol, version=1):
             scale = 0.5 * (np.abs(P).mean(1, keepdims=True) + np.abs(we)) + 2.0
             ch += [(f"mrel_{r}", np.clip((P - we) / scale, -5, 5)),
                    (f"mz_{r}", np.clip((P - we) / (P.std(1, keepdims=True) + 1.0), -8, 8))]
+    if version >= 3:
+        for pl, r_in in INTAKE.items():
+            if OUTLET[pl] is None:
+                continue
+            wi, wo = T["WV"][:, 7, RES.index(r_in)][:, None], T["WV"][:, 7, RES.index(OUTLET[pl])][:, None]
+            for a in (0.6, 0.3):
+                thr = (1 - a) * wi + a * wo
+                scale = 0.5 * (np.abs(P).mean(1, keepdims=True) + np.abs(thr)) + 2.0
+                ch += [(f"mix{int(a * 100)}_{pl}", ash(P - thr)),
+                       (f"mixrel{int(a * 100)}_{pl}", np.clip((P - thr) / scale, -5, 5))]
     for j, c in enumerate(MINF_COLS):
         ch.append((f"minf_{c}", T["MINF"][:, :, j] / 10.0))
     rv = T["MINF"][:, :, MINF_COLS.index("r_Vest_Vassdraget")] - T["INF"][:, :, INFLOW_COLS.index("r_Vest_Vassdraget")]
