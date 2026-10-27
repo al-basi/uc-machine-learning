@@ -1,0 +1,12 @@
+exp_id: E0088
+parent_id: E0070
+hypothesis: E0087 (two-stage level model) is better than E0070 in 2020 and worse in 2019/2021; their errors differ, so a plain logit average may keep the 2020 gain without the losses.
+change: plain logit average of E0070 + E0087 (LOFO-fitted weights reported next to it)
+model_family: blend
+uses_future_volume: false
+members: [E0070, E0087]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
