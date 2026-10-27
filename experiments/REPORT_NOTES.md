@@ -78,6 +78,12 @@ all candidates of a round from the same parent (registry E0004-E0026):
 | 4 | E0018 | none passes the noise threshold 0.0011 | | volume_future +0.00105, price_shape +0.0009, inflow_all +0.0006, vol_all +0.0002 |
 After the group rounds (from E0018): mix alone -0.0005 (E0042), mix + mix_econ +0.0002 (E0043), mix + sys +0.0015
 (E0045), mix + mix_econ + sys + sys_econ +0.0026 (E0046, holdout 0.98797; Tokke units gain +0.006 to +0.008 OOF AUC).
+Round 5 on E0046 (one group each): vol_all +0.0009, inflow_all +0.0005, price_shape +0.0003, volume_future +0.0008,
+Haukeli system econ +0.0006, lr 0.05 / 900 rounds +0.0006, all below the threshold 0.00098 (E0046 6-seed std 0.00049).
+Combined (E0069: Haukeli econ + lr 0.05 + vol_all) +0.0012, (E0070: + inflow_all + price_shape) +0.0019 with all three
+folds positive and holdout 0.98931: individually unprovable small gains added up. Dropped families: fold-fitted linear
+thresholds (E0052), monotone constraints (E0057, -0.0012), weekly margin quantiles (E0059), water budget hours (E0064),
+leaving 2015-2016 out of training (E0062, -0.0027).
 Rejected physics hypotheses (EDA section): energy-equivalent conversion of water values; realised storage as SHOP's
 trajectory (the within-week volume group is only the 3rd-5th group and never passes in later rounds).
 

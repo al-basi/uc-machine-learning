@@ -1,8 +1,11 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~14:20 CET (phase 3)
+Last update: 2026-10-27 ~15:30 CET (phase 3)
 
 ## Current best
+- **E0070** (E0046 features + sys_econ_hv + vol_all + inflow_all + price_shape, lr 0.05 / 900 rounds, LightGBM):
+  dev CV 0.98304 (2019 0.98837 / 2020 0.97215 / 2021 0.98859), seed std 0.00011, +0.0019 vs E0046 (3/3 folds),
+  holdout 2022 0.98931, label shuffle (cell) 0.541. Notebook verification running (vE0070); submit when verified.
 - **E0046** (E0018 + mix + mix_econ + sys + sys_econ, 110 features, LightGBM): dev CV 0.98117 (seed-avg 0.98191),
   seed std 0.00051, +0.0026 vs E0018 (2/3 folds), holdout 2022 0.98797, label shuffle (cell) 0.491, notebook verified
   (IDUN 4 cpu / 32 GB, 12.2 min, 9.4 GB). **Public 0.99061** (above VT1 0.99040). Valid.
@@ -22,8 +25,8 @@ Last update: 2026-10-27 ~14:20 CET (phase 3)
 - Public margin over VT1: 0.99061 - 0.99040 = +0.0002 (small; private is a different year, keep improving).
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
-- Last real dev gain: E0046 (12:20). Experiments since without a valid gain: E0047-E0062, E0064-E0068 (E0063 is a
-  measurement) = 21. Noise threshold for children of E0046: 0.00098 (6-seed std 0.00049, E0063).
+- Last real dev gain: E0070 (14:20; E0069 passed too). Counter reset to 0. Noise threshold for children of E0070:
+  pending the 6-seed std (E0076).
 - M3 not reached (public margin over VT2 only 0.0004), so the plateau is no reason to stop: switching idea families.
 
 ## Milestones
@@ -70,10 +73,6 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 - **IDUN** (set up by Alper 2026-10-27, `ssh idun` key based, login node idun-login1): Slurm only, never compute on the
   login node. Account `share-ie-idi` (default; `studiegrupper-ascend` also exists). Partitions CPUQ (30 d), GPUQ (14 d),
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
-
-## Running jobs (IDUN)
-- E0054opt Optuna on the E0046 features (16 trials so far, best 0.98157 vs reference 0.98108, seed 0)
-- E0069 (E0060 + vol_all), E0070 (+ inflow_all + price_shape): combination tests vs E0046, dev CV only
 
 ## Cloud resources
 - none
