@@ -1,6 +1,6 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~13:15 CET (phase 3)
+Last update: 2026-10-27 ~14:20 CET (phase 3)
 
 ## Current best
 - **E0046** (E0018 + mix + mix_econ + sys + sys_econ, 110 features, LightGBM): dev CV 0.98117 (seed-avg 0.98191),
@@ -20,6 +20,11 @@ Last update: 2026-10-27 ~13:15 CET (phase 3)
 - New finding (12:00): Vinje follows a threshold between intake and outlet water value (0.4 wv_in + 0.6 wv_out:
   single-feature AUC 0.963 vs 0.760 intake); Haukeli best at 0.7/0.3. Tested in E0042/E0043 (LGBM) and E0044 (NN).
 - Public margin over VT1: 0.99061 - 0.99040 = +0.0002 (small; private is a different year, keep improving).
+
+## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
+- Last real dev gain: E0046 (12:20). Experiments since without a valid gain: E0047-E0062, E0064-E0068 (E0063 is a
+  measurement) = 21. Noise threshold for children of E0046: 0.00098 (6-seed std 0.00049, E0063).
+- M3 not reached (public margin over VT2 only 0.0004), so the plateau is no reason to stop: switching idea families.
 
 ## Milestones
 - M1 (above VT2 on public): reached 2026-10-27 12:23 (E0046 0.99061)
@@ -67,8 +72,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- E0054opt Optuna on the E0046 features (40 trials / 6 h); E0055 E0031-best params on E0046; E0057 monotone margins;
-  E0058 + volume_future (flagged); iE0046 SHAP/PDP interpretation; E0049 (lr 0.05) full fit
+- E0054opt Optuna on the E0046 features (16 trials so far, best 0.98157 vs reference 0.98108, seed 0)
+- E0069 (E0060 + vol_all), E0070 (+ inflow_all + price_shape): combination tests vs E0046, dev CV only
 
 ## Cloud resources
 - none
