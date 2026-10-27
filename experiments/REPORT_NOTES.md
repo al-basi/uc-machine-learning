@@ -89,6 +89,11 @@ trajectory (the within-week volume group is only the 3rd-5th group and never pas
 - Seed averaging (3 seeds) adds about +0.001 AUC per fold for LightGBM: the model has high variance at lr 0.1.
 
 ## 4. Hyperparameter search
+- E0031: Optuna TPE + MedianPruner on the dev folds (objective mean dev AUC, seed 0, E0018 features), SQLite storage.
+  32 trials (15 complete, 17 pruned). Reference 0.97920, best 0.97992 (+0.0007): higher feature_fraction (~0.95),
+  bagging ~0.84, min_data_in_leaf ~850, small L2, 120-300 leaves, lr 0.04-0.08. Parameters matter much less than
+  features (one feature group was worth +0.0026, E0046).
+- E0054: same search on the E0046 features (running); E0055: E0031's best parameters on the E0046 features, 3 seeds.
 
 ## 5. Model interpretation
 
