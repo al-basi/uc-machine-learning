@@ -42,7 +42,9 @@ Student teams: top is 0.99808, rank ~20 is 0.99612, "[267] Virtual team 404" (a 
 Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 
 ## Kaggle
-- Daily limit from the API: max_daily_submissions = 100. Agent cap: 3 per day (rule in AGENT_GOAL section 3).
+- Daily limit from the API: max_daily_submissions = 100. Agent cap was 3 per day (AGENT_GOAL section 3); on 2026-10-27 Alper said
+  "You can submit more. Limit for a day is 100", so the agent cap is now 10 per day (still far below half the limit).
+  Unchanged: only valid candidates are submitted, never chosen by public LB.
 - Submissions used today (2026-10-27): 1 (E0001, public 0.95059)
 - Our team had no submissions before the agent started (`kaggle competitions submissions` returned none).
 
