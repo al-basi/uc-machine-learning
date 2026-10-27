@@ -1,13 +1,17 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~11:20 CET (phase 2)
+Last update: 2026-10-27 ~12:00 CET (phase 3)
 
 ## Current best
 - **E0018** (base + wv_all + econ + constraints, 76 features, LightGBM): dev CV 0.97857 (seed-avg 0.97956), seed std
   0.00055, holdout 2022 0.98570, **public 0.98822**, notebook verified (IDUN 4 cpu / 32 GB, 8.9 min, 6.9 GB). Valid.
 - E0012: dev 0.97668, holdout 0.98480, public 0.98767 (valid, verified). E0001: 0.91588 / 0.93338 / 0.95059.
 - E0029 XGBoost on E0018 features: 0.97873 (equal). E0027 capacity (lr 0.05, 1200 rounds, 255 leaves): 0.97937, below
-  noise threshold. E0028 stack: overfit (holdout drop). E0030 seq NN screen 2021: 0.97092 alone, +0.0013 in a blend.
+  noise threshold. E0028 stack: overfit (holdout drop). E0037 LGBM+XGB plain logit average 0.98020 (+0.0006 vs E0018
+  seed-avg, borderline), holdout 0.98575. Seq NN: E0036 (scale-free margins) 0.96533, holdout 0.98198; E0039 blend with
+  NN no dev gain; E0041 (NN without absolute channels) dropped.
+- New finding (12:00): Vinje follows a threshold between intake and outlet water value (0.4 wv_in + 0.6 wv_out:
+  single-feature AUC 0.963 vs 0.760 intake); Haukeli best at 0.7/0.3. Tested in E0042/E0043 (LGBM) and E0044 (NN).
 - Gap to VT2 on public: 0.99022 - 0.98822 = 0.0020.
 
 ## Milestones
@@ -56,9 +60,9 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- 25802857 E0031 Optuna study LightGBM (45 trials / 6 h cap, SQLite experiments/optuna.db on IDUN)
-- 25802864-67 E0030, E0032-E0034 seq NN full CV + holdout + full fit (GPU A100)
-- 25802869 holdout look E0029; 25802859 label shuffle (cell) E0018; 25802267 E0027 full fit
+- 25802857 E0031 Optuna study LightGBM (45 trials / 6 h cap, SQLite on IDUN)
+- 25802946 E0038 per-plant LightGBM; 25802976 E0040 prehist group
+- 25803105 E0042 mix group; 25803106 E0043 mix + mix_econ; 25803109 E0044 NN channels v3 (GPU)
 
 ## Cloud resources
 - none
@@ -69,9 +73,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 - **TEAM_HEADER**: names, student IDs and team name are placeholders in AGENT_GOAL.md. Notebooks carry a clearly marked TODO header.
 
 ## Next ideas
-- see `experiments/PLAN.md`. Immediate queue: verify E0001 notebook -> submit E0001 once (proves the system) ->
-  E0004 wv_all -> econ -> vol_all -> inflow_all -> constraints (Lio discharges into r_Vest_Vassdraget, which has a
-  min-flow constraint; Byrtevatn has a min-volume constraint) -> volume_future (flagged).
+- see `experiments/PLAN.md`. Queue: results of E0038/E0040/E0042-44 -> best Optuna params with 3 seeds -> blend of the
+  best LightGBM + XGBoost (+ NN if it adds) -> multi-member notebook builder -> submit valid candidates.
 
 ## Open questions
 - none yet
