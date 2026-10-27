@@ -40,6 +40,15 @@ Numbers here come from scripts in this repo; re-run before quoting in the report
 - Tokke unit patterns (G1 G2 G3 G4): 1111 46.0 %, 0000 32.8 %, 1000 10.4 %, ... => start order G1, G3, G4, G2.
   Vinje: 000 51.4 %, 111 25.9 %, 110 16.1 %, 100 6.6 % => order G1, G2, G3. (from the AGENT_GOAL sandbox check)
 
+### Mixed water value thresholds (found 2026-10-27, after the group selection)
+- Some units do not follow the water value of one reservoir but a mix of two. Single-feature AUC of
+  price - ((1 - a) wv_1 + a wv_2), searched over all pairs of the 9 water value groups and a in {0.2, ..., 0.8}:
+  Tokke_G1 0.947 at 0.35 Totak + 0.65 Vinjevatn (intake Vinjevatn alone 0.896); Vinje_G1 0.961 at the same mix
+  (0.760 intake, 0.880 outlet); Haukeli 0.887 at 0.65 Vatjern + 0.35 Vinjevatn (0.853). All other units are best with
+  their own intake. Repeating the search on 2015-2018 only (inside every fold's training data) gives the same pairs.
+- Physical reading: Vinjevatn (9.4 Mm3) is a small buffer between Vinje (from Totak) and Tokke, so water released by
+  Vinje must soon pass Tokke too; the system behaves as one cascade valued between the Totak and Vinjevatn water values.
+
 ### Cleaning
 - Hyljelihyl and Vatjern storage is a constant 50 % placeholder; excluded from storage features.
 - `total_calculation_time` exists only for training cases; dropped.
@@ -56,6 +65,9 @@ inputs of the case week only (plus start/end water values from the definition). 
 - `constraints` (14): hourly min flow (6 rivers), min volume (3 reservoirs, as fraction of max), r_Vest_Vassdraget
   min-flow deficit vs its own inflow, start storage headroom above the min volume.
 - `vol_all` (15), `inflow_all` (18), `price_shape` (10), `volume_future` (8, uses_future_volume), `prehist` (10).
+- `mix` (4): margins over intake/outlet mixes (a = 0.2/0.4/0.6/0.8); `mix_econ` (13): econ features over the a = 0.6 mix;
+  `sys` (4): margins over Totak/Vinjevatn mixes (0.5, 0.65, 0.8) and 0.5 Vatjern + 0.5 Vinjevatn; `sys_econ` (13):
+  econ features over 0.35 Totak + 0.65 Vinjevatn.
 Feature selection = greedy forward selection over groups with full dev CV (3 folds x 3 seeds), one group per round,
 all candidates of a round from the same parent (registry E0004-E0026):
 | round | parent | winner | gain | other groups (gain) |
@@ -64,6 +76,8 @@ all candidates of a round from the same parent (registry E0004-E0026):
 | 2 | E0004 | econ (E0012) 0.97668 | +0.0047 | constraints +0.0022, volume_future +0.0016, vol_all +0.0014, price_shape +0.0011, inflow_all +0.0011 |
 | 3 | E0012 | constraints (E0018) 0.97857 | +0.0019 | volume_future +0.0014, inflow_all +0.0012, vol_all +0.0012, price_shape +0.0007 |
 | 4 | E0018 | none passes the noise threshold 0.0011 | | volume_future +0.00105, price_shape +0.0009, inflow_all +0.0006, vol_all +0.0002 |
+After the group rounds (from E0018): mix alone -0.0005 (E0042), mix + mix_econ +0.0002 (E0043), mix + sys +0.0015
+(E0045), mix + mix_econ + sys + sys_econ +0.0026 (E0046, holdout 0.98797; Tokke units gain +0.006 to +0.008 OOF AUC).
 Rejected physics hypotheses (EDA section): energy-equivalent conversion of water values; realised storage as SHOP's
 trajectory (the within-week volume group is only the 3rd-5th group and never passes in later rounds).
 
