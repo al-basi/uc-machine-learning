@@ -1,13 +1,13 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~19:15 CET (phase 3)
+Last update: 2026-10-27 ~23:30 CET (phase 3)
 
 ## Current best
 - **E0088** (plain logit average of E0070 + E0087 two-stage weekly level model): dev 0.98419 (+0.0008 vs E0070 seed-avg
   0.98337; 2019 -0.0003, 2020 +0.0025, 2021 +0.0003), holdout 2022 0.98941 (E0070 0.98931). E0087 label shuffle 0.479.
-  Notebook verification (vE0088) running. Not yet valid.
+  Notebook verified (67.7 min, 18.4 GB). **Public 0.99193**. Valid. Recommended #1.
 - **E0085** (E0070 at lr 0.025 / 1800 rounds): dev 0.98331 (+0.00027, 3/3 folds), holdout 0.98931 (= E0070).
-  Notebook verification (vE0085) and label shuffle (sE0085) running.
+  Label shuffle 0.538, notebook verified (77.3 min, 13.3 GB). **Public 0.99134**. Valid.
 - **E0070** (E0046 features + sys_econ_hv + vol_all + inflow_all + price_shape, lr 0.05 / 900 rounds, LightGBM):
   dev CV 0.98304 (2019 0.98837 / 2020 0.97215 / 2021 0.98859), seed std 0.00011, +0.0019 vs E0046 (3/3 folds),
   holdout 2022 0.98931, label shuffle (cell) 0.541, 6-seed check (E0076, seeds 3-5: 0.98302). Notebook verified
@@ -32,12 +32,12 @@ Last update: 2026-10-27 ~19:15 CET (phase 3)
   holdout 0.98817).
 - New finding (12:00): Vinje follows a threshold between intake and outlet water value (0.4 wv_in + 0.6 wv_out:
   single-feature AUC 0.963 vs 0.760 intake); Haukeli best at 0.7/0.3. Tested in E0042/E0043 (LGBM) and E0044 (NN).
-- Public margin over VT1: E0070 0.99135 - 0.99040 = +0.0010.
+- Public margin over VT1: E0088 0.99193 - 0.99040 = +0.0015.
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains at 18:00-18:30: E0085 (+0.00027 single model) and E0088 (+0.0008 blend). Counter reset; since then without
-  gain: E0090 (= E0088), E0086 (noise vs E0085), E0089 (dropped), E0091 (noise) = 4.
-- M3 reached; two diverse valid candidates exist (E0070 LightGBM, E0081 XGBoost, both verified).
+  gain: E0090 (= E0088), E0086 (noise vs E0085), E0089 (dropped), E0091, E0092, E0093 (noise) = 6.
+- M3 reached; two diverse valid candidates exist (E0088 LightGBM blend, E0081 XGBoost, both verified).
 
 ## Milestones
 - M1 (above VT2 on public): reached 2026-10-27 12:23 (E0046 0.99061)
@@ -85,8 +85,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vE0088 (25807451) and vE0085 (25807452) notebook verification, sE0085 label shuffle (25807453), E0092 level model
-  with init-score offset (25807466)
+- none
 
 ## Cloud resources
 - none

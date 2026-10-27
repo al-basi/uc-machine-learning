@@ -1,38 +1,37 @@
 # FINAL REPORT (agent run, branch `agent/auc99`)
 
-**Status: DRAFT, updated while the run continues.** Last update: 2026-10-27 ~18:35 CET.
+**Status: DRAFT, updated while the run continues.** Last update: 2026-10-27 ~23:30 CET.
 Numbers come from `experiments/registry.csv` and the experiment folders; `python tools/registry_table.py` prints the
 full table.
 
 ## 1. Recommended Kaggle selections (choose these 2 by hand; the agent never selects)
 
-| | #1 E0070 | #2 E0081 |
+| | #1 E0088 | #2 E0081 |
 |---|---|---|
-| model | LightGBM, lr 0.05, 900 rounds, 127 leaves, 3 seeds | XGBoost (lossguide), eta 0.05, 800 rounds, 127 leaves, 3 seeds |
-| features | 177 (base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape) | same 177 |
-| dev CV 2019 / 2020 / 2021 | 0.98837 / 0.97215 / 0.98859 | 0.98729 / 0.97349 / 0.98738 |
-| dev CV mean (3 seeds) | **0.98304** | 0.98272 |
-| seed std | 0.00011 (6 seeds with E0076: about 0.0001) | 0.00023 |
-| holdout 2022 | **0.98931** | 0.98862 |
-| public LB | 0.99135 | 0.99123 |
+| model | plain logit average of E0070 (LightGBM, lr 0.05, 900 rounds, 3 seeds) and E0087 (two-stage LightGBM: case-level weekly ON-fraction model, out-of-fold within the training cases, its logit as feature of the hourly model; 3 seeds) | XGBoost (lossguide), eta 0.05, 800 rounds, 127 leaves, 3 seeds |
+| features | 177 (base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape) + level_z in E0087 | same 177 |
+| dev CV 2019 / 2020 / 2021 | 0.98826 / 0.97513 / 0.98917 | 0.98729 / 0.97349 / 0.98738 |
+| dev CV mean | **0.98419** (E0070 seed-averaged OOF 0.98337: +0.0008; 2019 -0.0003, 2020 +0.0025, 2021 +0.0003) | 0.98272 |
+| seed std | members 0.00011 (E0070) and 0.00002 (E0087) | 0.00023 |
+| holdout 2022 | **0.98941** (E0070 0.98931) | 0.98862 |
+| public LB | 0.99193 | 0.99123 |
 | uses_future_volume | false | false |
-| leakage audit (label shuffle, cell, within year) | 0.541 | 0.521 |
-| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 34.1 min, peak 13.3 GB, Spearman 0.99999977 | passed: IDUN 4 cpu / 32 GB, 40.0 min, peak 14.4 GB, identical |
-| notebook | `experiments/E0070_lgbm_combo_all/Short_notebook.ipynb` | `experiments/E0081_xgb72_eta05/Short_notebook.ipynb` |
+| leakage audit (label shuffle, cell, within year) | E0070 0.541, E0087 0.479 | 0.521 |
+| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 67.7 min, peak 18.4 GB, Spearman 0.9999999 | passed: IDUN 4 cpu / 32 GB, 40.0 min, peak 14.4 GB, identical |
+| notebook | `experiments/E0088_blend_70_87/Short_notebook.ipynb` | `experiments/E0081_xgb72_eta05/Short_notebook.ipynb` |
 
-Why: E0070 has the best dev CV and the best 2022 holdout of all valid candidates, it improved over its parent in all
-three dev years, and it is very seed-stable. E0081 is the most different valid model (other library and tree
-growth; E0081 replaced E0072 at 18:30 on dev +0.0007 and holdout +0.0001) on the same validated features; it is close on dev and holdout and gives a hedge if the private year (2024)
-favours a different model. Both choices come from dev CV and the holdout, not from the public LB.
+Why: E0088 has the best dev CV and the best 2022 holdout of all valid candidates. Its dev gain over E0070 comes mostly
+from 2020 (the weekly ON level is the main remaining error and 2020 is the hardest year); on the 2022 holdout it is only
++0.0001, so the honest expectation for 2024 is "about as good as E0070, better in a 2020-like year". E0081 is the most
+different valid model (other library and tree growth; it replaced E0072 at 18:30 on dev +0.0007 and holdout +0.0001)
+on the same validated features; it is a hedge if 2024 favours a different model. Both choices come from dev CV and the
+holdout, not from the public LB. Other valid, verified models: E0070 (dev 0.98304, holdout 0.98931, public 0.99135),
+E0085 (E0070 at lr 0.025: dev 0.98331, holdout 0.98931, public 0.99134).
 (TODO before stopping: copy both to repo root as Short_notebook_1.ipynb / Short_notebook_2.ipynb and re-verify.)
 
-**Under evaluation (18:35):** E0088 = plain average of E0070 and the two-stage weekly level model E0087: dev 0.98419
-(+0.0008, gain mostly 2020), holdout 0.98941. E0085 (E0070 at lr 0.025): dev 0.98331 (+0.00027, 3/3 folds). If they
-verify, #1 may change.
-
 ## 2. Where we stand versus the Virtual Teams (public LB, 27 Oct)
-E0070 public 0.99135 is above every VT: VT1 0.99040 (+0.0010), VT2 0.99022 (+0.0011), VT3 0.97816, ..., VT10 0.50000.
-k = 10 of 10 on public. Grade A needs k = 9 (beat VT2). Private (2024) can reshuffle; the margin over VT2 is about 5
+E0088 public 0.99193 is above every VT: VT1 0.99040 (+0.0015), VT2 0.99022 (+0.0017), VT3 0.97816, ..., VT10 0.50000.
+k = 10 of 10 on public. Grade A needs k = 9 (beat VT2). Private (2024) can reshuffle; the margin over VT2 is about 9
 times the VT1-VT2 gap.
 
 ## 3. How the hard-coded hyperparameters were found
@@ -63,12 +62,14 @@ times the VT1-VT2 gap.
 Stacking (E0028, overfit on holdout), per-plant models (E0038), sequence NN alone (best E0053 0.970) and in blends,
 fold-fitted linear thresholds (E0052), monotone constraints (E0057), dropping 2015-2016 (E0062), water budget hours
 (E0064, E0075), weekly margin quantiles (E0059), previous-day prices (E0040, E0074), unit-order post-processing,
-LGBM+XGB blends (E0056, E0065, E0077: gains only in 2020, below noise), CatBoost alone (E0071 0.978).
+LGBM+XGB blends (E0056, E0065, E0077, E0091: gains only in 2020, below noise), CatBoost alone (E0071 0.978), LP
+dispatch features (E0083), level-model variants (E0089, E0092, E0093).
 
 ## 6. Open ideas
 - The remaining error is mainly the weekly ON level per unit (oracle: true weekly count + model timing = 0.9936).
   Haukeli alone costs 0.008 AUC in 2020 (its intake-outlet water value order flips after 2019).
-- An LP / greedy dispatch per case with reservoir balances (AGENT_GOAL 9.8) is the untried family most likely to help.
+- LP dispatch features (E0083) did not help. The two-stage level model (E0087) helps only 2020 alone and in a blend;
+  variants (init score E0092, price-rank coupling E0093, XGBoost stage 2 E0089) add nothing.
 
 ## 7. All attempts
 See `experiments/registry.csv` (printed by `tools/registry_table.py`); to be pasted here at the end of the run.
