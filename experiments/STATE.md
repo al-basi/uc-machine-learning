@@ -15,7 +15,7 @@ Last update: 2026-10-27 ~10:30 CET (phase 2, IDUN in use)
 
 ## Milestones
 - M1 (beat weakest-needed VT on public): literally reached (E0001 0.95059 beats VT6-VT10); as intended (above VT2 0.99022) not reached
-- M2 (>= 0.990 public and above VT1): not reached
+- M2 (>= 0.990 public and above VT1): not reached (best public 0.98767, E0012; beats VT3-VT10 = k 8)
 - M3 (A): not reached
 
 ## Grading arithmetic
@@ -43,9 +43,10 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 
 ## Kaggle
 - Daily limit from the API: max_daily_submissions = 100. Agent cap was 3 per day (AGENT_GOAL section 3); on 2026-10-27 Alper said
-  "You can submit more. Limit for a day is 100", so the agent cap is now 10 per day (still far below half the limit).
+  "You can submit more. Limit for a day is 100", so the agent cap was raised to 10 per day; later the same day Alper set "agent cap is 50 from now on".
+  **Agent cap: 50 per day.**
   Unchanged: only valid candidates are submitted, never chosen by public LB.
-- Submissions used today (2026-10-27): 1 (E0001, public 0.95059)
+- Submissions used today (2026-10-27): 2 (E0001 public 0.95059; E0012 public 0.98767)
 - Our team had no submissions before the agent started (`kaggle competitions submissions` returned none).
 
 ## Hardware and tools (checked 2026-10-27)
