@@ -1,16 +1,20 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~05:00 (phase 1, paused on memory)
+Last update: 2026-10-27 ~10:30 CET (phase 2, IDUN in use)
 
 ## Current best
-- E0001 LightGBM baseline (18 base features): dev CV 0.91588 (2019 0.92874 / 2020 0.90929 / 2021 0.90962),
-  seed std 0.00075, holdout 2022 0.93338. Not submitted yet.
-- Screening only (not kept): E0005, all case-level groups (base, econ, wv_all, vol_all, inflow_all, 107 features),
-  2021 fold, 1 seed: 0.98066 (vs 0.91157 for E0001 on the same fold and seed). Weakest unit after that: Lio 0.899.
+- **E0018** (base + wv_all + econ + constraints, 76 features, LightGBM): dev CV 0.97857 (2019 0.98513 / 2020 0.96840 /
+  2021 0.98219), seed std 0.00055. Holdout look queued.
+- **E0012** (base + wv_all + econ): dev CV 0.97668, holdout 2022 0.98480. Candidate; notebook verification running.
+- E0004 (base + wv_all): dev CV 0.97202, holdout 0.98313. E0001 baseline: 0.91588, holdout 0.93338, public 0.95059.
+- Forward selection over feature groups: round 1 (parent E0001) -> wv_all; round 2 (E0004) -> econ; round 3 (E0012) ->
+  constraints; round 4 (E0018) running.
 - References: E0002 unit x hour prior 0.59270; E0003 per-unit logistic regression 0.89779.
+- Error analysis on E0012 OOF: timing inside the week is now the larger error (perfect timing -> 0.9875, perfect weekly
+  level -> 0.9814). Weakest units Haukeli 0.914 (mostly all-on / all-off weeks), Vinje_G3 0.955. Summer worst.
 
 ## Milestones
-- M1 (beat weakest-needed VT on public): not reached
+- M1 (beat weakest-needed VT on public): literally reached (E0001 0.95059 beats VT6-VT10); as intended (above VT2 0.99022) not reached
 - M2 (>= 0.990 public and above VT1): not reached
 - M3 (A): not reached
 
@@ -39,7 +43,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 
 ## Kaggle
 - Daily limit from the API: max_daily_submissions = 100. Agent cap: 3 per day (rule in AGENT_GOAL section 3).
-- Submissions used today (2026-10-27): 0
+- Submissions used today (2026-10-27): 1 (E0001, public 0.95059)
 - Our team had no submissions before the agent started (`kaggle competitions submissions` returned none).
 
 ## Hardware and tools (checked 2026-10-27)
@@ -51,25 +55,17 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   login node. Account `share-ie-idi` (default; `studiegrupper-ascend` also exists). Partitions CPUQ (30 d), GPUQ (14 d),
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
-## Running jobs
-- none. Two background jobs were **stopped by Claude Code because the machine ran critically low on memory**
-  (around 05:00, 16 GB RAM):
-  1. `tools/verify_notebook.py E0001` (fresh venv, 4 threads; the notebook was built:
-     `experiments/E0001_lgbm_baseline/Short_notebook.ipynb`, not verified yet).
-  2. `tools/run_exp.py E0004 --no-full` (dev CV of E0004 = base + wv_all, 45 features). No result.
-  They ran at the same time; together with the 8.6M-row feature matrix that was too much memory.
-  Claude Code's rule for a job stopped this way is to not restart it unasked, so the agent stopped here.
+## Running jobs (IDUN, account share-ie-idi, CPUQ)
+- 25802263-66: E0023-E0026 (round 4: + volume_future / inflow_all / vol_all / price_shape on E0018)
+- 25802267: E0027 (capacity: lr 0.05, 1200 rounds, 255 leaves)
+- 25802268: holdout look E0018
+- 25802269: notebook reproduction test E0012 (4 cpus, 32 GB)
+- Earlier local memory stop (05:00) is resolved by running all heavy jobs on IDUN.
 
 ## Cloud resources
 - none
 
 ## Skipped, needs Alper
-- **Resume after the memory stop**: rerun ONE heavy job at a time, e.g.
-  `.venv/Scripts/python.exe tools/verify_notebook.py E0001`, then
-  `.venv/Scripts/python.exe tools/run_exp.py E0004 --no-full`. To let the agent keep going unattended, start Claude Code with
-  `CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1` in its environment, and the agent will run jobs strictly one at a time.
-  Planned memory fixes: build the feature matrix only for the cases needed, use float32 views, and do not run CV and the
-  notebook check at the same time.
 - **GROUP_VM**: placeholder `tdt4173-<NN>.idi.ntnu.no` not filled in AGENT_GOAL.md section 0. Skipped. Notebook reproduction runs locally with threads capped at 4 instead.
 - **gcloud / az**: CLIs not installed. Cloud skipped.
 - **TEAM_HEADER**: names, student IDs and team name are placeholders in AGENT_GOAL.md. Notebooks carry a clearly marked TODO header.

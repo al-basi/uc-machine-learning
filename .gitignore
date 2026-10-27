@@ -5,3 +5,4 @@ mlruns/
 experiments/optuna.db
 cache/
 *.nbconvert.ipynb
+GIT_COMMIT

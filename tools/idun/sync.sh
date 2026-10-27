@@ -6,8 +6,12 @@ cd "$(dirname "$0")/../.."
 R=/cluster/work/alpery/uc-ml/repo
 case "$1" in
   push)
+    # results produced on IDUN are never overwritten by the push (they come back with `pull`)
+    git rev-parse --short HEAD > GIT_COMMIT
     tar czf - --exclude='experiments/*/artifacts' --exclude='__pycache__' --exclude='*.pyc' \
-        src tools experiments data requirements.txt AGENT_GOAL.md \
+        --exclude='experiments/*/metrics*.json' --exclude='experiments/*/verify*.json' \
+        --exclude='experiments/*/env.txt' --exclude='experiments/HOLDOUT_LOG.md' --exclude='experiments/registry.csv' \
+        src tools experiments data requirements.txt AGENT_GOAL.md GIT_COMMIT \
       | ssh -o BatchMode=yes idun "mkdir -p $R /cluster/work/alpery/uc-ml/logs && tar xzf - -C $R"
     echo pushed ;;
   pull)

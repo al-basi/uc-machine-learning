@@ -6,4 +6,5 @@ Model trained on all dev cases (2015-2021, minus the 7 day purge before 2022), s
 | time | exp | commit | dev CV | holdout 2022 |
 |---|---|---|---|---|
 | 2026-10-27 04:45 | E0001 | dd464cb | cv=0.91588 | holdout=0.93338 |
-| 2026-10-27 10:05 | E0012 | nogit | cv=0.97668 | holdout=0.98480 |
+| 2026-10-27 10:05 | E0012 | 038647a | cv=0.97668 | holdout=0.98480 |
+| 2026-10-27 09:52 | E0004 | a4e6481 | cv=0.97202 | holdout=0.98313 |

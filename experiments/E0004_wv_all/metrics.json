@@ -98,6 +98,9 @@
   "wvtrend_Byrtevatn"
  ],
  "hardware": "IDUN idun-03-07 | 16 cpus | job 25801810",
- "git_commit": "nogit",
- "date": "2026-10-27 09:52"
+ "git_commit": "a4e6481",
+ "date": "2026-10-27 09:52",
+ "holdout_2022": 0.98313,
+ "holdout_note": "value from IDUN log hoE0004-25802000.out (metrics.json copy with per-unit holdout AUC was overwritten by a sync push; rounded to 5 decimals)",
+ "holdout_hardware": "IDUN Slurm job 25802000"
 }

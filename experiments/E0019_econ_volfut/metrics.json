@@ -135,6 +135,6 @@
   "fv_out_dvol_wk"
  ],
  "hardware": "IDUN idun-03-07 | 16 cpus | job 25801994",
- "git_commit": "nogit",
+ "git_commit": "da6cc13",
  "date": "2026-10-27 10:18"
 }

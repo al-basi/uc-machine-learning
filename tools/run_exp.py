@@ -47,10 +47,13 @@ def find_exp(exp_id):
 
 
 def git_hash():
+    """Short commit of the code. On IDUN (no git) the commit is written to GIT_COMMIT by tools/idun/sync.sh push."""
     try:
-        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip()
+        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True,
+                                       stderr=subprocess.DEVNULL).strip()
     except Exception:
-        return "nogit"
+        f = ROOT / "GIT_COMMIT"
+        return f.read_text().strip() if f.exists() else "nogit"
 
 
 def load_data(data_dir):
