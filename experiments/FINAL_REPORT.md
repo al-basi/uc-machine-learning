@@ -14,10 +14,10 @@ full table.
 | dev CV mean (3 seeds) | **0.98304** | 0.98199 |
 | seed std | 0.00011 (6 seeds with E0076: about 0.0001) | 0.00011 |
 | holdout 2022 | **0.98931** | 0.98855 |
-| public LB | 0.99135 | not submitted yet |
+| public LB | 0.99135 | 0.99126 |
 | uses_future_volume | false | false |
-| leakage audit (label shuffle, cell, within year) | 0.541 | pending |
-| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 34.1 min, peak 13.3 GB, Spearman 0.99999977 | pending |
+| leakage audit (label shuffle, cell, within year) | 0.541 | 0.532 |
+| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 34.1 min, peak 13.3 GB, Spearman 0.99999977 | passed: IDUN 4 cpu / 32 GB, 16.0 min, peak 14.4 GB, identical |
 | notebook | `experiments/E0070_lgbm_combo_all/Short_notebook.ipynb` | `experiments/E0072_xgb_combo_all/Short_notebook.ipynb` |
 
 Why: E0070 has the best dev CV and the best 2022 holdout of all valid candidates, it improved over its parent in all

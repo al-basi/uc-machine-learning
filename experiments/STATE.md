@@ -1,12 +1,14 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~15:30 CET (phase 3)
+Last update: 2026-10-27 ~16:25 CET (phase 3)
 
 ## Current best
 - **E0070** (E0046 features + sys_econ_hv + vol_all + inflow_all + price_shape, lr 0.05 / 900 rounds, LightGBM):
   dev CV 0.98304 (2019 0.98837 / 2020 0.97215 / 2021 0.98859), seed std 0.00011, +0.0019 vs E0046 (3/3 folds),
   holdout 2022 0.98931, label shuffle (cell) 0.541, 6-seed check (E0076, seeds 3-5: 0.98302). Notebook verified
   (IDUN 4 cpu / 32 GB, 34.1 min, 13.3 GB). **Public 0.99135** (VT2 + 0.0011, VT1 + 0.0010). Valid.
+- **E0072** (XGBoost on the E0070 features, diverse candidate #2): dev CV 0.98199, seed std 0.00011, +0.0007 vs E0050,
+  holdout 0.98855, label shuffle 0.532, notebook verified (16.0 min, 14.4 GB). **Public 0.99126**. Valid.
 - **E0046** (E0018 + mix + mix_econ + sys + sys_econ, 110 features, LightGBM): dev CV 0.98117 (seed-avg 0.98191),
   seed std 0.00051, +0.0026 vs E0018 (2/3 folds), holdout 2022 0.98797, label shuffle (cell) 0.491, notebook verified
   (IDUN 4 cpu / 32 GB, 12.2 min, 9.4 GB). **Public 0.99061** (above VT1 0.99040). Valid.
@@ -26,10 +28,10 @@ Last update: 2026-10-27 ~15:30 CET (phase 3)
 - Public margin over VT1: E0070 0.99135 - 0.99040 = +0.0010.
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
-- Last real dev gain: E0070 (14:20). Since then without gain: E0073, E0074, E0075 (round 6) = 3 (E0072 is a different
-  family, E0076 a measurement). Noise threshold for children of E0070: 0.0002 (seed std 0.0001, 6 seeds).
-- M3 reached. Remaining stop requirements: two diverse valid candidates (E0072 XGBoost is the candidate for #2,
-  holdout pending) and 25 experiments without dev gain.
+- Last real dev gain: E0070 (14:20). Since then without gain: E0073, E0074, E0075, E0077, E0078 = 5 (E0072 is the
+  diverse candidate, E0076 a measurement). Noise threshold for children of E0070: 0.0002 (seed std 0.0001, 6 seeds).
+- M3 reached; two diverse valid candidates exist (E0070 LightGBM, E0072 XGBoost, both verified). Remaining stop
+  requirement: 25 consecutive experiments without dev gain.
 
 ## Milestones
 - M1 (above VT2 on public): reached 2026-10-27 12:23 (E0046 0.99061)
@@ -64,7 +66,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   "You can submit more. Limit for a day is 100", so the agent cap was raised to 10 per day; later the same day Alper set "agent cap is 50 from now on".
   **Agent cap: 50 per day.**
   Unchanged: only valid candidates are submitted, never chosen by public LB.
-- Submissions used today (2026-10-27): 5 (E0001 0.95059; E0012 0.98767; E0018 0.98822; E0046 0.99061; E0070 0.99135)
+- Submissions used today (2026-10-27): 6 (E0001 0.95059; E0012 0.98767; E0018 0.98822; E0046 0.99061; E0070 0.99135; E0072 0.99126)
 - Our team had no submissions before the agent started (`kaggle competitions submissions` returned none).
 
 ## Hardware and tools (checked 2026-10-27)
@@ -77,8 +79,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vE0070 notebook reproduction; E0072 XGBoost on E0070 features; E0073-E0075 greedy round 6 (volume_future, prehist,
-  budget); E0076 seed variance of E0070; E0054opt Optuna (E0046 features)
+- E0079 (E0054 trial 35 params on E0070 features)
 
 ## Cloud resources
 - none
