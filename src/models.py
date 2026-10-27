@@ -205,6 +205,33 @@ class LGBMLinThr:
         return self.base.predict(m, np.hstack([X, self._extra(X)]), case_idx)
 
 
+class CatB:
+    """CatBoost (symmetric trees). unit_id is used as a numeric feature (CatBoost needs integer/string categories).
+    task_type GPU is used only when the config asks for it; the notebook path is CPU."""
+
+    def __init__(self, cfg, names):
+        self.params = dict(cfg["params"])
+        self.rounds = int(cfg["num_boost_round"])
+        self.names = names
+        self._key, self._ds = None, None
+
+    def dataset(self, key, X, y, case_idx):
+        if key != self._key:
+            from catboost import Pool
+            self._ds = Pool(X, label=y, feature_names=self.names)
+            self._key = key
+        return self._ds
+
+    def fit(self, ds, seed):
+        from catboost import CatBoostClassifier
+        m = CatBoostClassifier(iterations=self.rounds, random_seed=seed, verbose=0, allow_writing_files=False,
+                               **self.params)
+        return m.fit(ds)
+
+    def predict(self, m, X, case_idx):
+        return m.predict_proba(X, thread_count=self.params.get("thread_count", -1))[:, 1]
+
+
 def make_model(cfg, names):
     return {"lgbm": LGBM, "lgbm_per_plant": LGBMPerPlant, "xgb": XGB, "prior": Prior, "unit_logit": UnitLogit,
-            "lgbm_linthr": LGBMLinThr}[cfg["type"]](cfg, names)
+            "lgbm_linthr": LGBMLinThr, "catboost": CatB}[cfg["type"]](cfg, names)

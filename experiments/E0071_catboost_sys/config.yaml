@@ -1,0 +1,32 @@
+exp_id: E0071
+parent_id: E0046
+hypothesis: A third tree family with a different tree structure (CatBoost symmetric trees, ordered boosting) on the E0046
+  features makes errors less correlated with LightGBM than XGBoost does, which helps a blend (AGENT_GOAL 9.9).
+change: model CatBoost (600 rounds, lr 0.12, depth 8, l2 3, border_count 254, GPU) instead of LightGBM
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+model:
+  type: catboost
+  num_boost_round: 600
+  params:
+    learning_rate: 0.12
+    depth: 8
+    l2_leaf_reg: 3.0
+    border_count: 254
+    task_type: GPU
+    thread_count: 8
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022
+model_family: catboost
