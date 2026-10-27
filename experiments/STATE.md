@@ -5,7 +5,8 @@ Last update: 2026-10-27 ~15:30 CET (phase 3)
 ## Current best
 - **E0070** (E0046 features + sys_econ_hv + vol_all + inflow_all + price_shape, lr 0.05 / 900 rounds, LightGBM):
   dev CV 0.98304 (2019 0.98837 / 2020 0.97215 / 2021 0.98859), seed std 0.00011, +0.0019 vs E0046 (3/3 folds),
-  holdout 2022 0.98931, label shuffle (cell) 0.541. Notebook verification running (vE0070); submit when verified.
+  holdout 2022 0.98931, label shuffle (cell) 0.541, 6-seed check (E0076, seeds 3-5: 0.98302). Notebook verified
+  (IDUN 4 cpu / 32 GB, 34.1 min, 13.3 GB). **Public 0.99135** (VT2 + 0.0011, VT1 + 0.0010). Valid.
 - **E0046** (E0018 + mix + mix_econ + sys + sys_econ, 110 features, LightGBM): dev CV 0.98117 (seed-avg 0.98191),
   seed std 0.00051, +0.0026 vs E0018 (2/3 folds), holdout 2022 0.98797, label shuffle (cell) 0.491, notebook verified
   (IDUN 4 cpu / 32 GB, 12.2 min, 9.4 GB). **Public 0.99061** (above VT1 0.99040). Valid.
@@ -22,17 +23,18 @@ Last update: 2026-10-27 ~15:30 CET (phase 3)
   holdout 0.98817).
 - New finding (12:00): Vinje follows a threshold between intake and outlet water value (0.4 wv_in + 0.6 wv_out:
   single-feature AUC 0.963 vs 0.760 intake); Haukeli best at 0.7/0.3. Tested in E0042/E0043 (LGBM) and E0044 (NN).
-- Public margin over VT1: 0.99061 - 0.99040 = +0.0002 (small; private is a different year, keep improving).
+- Public margin over VT1: E0070 0.99135 - 0.99040 = +0.0010.
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
-- Last real dev gain: E0070 (14:20; E0069 passed too). Counter reset to 0. Noise threshold for children of E0070:
-  pending the 6-seed std (E0076).
-- M3 not reached (public margin over VT2 only 0.0004), so the plateau is no reason to stop: switching idea families.
+- Last real dev gain: E0070 (14:20). Since then without gain: E0073, E0074, E0075 (round 6) = 3 (E0072 is a different
+  family, E0076 a measurement). Noise threshold for children of E0070: 0.0002 (seed std 0.0001, 6 seeds).
+- M3 reached. Remaining stop requirements: two diverse valid candidates (E0072 XGBoost is the candidate for #2,
+  holdout pending) and 25 experiments without dev gain.
 
 ## Milestones
 - M1 (above VT2 on public): reached 2026-10-27 12:23 (E0046 0.99061)
 - M2 (>= 0.990 public and above VT1): **reached 2026-10-27 12:23** (E0046 public 0.99061, beats VT1-VT10)
-- M3 (A): not reached
+- M3 (A): **reached 2026-10-27 15:44** (E0070 public 0.99135, +0.0011 over VT2 = k 9 and +0.0010 over VT1; dev and holdout both up)
 
 ## Grading arithmetic
 - N = 10 Virtual Teams on the public leaderboard (27 Oct, 157 teams in total).
@@ -62,7 +64,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   "You can submit more. Limit for a day is 100", so the agent cap was raised to 10 per day; later the same day Alper set "agent cap is 50 from now on".
   **Agent cap: 50 per day.**
   Unchanged: only valid candidates are submitted, never chosen by public LB.
-- Submissions used today (2026-10-27): 4 (E0001 0.95059; E0012 0.98767; E0018 0.98822; E0046 0.99061)
+- Submissions used today (2026-10-27): 5 (E0001 0.95059; E0012 0.98767; E0018 0.98822; E0046 0.99061; E0070 0.99135)
 - Our team had no submissions before the agent started (`kaggle competitions submissions` returned none).
 
 ## Hardware and tools (checked 2026-10-27)

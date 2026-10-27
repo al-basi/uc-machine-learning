@@ -8,3 +8,4 @@ Message format: `<EXP_ID> <short git hash> cv=<dev cv mean>`. Daily cap for the 
 | 2026-10-27 10:58 CET | E0012 | 038647a | 0.97668 | 0.98480 | 0.98767 | first valid candidate (notebook verified on IDUN). Beats VT3-VT10 on public (k=8). |
 | 2026-10-27 11:08 CET | E0018 | da6cc13 | 0.97857 | 0.98570 | 0.98822 | notebook verified on IDUN (4 cpu / 32 GB, 8.9 min, 6.9 GB). Beats VT3-VT10 on public (k=8). |
 | 2026-10-27 12:23 CET | E0046 | 4921869 | 0.98117 | 0.98797 | 0.99061 | sys thresholds (Totak-Vinjevatn). Notebook verified on IDUN (4 cpu / 32 GB, 12.2 min, 9.4 GB, Spearman 0.9999999991), label shuffle 0.491. Beats VT1-VT10 on public (k=10). |
+| 2026-10-27 15:44 CET | E0070 | 9daf901 | 0.98304 | 0.98931 | 0.99135 | combination of sub-threshold gains (+0.0019 vs E0046, 3/3 folds). Notebook verified on IDUN (4 cpu / 32 GB, 34.1 min, 13.3 GB, Spearman 0.99999977), label shuffle 0.541. Beats VT1-VT10 on public by 0.0010+. |
