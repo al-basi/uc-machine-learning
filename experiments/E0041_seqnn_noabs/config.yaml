@@ -1,0 +1,30 @@
+exp_id: E0041
+parent_id: E0036
+hypothesis: The NN still loses most in 2020, the low-price year. Without absolute price-level channels (raw price, water value
+  levels, asinh margins) it cannot key on the year's price regime and must use the scale-free margins.
+change: drop channels with prefixes p_ash, wve_, m_ (36 channels); keep scale-free margins, ranks, flags
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups:
+  - nn_channels
+model:
+  type: seqnn
+  lr: 0.002
+  weight_decay: 0.0001
+  epochs: 40
+  batch_size: 32
+  net:
+    width: 128
+    gru: 128
+    layers: 2
+    dropout: 0.1
+  channels_version: 2
+  drop_channel_prefixes:
+  - p_ash
+  - wve_
+  - m_
+seeds:
+- 0
+- 1
+- 2

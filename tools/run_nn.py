@@ -50,6 +50,10 @@ def main():
     D = load_data(ROOT / "data")
     unit_static(D["topology"])  # fills MAX_VOL
     X, names = nn_channels(D["T"], MAX_VOL, mcfg.get("channels_version", 1))
+    drop = tuple(mcfg.get("drop_channel_prefixes", []))
+    if drop:
+        keep = [i for i, c in enumerate(names) if not c.startswith(drop)]
+        X, names = X[:, :, keep], [names[i] for i in keep]
     Y = D["Y"].astype(np.float32)
     n_tr = len(Y)
     print(f"channels: {len(names)}, cases {len(X)}", flush=True)
