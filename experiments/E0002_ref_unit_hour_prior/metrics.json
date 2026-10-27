@@ -1,0 +1,68 @@
+{
+ "folds": {
+  "2019": {
+   "auc_seed_mean": 0.621691429740225,
+   "auc_seed_avg_pred": 0.621691429740225
+  },
+  "2020": {
+   "auc_seed_mean": 0.5978181627782303,
+   "auc_seed_avg_pred": 0.5978181627782303
+  },
+  "2021": {
+   "auc_seed_mean": 0.5585833847613316,
+   "auc_seed_avg_pred": 0.5585833847613316
+  }
+ },
+ "per_seed": {
+  "2019_s0": 0.621691429740225,
+  "2020_s0": 0.5978181627782303,
+  "2021_s0": 0.5585833847613316
+ },
+ "cv_mean": 0.5926976590932623,
+ "seed_std": null,
+ "per_unit_auc": {
+  "Hogga_G1": 0.44098677128901553,
+  "Tokke_G1": 0.5117584745693158,
+  "Tokke_G2": 0.46973842541428534,
+  "Tokke_G3": 0.48288177946455424,
+  "Tokke_G4": 0.47151396348979663,
+  "Lio_G1": 0.24153464534877278,
+  "Byrte_G1": 0.3967336951210515,
+  "Vinje_G1": 0.5203859441371734,
+  "Vinje_G2": 0.5277764584118265,
+  "Vinje_G3": 0.5596969574492692,
+  "Haukeli_G1": 0.38707738560937005,
+  "Songa_G1": 0.4346538976850857,
+  "Kjela_G1": 0.3157408578356499,
+  "Vesle Kjela_G1": 0.3521235350579329
+ },
+ "runtime_min": 0.06407315333684285,
+ "seeds": [
+  0
+ ],
+ "screen": false,
+ "n_features": 18,
+ "features": [
+  "unit_id",
+  "t",
+  "hod",
+  "dow",
+  "doy",
+  "price",
+  "wve_in",
+  "wvs_in",
+  "p_minus_wve",
+  "p_div_wve",
+  "p_minus_wvs",
+  "p_rank_wk",
+  "p_z_wk",
+  "p_mean_wk",
+  "p_std_wk",
+  "vol_in_frac",
+  "inflow_in",
+  "inflow_in_wk"
+ ],
+ "hardware": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel | 16 threads | local",
+ "git_commit": "658f38f",
+ "date": "2026-10-27 04:53"
+}
