@@ -1,21 +1,18 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~10:30 CET (phase 2, IDUN in use)
+Last update: 2026-10-27 ~11:20 CET (phase 2)
 
 ## Current best
-- **E0018** (base + wv_all + econ + constraints, 76 features, LightGBM): dev CV 0.97857 (2019 0.98513 / 2020 0.96840 /
-  2021 0.98219), seed std 0.00055. Holdout look queued.
-- **E0012** (base + wv_all + econ): dev CV 0.97668, holdout 2022 0.98480. Candidate; notebook verification running.
-- E0004 (base + wv_all): dev CV 0.97202, holdout 0.98313. E0001 baseline: 0.91588, holdout 0.93338, public 0.95059.
-- Forward selection over feature groups: round 1 (parent E0001) -> wv_all; round 2 (E0004) -> econ; round 3 (E0012) ->
-  constraints; round 4 (E0018) running.
-- References: E0002 unit x hour prior 0.59270; E0003 per-unit logistic regression 0.89779.
-- Error analysis on E0012 OOF: timing inside the week is now the larger error (perfect timing -> 0.9875, perfect weekly
-  level -> 0.9814). Weakest units Haukeli 0.914 (mostly all-on / all-off weeks), Vinje_G3 0.955. Summer worst.
+- **E0018** (base + wv_all + econ + constraints, 76 features, LightGBM): dev CV 0.97857 (seed-avg 0.97956), seed std
+  0.00055, holdout 2022 0.98570, **public 0.98822**, notebook verified (IDUN 4 cpu / 32 GB, 8.9 min, 6.9 GB). Valid.
+- E0012: dev 0.97668, holdout 0.98480, public 0.98767 (valid, verified). E0001: 0.91588 / 0.93338 / 0.95059.
+- E0029 XGBoost on E0018 features: 0.97873 (equal). E0027 capacity (lr 0.05, 1200 rounds, 255 leaves): 0.97937, below
+  noise threshold. E0028 stack: overfit (holdout drop). E0030 seq NN screen 2021: 0.97092 alone, +0.0013 in a blend.
+- Gap to VT2 on public: 0.99022 - 0.98822 = 0.0020.
 
 ## Milestones
 - M1 (beat weakest-needed VT on public): literally reached (E0001 0.95059 beats VT6-VT10); as intended (above VT2 0.99022) not reached
-- M2 (>= 0.990 public and above VT1): not reached (best public 0.98767, E0012; beats VT3-VT10 = k 8)
+- M2 (>= 0.990 public and above VT1): not reached (best public 0.98822, E0018; beats VT3-VT10 = k 8)
 - M3 (A): not reached
 
 ## Grading arithmetic
@@ -46,7 +43,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   "You can submit more. Limit for a day is 100", so the agent cap was raised to 10 per day; later the same day Alper set "agent cap is 50 from now on".
   **Agent cap: 50 per day.**
   Unchanged: only valid candidates are submitted, never chosen by public LB.
-- Submissions used today (2026-10-27): 2 (E0001 public 0.95059; E0012 public 0.98767)
+- Submissions used today (2026-10-27): 3 (E0001 0.95059; E0012 0.98767; E0018 0.98822)
 - Our team had no submissions before the agent started (`kaggle competitions submissions` returned none).
 
 ## Hardware and tools (checked 2026-10-27)
@@ -58,12 +55,10 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   login node. Account `share-ie-idi` (default; `studiegrupper-ascend` also exists). Partitions CPUQ (30 d), GPUQ (14 d),
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
-## Running jobs (IDUN, account share-ie-idi, CPUQ)
-- 25802263-66: E0023-E0026 (round 4: + volume_future / inflow_all / vol_all / price_shape on E0018)
-- 25802267: E0027 (capacity: lr 0.05, 1200 rounds, 255 leaves)
-- 25802268: holdout look E0018
-- 25802269: notebook reproduction test E0012 (4 cpus, 32 GB)
-- Earlier local memory stop (05:00) is resolved by running all heavy jobs on IDUN.
+## Running jobs (IDUN)
+- 25802857 E0031 Optuna study LightGBM (45 trials / 6 h cap, SQLite experiments/optuna.db on IDUN)
+- 25802864-67 E0030, E0032-E0034 seq NN full CV + holdout + full fit (GPU A100)
+- 25802869 holdout look E0029; 25802859 label shuffle (cell) E0018; 25802267 E0027 full fit
 
 ## Cloud resources
 - none

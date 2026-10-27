@@ -74,3 +74,14 @@ Expected payoff (H/M/L), cost in minutes of local CPU (3 folds x 3 seeds), how j
 ## 6. Log of decisions
 - 2026-10-27: within-week volume physics demoted from "most likely" to low priority after the
   correlation check above; water value groups promoted to the first feature experiment.
+- 2026-10-27 09:40: IDUN available. Feature groups are tested by greedy forward selection, one group added per round,
+  all candidates of a round run in parallel from the same parent (each is a one-change experiment).
+  Round 1 (parent E0001): wv_all +0.056 >> econ +0.039 > volume_future +0.017 > constraints +0.013 > vol_all +0.011.
+  Round 2 (E0004): econ +0.0047. Round 3 (E0012): constraints +0.0019. Round 4 (E0018): nothing passes the noise
+  threshold (volume_future +0.00105, price_shape +0.0009). Feature selection by groups stops at E0018 (76 features).
+- 2026-10-27 10:40: error analysis on E0012/E0018 says hour timing within the week is the larger remaining error
+  -> tried a nested two-level stack (E0028): dev +0.0015 but holdout 2022 drops (0.98242 vs 0.98570) -> overfit, dropped.
+- 2026-10-27 11:00: seed averaging is worth ~+0.001 per fold (high-variance model). XGBoost (E0029) equals LightGBM;
+  logit average +0.0007 on OOF. A sequence NN (E0030, CNN + BiGRU) is weaker alone (0.971 on 2021) but less
+  correlated (0.93) and adds +0.0013 in a 0.2-weight blend on 2021. Next: regularise the NN, Optuna for LightGBM
+  (E0031, running), then a blend of LightGBM + XGBoost + NN with leave-one-fold-out weights (tools/blend.py).
