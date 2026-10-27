@@ -238,7 +238,31 @@ def g_price_shape(T, S):
     return out
 
 
-GROUPS = {"base": g_base, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+def g_prehist(T, S):
+    """Prices of the 24 hours before the case start against the unit's start water values (intake, outlet).
+    Proxy for the initial unit status SHOP inherits from the previous day. Past data only (NaN for the first case)."""
+    pp = T["PPREV"]                                                    # (n, 24)
+    in_idx, out_idx = S["in_idx"].to_numpy(), S["out_idx"].to_numpy()
+    ws = T["WV"][:, 0, :]
+    out = []
+    for tag, idx, valid in (("in", in_idx, None), ("out", np.maximum(out_idx, 0), out_idx >= 0)):
+        wv = ws[:, idx]
+        if valid is not None:
+            wv = np.where(valid[None, :], wv, 0.0)
+        M = pp[:, None, :] - wv[:, :, None]                           # (n, U, 24)
+        A = M > 0
+        # hours in a row with the same sign right before the start
+        last = A[:, :, -1]
+        same = (A == last[:, :, None])
+        run = np.argmin(same[:, :, ::-1], axis=-1).astype(np.float32)
+        run[same.all(-1)] = 24
+        out += [(f"pre_{tag}_last_margin", _u(M[:, :, -1])), (f"pre_{tag}_mean_margin", _u(M.mean(-1))),
+                (f"pre_{tag}_frac_above", _u(A.mean(-1))), (f"pre_{tag}_last_above", _u(last.astype(np.float32))),
+                (f"pre_{tag}_run", _u(run))]
+    return out
+
+
+GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 

@@ -94,8 +94,11 @@ def case_tensors(raw, starts):
         "MINF": _hourly(raw["min_flow"][MINF_COLS], starts).reshape(n, H, len(MINF_COLS)),
         "MINV": _hourly(raw["min_vol"][MINV_COLS], starts).reshape(n, H, len(MINV_COLS)),
     }
+    # price of the 24 hours before the case start (past data; missing before 2015-01-01 -> NaN)
+    t["PPREV"] = _hourly(raw["price"], starts - pd.Timedelta(hours=24)).reshape(n, H)[:, :24]
     for k, v in t.items():
-        assert not np.isnan(v).any(), f"missing values in {k}"
+        if k != "PPREV":
+            assert not np.isnan(v).any(), f"missing values in {k}"
         t[k] = v.astype(np.float32)
     t["start"] = starts
     return t
