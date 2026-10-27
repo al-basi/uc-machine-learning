@@ -21,7 +21,8 @@ def nn_channels(T, max_vol, version=1):
     version 2 adds scale-free margins per water value group: margin over a case-level price scale
     (0.5 x (mean price + water value) + 2) and margin divided by the case's price std.
     version 3 adds, per plant, margins over intake-outlet water value mixes 0.4 wv_in + 0.6 wv_out and
-    0.7 wv_in + 0.3 wv_out (asinh and scale-free); Vinje and Haukeli follow such mixed thresholds."""
+    0.7 wv_in + 0.3 wv_out (asinh and scale-free); Vinje and Haukeli follow such mixed thresholds.
+    version 4 adds the system thresholds of src/features.py (Totak-Vinjevatn mixes, Vatjern-Vinjevatn, Hogga cascade)."""
     P = T["P"].astype(np.float64)
     n = len(P)
     ash = lambda x: np.arcsinh(x / 10.0)  # noqa: E731
@@ -60,6 +61,14 @@ def nn_channels(T, max_vol, version=1):
                 scale = 0.5 * (np.abs(P).mean(1, keepdims=True) + np.abs(thr)) + 2.0
                 ch += [(f"mix{int(a * 100)}_{pl}", ash(P - thr)),
                        (f"mixrel{int(a * 100)}_{pl}", np.clip((P - thr) / scale, -5, 5))]
+    if version >= 4:
+        wv = lambda r: T["WV"][:, 7, RES.index(r)][:, None]  # noqa: E731
+        sys_thr = {"tv50": 0.5 * wv("Totak") + 0.5 * wv("Vinjevatn"), "tv65": 0.35 * wv("Totak") + 0.65 * wv("Vinjevatn"),
+                   "tv80": 0.2 * wv("Totak") + 0.8 * wv("Vinjevatn"), "hv50": 0.5 * wv("Vatjern") + 0.5 * wv("Vinjevatn"),
+                   "hg": 0.6 * wv("Bandak") + 0.2 * wv("Vinjevatn") + 0.2 * wv("Totak")}
+        for k, thr in sys_thr.items():
+            scale = 0.5 * (np.abs(P).mean(1, keepdims=True) + np.abs(thr)) + 2.0
+            ch += [(f"sys_{k}", ash(P - thr)), (f"sysrel_{k}", np.clip((P - thr) / scale, -5, 5))]
     for j, c in enumerate(MINF_COLS):
         ch.append((f"minf_{c}", T["MINF"][:, :, j] / 10.0))
     rv = T["MINF"][:, :, MINF_COLS.index("r_Vest_Vassdraget")] - T["INF"][:, :, INFLOW_COLS.index("r_Vest_Vassdraget")]

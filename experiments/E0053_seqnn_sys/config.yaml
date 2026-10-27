@@ -1,0 +1,26 @@
+exp_id: E0053
+parent_id: E0044
+hypothesis: The system thresholds (Totak-Vinjevatn, Vatjern-Vinjevatn, Hogga cascade) gave LightGBM +0.0026 (E0046); the NN
+  should gain from them as direct inputs too.
+change: channels_version 3 -> 4 (adds 10 system-threshold channels)
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups:
+  - nn_channels
+model:
+  type: seqnn
+  lr: 0.002
+  weight_decay: 0.0001
+  epochs: 40
+  batch_size: 32
+  net:
+    width: 128
+    gru: 128
+    layers: 2
+    dropout: 0.1
+  channels_version: 4
+seeds:
+- 0
+- 1
+- 2
