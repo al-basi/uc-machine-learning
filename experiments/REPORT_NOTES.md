@@ -45,10 +45,34 @@ Numbers here come from scripts in this repo; re-run before quoting in the report
 - `total_calculation_time` exists only for training cases; dropped.
 
 ## 2. Feature engineering
-- (see experiments E0004+)
+Rows are (case, unit, hour): 2,922 training cases x 14 units x 168 h = 6.9 M rows. Features are built from the raw
+inputs of the case week only (plus start/end water values from the definition). Groups (src/features.py):
+- `base` (18): unit, hour in horizon, hour of day, day of week, day of year, price, intake end/start water value, price
+  minus / over end water value, price rank and z-score in the week, weekly price mean/std, intake fill, intake inflow.
+- `wv_all` (27): price minus the end water value of each of the 9 water value groups, the levels, start-end trends.
+- `econ` (29): margins over the intake and outlet water value: run length and margin sum of consecutive hours above /
+  below the threshold, position in the run, start-cost scaled run value (p_max, start cost from the YAML), rolling
+  3/7/13/25 h margins, daily mean/max/fraction above.
+- `constraints` (14): hourly min flow (6 rivers), min volume (3 reservoirs, as fraction of max), r_Vest_Vassdraget
+  min-flow deficit vs its own inflow, start storage headroom above the min volume.
+- `vol_all` (15), `inflow_all` (18), `price_shape` (10), `volume_future` (8, uses_future_volume), `prehist` (10).
+Feature selection = greedy forward selection over groups with full dev CV (3 folds x 3 seeds), one group per round,
+all candidates of a round from the same parent (registry E0004-E0026):
+| round | parent | winner | gain | other groups (gain) |
+|---|---|---|---|---|
+| 1 | E0001 0.91588 | wv_all (E0004) 0.97202 | +0.0561 | econ +0.0391, volume_future +0.0170, constraints +0.0126, vol_all +0.0109, price_shape +0.0033, inflow_all +0.0024 (noise) |
+| 2 | E0004 | econ (E0012) 0.97668 | +0.0047 | constraints +0.0022, volume_future +0.0016, vol_all +0.0014, price_shape +0.0011, inflow_all +0.0011 |
+| 3 | E0012 | constraints (E0018) 0.97857 | +0.0019 | volume_future +0.0014, inflow_all +0.0012, vol_all +0.0012, price_shape +0.0007 |
+| 4 | E0018 | none passes the noise threshold 0.0011 | | volume_future +0.00105, price_shape +0.0009, inflow_all +0.0006, vol_all +0.0002 |
+Rejected physics hypotheses (EDA section): energy-equivalent conversion of water values; realised storage as SHOP's
+trajectory (the within-week volume group is only the 3rd-5th group and never passes in later rounds).
 
 ## 3. Models (at least two predictor types)
-- LightGBM (E0001+), per-unit logistic regression (E0003), unit x hour prior (E0002).
+- Unit x hour prior (E0002, 0.593), per-unit logistic regression (E0003, 0.898), LightGBM (E0001 0.916 -> E0018 0.979),
+  XGBoost on the E0018 features (E0029, 0.979, equal), LightGBM per plant (E0038), two-level stack (E0028, overfit on
+  holdout), sequence NN: dilated residual 1D CNN + BiGRU over 168 h with joint 14 x 168 output (E0030 0.960, with
+  scale-free margin channels E0036 0.965; much weaker in 2020, the low-price year).
+- Seed averaging (3 seeds) adds about +0.001 AUC per fold for LightGBM: the model has high variance at lr 0.1.
 
 ## 4. Hyperparameter search
 
@@ -57,5 +81,10 @@ Numbers here come from scripts in this repo; re-run before quoting in the report
 ## 6. Ensembling and final selection
 
 ## 7. Validation design
+- Leakage audits: label shuffle within year, cell level: E0012 0.508, E0018 0.523 (about 0.5). Case-block level keeps
+  the unit/hour structure and yearly ON rates: 0.645 (prior 0.593). A first cross-year shuffle was flawed (it moved
+  validation-year labels into training) and was replaced.
+- Holdout 2022 tracks dev CV: E0001 0.933, E0004 0.983, E0012 0.985, E0018 0.986; the stack E0028 broke this pattern
+  (dev up, holdout down) and was dropped as overfit.
 - Purged year folds (dev 2019, 2020, 2021; holdout 2022; 7 day purge) because consecutive cases share 144
   of 168 hours.
