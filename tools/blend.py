@@ -106,15 +106,19 @@ def main():
         res["holdout_2022"] = micro_auc(Y[hr - 1], H)
         res["holdout_members"] = {m: micro_auc(Y[hr - 1], load(m, "holdout_pred.parquet", hr)) for m in members}
         print(f"HOLDOUT 2022: {res['holdout_2022']:.5f}  members {res['holdout_members']}", flush=True)
-    t0 = pd.read_parquet(find_exp(members[0]) / "artifacts" / "test_pred.parquet")
-    tr_ = t0["Run No"].to_numpy()
-    Tl = sum(wi * logit(load(m, "test_pred.parquet", tr_)) for wi, m in zip(wf, members))
-    sub = pd.DataFrame(1 / (1 + np.exp(-Tl)), columns=cols)
-    sub.insert(0, "Run No", tr_)
     art = exp_dir / "artifacts"
     art.mkdir(exist_ok=True)
-    sub.to_parquet(art / "test_pred.parquet")
-    sub.to_csv(art / "submission.csv", index=False, float_format="%.6f")
+    have_test = all((find_exp(m) / "artifacts" / "test_pred.parquet").exists() for m in members)
+    if not have_test:
+        print("some member has no full fit yet: no test predictions / submission", flush=True)
+    t0 = pd.read_parquet(find_exp(members[0]) / "artifacts" / "test_pred.parquet") if have_test else None
+    if have_test:
+        tr_ = t0["Run No"].to_numpy()
+        Tl = sum(wi * logit(load(m, "test_pred.parquet", tr_)) for wi, m in zip(wf, members))
+        sub = pd.DataFrame(1 / (1 + np.exp(-Tl)), columns=cols)
+        sub.insert(0, "Run No", tr_)
+        sub.to_parquet(art / "test_pred.parquet")
+        sub.to_csv(art / "submission.csv", index=False, float_format="%.6f")
     df = pd.DataFrame(1 / (1 + np.exp(-blend_oof)), columns=cols)
     df.insert(0, "Run No", run_nos)
     df.to_parquet(art / "oof.parquet")

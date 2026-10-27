@@ -1,0 +1,12 @@
+exp_id: E0084
+parent_id: E0070
+hypothesis: Three tree families on the same E0070 features (LightGBM E0070, XGBoost E0072, CatBoost E0082; CatBoost is the least correlated) average out more model-specific error than the two-family blend E0077.
+change: plain logit average of E0070 + E0072 + E0082 (LOFO-fitted weights reported next to it)
+model_family: blend
+uses_future_volume: false
+members: [E0070, E0072, E0082]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
