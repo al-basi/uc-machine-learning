@@ -1,0 +1,130 @@
+{
+ "year": 2021,
+ "rows": 300000,
+ "group_share": {
+  "base": 0.3229,
+  "econ": 0.2264,
+  "sys_econ": 0.1415,
+  "wv_all": 0.0826,
+  "sys": 0.0419,
+  "mix": 0.0389,
+  "mix_econ": 0.0388,
+  "price_shape": 0.0347,
+  "sys_econ_hv": 0.0202,
+  "vol_all": 0.0196,
+  "inflow_all": 0.0171,
+  "constraints": 0.0153
+ },
+ "top10": {
+  "unit_id": 1.9656,
+  "in_run_value": 1.1017,
+  "p_div_wve": 0.522,
+  "sys_run_value": 0.4782,
+  "mix20_m": 0.3858,
+  "sys_m_z": 0.3344,
+  "in_roll13": 0.3328,
+  "p_z_wk": 0.3269,
+  "sys_tv50_m": 0.3041,
+  "inflow_in_wk": 0.2862
+ },
+ "top5_per_unit": {
+  "Hogga_G1": [
+   "in_run_value",
+   "unit_id",
+   "p_div_wve",
+   "inflow_in_wk",
+   "sys_run_value"
+  ],
+  "Tokke_G1": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "p_div_wve",
+   "p_z_wk"
+  ],
+  "Tokke_G2": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "sys_tv50_m",
+   "p_div_wve"
+  ],
+  "Tokke_G3": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "p_div_wve",
+   "sys_tv50_m"
+  ],
+  "Tokke_G4": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "sys_tv50_m",
+   "p_div_wve"
+  ],
+  "Lio_G1": [
+   "unit_id",
+   "in_run_value",
+   "p_div_wve",
+   "rvest_deficit",
+   "inflow_in"
+  ],
+  "Byrte_G1": [
+   "unit_id",
+   "in_run_value",
+   "p_div_wve",
+   "in_roll13",
+   "mix20_m"
+  ],
+  "Vinje_G1": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "sys_m_z",
+   "p_div_wve"
+  ],
+  "Vinje_G2": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "sys_m_z",
+   "p_div_wve"
+  ],
+  "Vinje_G3": [
+   "unit_id",
+   "in_run_value",
+   "sys_m_z",
+   "sys_run_value",
+   "p_div_wve"
+  ],
+  "Haukeli_G1": [
+   "in_run_value",
+   "unit_id",
+   "p_div_wve",
+   "mix20_m",
+   "inflow_in_wk"
+  ],
+  "Songa_G1": [
+   "in_run_value",
+   "unit_id",
+   "p_div_wve",
+   "sys_run_value",
+   "in_roll13"
+  ],
+  "Kjela_G1": [
+   "unit_id",
+   "in_run_value",
+   "p_div_wve",
+   "sys_run_value",
+   "mix20_m"
+  ],
+  "Vesle Kjela_G1": [
+   "in_run_value",
+   "unit_id",
+   "p_div_wve",
+   "mix20_m",
+   "in_roll13"
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "best_value": 0.9823970644610776,
+ "best_params": {
+  "learning_rate": 0.03735615964384285,
+  "num_leaves": 152,
+  "min_data_in_leaf": 120,
+  "feature_fraction": 0.7153154370883061,
+  "bagging_fraction": 0.7043408042513414,
+  "lambda_l2": 12.622267012733506,
+  "min_gain_to_split": 0.41275924774495937
+ },
+ "best_rounds": 1071,
+ "n_trials": 40,
+ "n_complete": 26,
+ "n_pruned": 14,
+ "hardware": "IDUN idun-04-03 | 16 cpus | job 25803420",
+ "objective": "mean dev AUC over 2019/2020/2021, seed 0, features of E0046"
+}
