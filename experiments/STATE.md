@@ -1,12 +1,13 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~18:35 CET (phase 3)
+Last update: 2026-10-27 ~19:15 CET (phase 3)
 
 ## Current best
 - **E0088** (plain logit average of E0070 + E0087 two-stage weekly level model): dev 0.98419 (+0.0008 vs E0070 seed-avg
-  0.98337; 2019 -0.0003, 2020 +0.0025, 2021 +0.0003), holdout 2022 0.98941 (E0070 0.98931). Notebook verification
-  (vE0088) and E0087 label shuffle running. Not yet valid.
-- **E0085** (E0070 at lr 0.025 / 1800 rounds): dev 0.98331 (+0.00027, 3/3 folds); holdout + full fit running.
+  0.98337; 2019 -0.0003, 2020 +0.0025, 2021 +0.0003), holdout 2022 0.98941 (E0070 0.98931). E0087 label shuffle 0.479.
+  Notebook verification (vE0088) running. Not yet valid.
+- **E0085** (E0070 at lr 0.025 / 1800 rounds): dev 0.98331 (+0.00027, 3/3 folds), holdout 0.98931 (= E0070).
+  Notebook verification (vE0085) and label shuffle (sE0085) running.
 - **E0070** (E0046 features + sys_econ_hv + vol_all + inflow_all + price_shape, lr 0.05 / 900 rounds, LightGBM):
   dev CV 0.98304 (2019 0.98837 / 2020 0.97215 / 2021 0.98859), seed std 0.00011, +0.0019 vs E0046 (3/3 folds),
   holdout 2022 0.98931, label shuffle (cell) 0.541, 6-seed check (E0076, seeds 3-5: 0.98302). Notebook verified
@@ -35,7 +36,7 @@ Last update: 2026-10-27 ~18:35 CET (phase 3)
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains at 18:00-18:30: E0085 (+0.00027 single model) and E0088 (+0.0008 blend). Counter reset; since then without
-  gain: E0090 (E0085+E0087 blend, equal to E0088) = 1. Earlier run without gain: E0073-E0084 (11).
+  gain: E0090 (= E0088), E0086 (noise vs E0085), E0089 (dropped), E0091 (noise) = 4.
 - M3 reached; two diverse valid candidates exist (E0070 LightGBM, E0081 XGBoost, both verified).
 
 ## Milestones
@@ -84,8 +85,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vE0088 notebook verification (25807136), sE0087 label shuffle (25807137), hE0085 holdout + full fit (25806964),
-  E0089 level model with XGBoost (25806938), E0086 E0080 params at half lr (25806748)
+- vE0088 (25807451) and vE0085 (25807452) notebook verification, sE0085 label shuffle (25807453), E0092 level model
+  with init-score offset (25807466)
 
 ## Cloud resources
 - none
