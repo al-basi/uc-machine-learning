@@ -5,6 +5,12 @@ import yaml
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
+# ---------------- Split settings ----------------
+# 
+TEST_YEARS = [2022]                 
+VAL_YEARS = [2019, 2020, 2021]   
+GAP_DAYS = 7            
+
 #---------------- Data ----------------
 df_historical_price = pd.read_csv(DATA / "kernel/Historical_day_ahead_price_2015_2025.csv", parse_dates=["date"])
 df_historical_inflow = pd.read_csv(DATA / "kernel/Historical_inflow_1958_2025.csv", parse_dates=["date"])
