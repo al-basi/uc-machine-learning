@@ -238,7 +238,8 @@ class LGBMLevel:
     of each fit only; the training rows get out-of-fold stage-1 predictions from `level_folds` contiguous case blocks
     (cases are in time order, so the blocks are time periods), new rows the average of the block models. Stage 2: the
     hourly model (LightGBM, or XGBoost with level_base: xgb) with the stage-1 logit appended as column `level_z`
-    (same value for all hours of a case-unit)."""
+    (same value for all hours of a case-unit). With `level_offset: true` (LightGBM only) the stage-1 logit is also the
+    starting score of stage 2, so its trees model the hourly deviation from the weekly level."""
 
     def __init__(self, cfg, names):
         import lightgbm as lgb
@@ -251,6 +252,7 @@ class LGBMLevel:
         self.nthr = cfg["params"].get("num_threads", cfg["params"].get("nthread", 0))
         base = {"lgbm": LGBM, "xgb": XGB}[cfg.get("level_base", "lgbm")]          # stage-2 model family
         self.base = base(cfg, names + ["level_z"])
+        self.offset = bool(cfg.get("level_offset", False))
         self._key, self.lms = None, None
 
     @staticmethod
@@ -281,6 +283,8 @@ class LGBMLevel:
                 self.lms.append(m)
             self.base._key = None
             self.base.dataset(key, self._with_level(X, z), y, case_idx)
+            if self.offset:
+                self.base._ds.set_init_score(np.repeat(z, H))
             self._key = key
         return self.base._ds
 
@@ -290,6 +294,9 @@ class LGBMLevel:
     def predict(self, m, X, case_idx):
         A = self._agg(X)
         z = np.mean([lm.predict(A, raw_score=True, num_threads=self.nthr) for lm in self.lms], 0)
+        if self.offset:
+            raw = m.predict(self._with_level(X, z), raw_score=True, num_threads=self.nthr) + np.repeat(z, H)
+            return 1 / (1 + np.exp(-raw))
         return self.base.predict(m, self._with_level(X, z), case_idx)
 
 

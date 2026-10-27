@@ -1,0 +1,12 @@
+exp_id: E0091
+parent_id: E0088
+hypothesis: Adding the verified XGBoost candidate E0081 to E0088 averages out library-specific error on top of the level-model gain.
+change: plain logit average of E0070 + E0087 + E0081
+model_family: blend
+uses_future_volume: false
+members: [E0070, E0087, E0081]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
