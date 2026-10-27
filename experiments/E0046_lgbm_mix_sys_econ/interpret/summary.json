@@ -1,0 +1,126 @@
+{
+ "year": 2021,
+ "rows": 300000,
+ "group_share": {
+  "base": 0.3379,
+  "econ": 0.2387,
+  "sys_econ": 0.1532,
+  "wv_all": 0.1171,
+  "sys": 0.0437,
+  "mix_econ": 0.0429,
+  "mix": 0.0418,
+  "constraints": 0.0247
+ },
+ "top10": {
+  "unit_id": 1.9281,
+  "in_run_value": 0.9497,
+  "sys_run_value": 0.5179,
+  "mix20_m": 0.4498,
+  "p_div_wve": 0.4331,
+  "p_z_wk": 0.3941,
+  "in_roll13": 0.367,
+  "in_run_msum": 0.3416,
+  "sys_tv50_m": 0.309,
+  "inflow_in_wk": 0.3075
+ },
+ "top5_per_unit": {
+  "Hogga_G1": [
+   "unit_id",
+   "in_run_value",
+   "inflow_in_wk",
+   "p_div_wve",
+   "mix20_m"
+  ],
+  "Tokke_G1": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "p_z_wk",
+   "inflow_in_wk"
+  ],
+  "Tokke_G2": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "p_z_wk",
+   "sys_tv50_m"
+  ],
+  "Tokke_G3": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "sys_tv50_m",
+   "p_z_wk"
+  ],
+  "Tokke_G4": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "sys_tv50_m",
+   "mix20_m"
+  ],
+  "Lio_G1": [
+   "unit_id",
+   "in_run_value",
+   "p_div_wve",
+   "rvest_deficit",
+   "inflow_in"
+  ],
+  "Byrte_G1": [
+   "unit_id",
+   "in_run_value",
+   "mix20_m",
+   "p_div_wve",
+   "in_roll13"
+  ],
+  "Vinje_G1": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "mix20_m",
+   "sys_m_z"
+  ],
+  "Vinje_G2": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "sys_m_z",
+   "p_z_wk"
+  ],
+  "Vinje_G3": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "p_z_wk",
+   "sys_m_z"
+  ],
+  "Haukeli_G1": [
+   "unit_id",
+   "in_run_value",
+   "mix20_m",
+   "p_div_wve",
+   "in_roll13"
+  ],
+  "Songa_G1": [
+   "in_run_value",
+   "unit_id",
+   "sys_run_value",
+   "in_run_msum",
+   "in_roll13"
+  ],
+  "Kjela_G1": [
+   "unit_id",
+   "in_run_value",
+   "sys_run_value",
+   "p_div_wve",
+   "mix20_m"
+  ],
+  "Vesle Kjela_G1": [
+   "in_run_value",
+   "unit_id",
+   "p_div_wve",
+   "mix20_m",
+   "in_roll13"
+  ]
+ }
+}

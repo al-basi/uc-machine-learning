@@ -84,6 +84,21 @@ def main():
     pdp = pd.DataFrame(pdp_rows)
     pdp.to_csv(out / "pdp.csv", index=False)
 
+    # price-shift response: add a constant to every hourly price of 150 validation cases, rebuild all features from the
+    # shifted inputs (the margin features are redundant, so moving one alone shows almost nothing), average P(ON) per unit
+    cases = np.sort(rng.choice(va, min(150, len(va)), replace=False))
+    Tc = {k: (v[cases] if hasattr(v, "__len__") and len(v) == len(D["T"]["P"]) else v) for k, v in D["T"].items()}
+    if "start" in Tc and hasattr(Tc["start"], "iloc"):
+        Tc["start"] = D["T"]["start"].iloc[cases].reset_index(drop=True)
+    shift_rows = []
+    for dp in np.linspace(-40, 40, 17):
+        Ts = dict(Tc, P=(Tc["P"] + dp).astype(Tc["P"].dtype))
+        Xc, _ = build_matrix(Ts, S, groups, cfg["features"].get("params", {}))
+        pc = booster.predict(Xc).reshape(len(cases), len(UNITS), H).mean((0, 2))
+        shift_rows += [{"shift": float(dp), "unit": u, "p_on": float(pc[i])} for i, u in enumerate(UNITS)]
+    shift = pd.DataFrame(shift_rows)
+    shift.to_csv(out / "price_shift.csv", index=False)
+
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -105,6 +120,16 @@ def main():
     np.atleast_1d(axes)[0].legend(fontsize=7)
     fig.tight_layout()
     fig.savefig(out / "pdp.png", dpi=120)
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    for u in UNITS:
+        d = shift[shift.unit == u]
+        ax.plot(d["shift"], d.p_on, label=u, ls="--" if u.endswith(("G2", "G3", "G4")) else "-")
+    ax.set_xlabel("constant added to every hourly price (EUR/MWh)")
+    ax.set_ylabel("mean predicted P(ON)")
+    ax.set_title(f"{a.exp_id}: response to a price shift, {len(cases)} cases of {a.year}")
+    ax.legend(fontsize=6, ncol=2)
+    fig.tight_layout()
+    fig.savefig(out / "price_shift.png", dpi=120)
     (out / "summary.json").write_text(json.dumps({"year": a.year, "rows": int(len(rows)),
                                                   "group_share": (grp / grp.sum()).round(4).to_dict(),
                                                   "top10": shap_mean.head(10).round(4).to_dict(),
