@@ -1,13 +1,15 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~16:25 CET (phase 3)
+Last update: 2026-10-27 ~17:10 CET (phase 3)
 
 ## Current best
 - **E0070** (E0046 features + sys_econ_hv + vol_all + inflow_all + price_shape, lr 0.05 / 900 rounds, LightGBM):
   dev CV 0.98304 (2019 0.98837 / 2020 0.97215 / 2021 0.98859), seed std 0.00011, +0.0019 vs E0046 (3/3 folds),
   holdout 2022 0.98931, label shuffle (cell) 0.541, 6-seed check (E0076, seeds 3-5: 0.98302). Notebook verified
   (IDUN 4 cpu / 32 GB, 34.1 min, 13.3 GB). **Public 0.99135** (VT2 + 0.0011, VT1 + 0.0010). Valid.
-- **E0072** (XGBoost on the E0070 features, diverse candidate #2): dev CV 0.98199, seed std 0.00011, +0.0007 vs E0050,
+- **E0081** (XGBoost eta 0.05 / 800 rounds on the E0070 features, diverse candidate #2): dev CV 0.98272, +0.0007 vs
+  E0072 (3/3 folds), holdout 0.98862, label shuffle 0.521; notebook verification running (job 25806832).
+- **E0072** (XGBoost on the E0070 features, previous diverse candidate): dev CV 0.98199, seed std 0.00011, +0.0007 vs E0050,
   holdout 0.98855, label shuffle 0.532, notebook verified (16.0 min, 14.4 GB). **Public 0.99126**. Valid.
 - **E0046** (E0018 + mix + mix_econ + sys + sys_econ, 110 features, LightGBM): dev CV 0.98117 (seed-avg 0.98191),
   seed std 0.00051, +0.0026 vs E0018 (2/3 folds), holdout 2022 0.98797, label shuffle (cell) 0.491, notebook verified
@@ -28,8 +30,9 @@ Last update: 2026-10-27 ~16:25 CET (phase 3)
 - Public margin over VT1: E0070 0.99135 - 0.99040 = +0.0010.
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
-- Last real dev gain: E0070 (14:20). Since then without gain: E0073, E0074, E0075, E0077, E0078 = 5 (E0072 is the
-  diverse candidate, E0076 a measurement). Noise threshold for children of E0070: 0.0002 (seed std 0.0001, 6 seeds).
+- Last real dev gain over the best: E0070 (14:20). Since then without gain over E0070: E0073, E0074, E0075, E0077,
+  E0078, E0079, E0080, E0081 (improves only the XGBoost candidate), E0082, E0083, E0084 = 11. E0072 is the diverse
+  candidate, E0076 a seed measurement. Noise threshold for children of E0070: 0.0002 (seed std 0.0001, 6 seeds).
 - M3 reached; two diverse valid candidates exist (E0070 LightGBM, E0072 XGBoost, both verified). Remaining stop
   requirement: 25 consecutive experiments without dev gain.
 
@@ -79,7 +82,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- E0079 (E0054 trial 35 params on E0070 features)
+- vE0081 notebook verification (25806832), E0085 LGBM lr 0.025 (25806747), E0086 E0080 params at half lr
+  (25806748), E0087 two-stage weekly level model (25806837)
 
 ## Cloud resources
 - none
@@ -90,8 +94,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 - **TEAM_HEADER**: names, student IDs and team name are placeholders in AGENT_GOAL.md. Notebooks carry a clearly marked TODO header.
 
 ## Next ideas
-- see `experiments/PLAN.md`. Queue: results of E0038/E0040/E0042-44 -> best Optuna params with 3 seeds -> blend of the
-  best LightGBM + XGBoost (+ NN if it adds) -> multi-member notebook builder -> submit valid candidates.
+- weekly level is the main remaining error (oracle 0.9936): two-stage level model (E0087); if it helps, the same on
+  XGBoost. Then lower learning rates (E0085/E0086), then finalize (Short_notebook_1/2 at repo root).
 
 ## Protocol deviations (recorded honestly)
 - 2026-10-27 until 13:30: `--holdout` was run for every LightGBM/NN experiment, so the 2022 holdout was computed (and
