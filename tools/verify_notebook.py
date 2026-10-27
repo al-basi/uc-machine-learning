@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -88,7 +89,9 @@ def main():
     wall = time.time() - t0
     res = {"notebook": str(nb.relative_to(ROOT)), "returncode": proc.returncode, "wall_min": wall / 60,
            "peak_ram_gb": peak / 1e9, "threads": 4, "network": "blocked (non-localhost)",
-           "machine": "local i7-1360P (16 GB RAM), threads capped at 4", "workdir": str(work)}
+           "machine": (f"IDUN {platform.node()} Slurm job {os.environ['SLURM_JOB_ID']} "
+                       f"({os.environ.get('SLURM_CPUS_PER_TASK')} cpus, {os.environ.get('SLURM_MEM_PER_NODE')} MB)"
+                       if os.environ.get("SLURM_JOB_ID") else "local i7-1360P (16 GB RAM), threads capped at 4"), "workdir": str(work)}
     sub_path = work / "submission.csv"
     if proc.returncode == 0 and sub_path.exists():
         s = pd.read_csv(sub_path)

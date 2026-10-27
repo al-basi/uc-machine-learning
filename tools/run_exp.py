@@ -124,18 +124,27 @@ def main():
     ap.add_argument("--holdout", action="store_true")
     ap.add_argument("--no-full", action="store_true")
     ap.add_argument("--seeds", type=int, nargs="*")
+    ap.add_argument("--shuffle-labels", action="store_true",
+                    help="leakage audit: permute label blocks between training cases (1 seed, no holdout/full fit)")
     ap.add_argument("--register-only", action="store_true",
                     help="only (re)build the registry row from metrics.json, e.g. after pulling from IDUN")
     a = ap.parse_args()
     if a.register_only:
-        register(find_exp(a.exp_id))
+        exp_dir = find_exp(a.exp_id)
+        register(exp_dir)
+        res = json.loads((exp_dir / "metrics.json").read_text())
+        log = EXP / "HOLDOUT_LOG.md"
+        if "holdout_2022" in res and f"| {a.exp_id} |" not in log.read_text(encoding="utf-8"):
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(f"| {res['date']} | {a.exp_id} | {res['git_commit']} | cv={res['cv_mean']:.5f} | "
+                        f"holdout={res['holdout_2022']:.5f} |\n")
         return
 
     t0 = time.time()
     exp_dir = find_exp(a.exp_id)
     cfg = yaml.safe_load((exp_dir / "config.yaml").read_text())
     seeds = a.seeds if a.seeds else cfg.get("seeds", [0, 1, 2])
-    if a.screen:
+    if a.screen or a.shuffle_labels:
         seeds = seeds[:1]
     art = exp_dir / "artifacts"
     art.mkdir(exist_ok=True)
@@ -152,6 +161,10 @@ def main():
         X, names = X[:, keep], [names[i] for i in keep]
     print(f"features: {len(names)} cols, {X.shape[0]} rows, built in {time.time() - t1:.0f}s", flush=True)
     yrow = Y.reshape(-1).astype(np.float32)
+    if a.shuffle_labels:
+        # whole (14 x 168) label blocks are moved to a random other training case; scoring uses the true labels
+        perm = np.random.default_rng(12345).permutation(len(Y))
+        yrow = Y[perm].reshape(-1).astype(np.float32)
 
     starts = D["train_cases"]["starttime"]
     dev_idx, hold_idx, folds = make_folds(starts)
@@ -186,6 +199,11 @@ def main():
           + " ".join(f"{y}:{res['folds'][y]['auc_seed_mean']:.5f}" for y in years), flush=True)
     oof_df = pd.DataFrame(oof_avg[va_all], columns=D["sample_cols"][1:])
     oof_df.insert(0, "Run No", D["train_cases"]["Run No"].to_numpy()[va_all])
+    if a.shuffle_labels:
+        res.update({"shuffle_labels": True, "git_commit": git_hash(), "runtime_min": (time.time() - t0) / 60})
+        (exp_dir / "metrics_shuffle.json").write_text(json.dumps(res, indent=1, default=str))
+        print("label shuffle test written", flush=True)
+        return
     oof_df.to_parquet(art / ("oof_screen.parquet" if a.screen else "oof.parquet"))
     if not a.screen:
         np.save(art / "oof_seeds.npy", np.stack([oof[s][va_all] for s in seeds]).astype(np.float16))

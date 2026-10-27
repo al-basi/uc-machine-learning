@@ -16,3 +16,4 @@ case "$1" in
     ssh -o BatchMode=yes idun "grep '^$2,' $R/experiments/registry.csv" > /tmp/regrow_$2.csv || true
     echo "pulled experiments/$d" ;;
 esac
+# after `pull`: python tools/run_exp.py <EXP_ID> --register-only   (registry row + holdout log)

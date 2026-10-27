@@ -1,0 +1,103 @@
+{
+ "folds": {
+  "2019": {
+   "auc_seed_mean": 0.9842095325599433,
+   "auc_seed_avg_pred": 0.9847380644681544
+  },
+  "2020": {
+   "auc_seed_mean": 0.9547992949276249,
+   "auc_seed_avg_pred": 0.9569175034821453
+  },
+  "2021": {
+   "auc_seed_mean": 0.9770437015401022,
+   "auc_seed_avg_pred": 0.9780861175970835
+  }
+ },
+ "per_seed": {
+  "2019_s0": 0.9842931775339377,
+  "2019_s1": 0.9841683229490108,
+  "2019_s2": 0.9841670971968817,
+  "2020_s0": 0.953281819436861,
+  "2020_s1": 0.954121745142775,
+  "2020_s2": 0.9569943202032387,
+  "2021_s0": 0.9762240411639993,
+  "2021_s1": 0.9776010930757706,
+  "2021_s2": 0.9773059703805367
+ },
+ "cv_mean": 0.9720175096758901,
+ "seed_std": 0.0007794515018557154,
+ "per_unit_auc": {
+  "Hogga_G1": 0.9735183316711917,
+  "Tokke_G1": 0.9780869033345715,
+  "Tokke_G2": 0.9773702353022239,
+  "Tokke_G3": 0.9799157272130947,
+  "Tokke_G4": 0.9765759150552641,
+  "Lio_G1": 0.9669791875179007,
+  "Byrte_G1": 0.9943490680398183,
+  "Vinje_G1": 0.9760019374994183,
+  "Vinje_G2": 0.9713362215267913,
+  "Vinje_G3": 0.9505996763494188,
+  "Haukeli_G1": 0.8883708110771263,
+  "Songa_G1": 0.9919331674024813,
+  "Kjela_G1": 0.976210305886035,
+  "Vesle Kjela_G1": 0.9906861566767161
+ },
+ "runtime_min": 5.929086287816365,
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "screen": false,
+ "n_features": 45,
+ "features": [
+  "unit_id",
+  "t",
+  "hod",
+  "dow",
+  "doy",
+  "price",
+  "wve_in",
+  "wvs_in",
+  "p_minus_wve",
+  "p_div_wve",
+  "p_minus_wvs",
+  "p_rank_wk",
+  "p_z_wk",
+  "p_mean_wk",
+  "p_std_wk",
+  "vol_in_frac",
+  "inflow_in",
+  "inflow_in_wk",
+  "pmwv_Kjelavatn",
+  "wve_Kjelavatn",
+  "wvtrend_Kjelavatn",
+  "pmwv_Foersvatn",
+  "wve_Foersvatn",
+  "wvtrend_Foersvatn",
+  "pmwv_Totak",
+  "wve_Totak",
+  "wvtrend_Totak",
+  "pmwv_Botnedalsvatn",
+  "wve_Botnedalsvatn",
+  "wvtrend_Botnedalsvatn",
+  "pmwv_Songavatn",
+  "wve_Songavatn",
+  "wvtrend_Songavatn",
+  "pmwv_Vatjern",
+  "wve_Vatjern",
+  "wvtrend_Vatjern",
+  "pmwv_Vinjevatn",
+  "wve_Vinjevatn",
+  "wvtrend_Vinjevatn",
+  "pmwv_Bandak",
+  "wve_Bandak",
+  "wvtrend_Bandak",
+  "pmwv_Byrtevatn",
+  "wve_Byrtevatn",
+  "wvtrend_Byrtevatn"
+ ],
+ "hardware": "IDUN idun-03-07 | 16 cpus | job 25801810",
+ "git_commit": "nogit",
+ "date": "2026-10-27 09:52"
+}

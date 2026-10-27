@@ -1,0 +1,94 @@
+{
+ "folds": {
+  "2019": {
+   "auc_seed_mean": 0.9319497574555582,
+   "auc_seed_avg_pred": 0.9334806936868127
+  },
+  "2020": {
+   "auc_seed_mean": 0.9096908404675775,
+   "auc_seed_avg_pred": 0.9133357878799425
+  },
+  "2021": {
+   "auc_seed_mean": 0.913167069248065,
+   "auc_seed_avg_pred": 0.9153055032443842
+  }
+ },
+ "per_seed": {
+  "2019_s0": 0.9331799804953362,
+  "2019_s1": 0.9308105846745376,
+  "2019_s2": 0.9318587071968006,
+  "2020_s0": 0.9075124939586297,
+  "2020_s1": 0.9081769384527869,
+  "2020_s2": 0.9133830889913159,
+  "2021_s0": 0.9138396133551084,
+  "2021_s1": 0.9089300741447163,
+  "2021_s2": 0.9167315202443702
+ },
+ "cv_mean": 0.9182692223904002,
+ "seed_std": 0.0023439702374853074,
+ "per_unit_auc": {
+  "Hogga_G1": 0.9383398573125292,
+  "Tokke_G1": 0.9420927918834635,
+  "Tokke_G2": 0.9088763020053818,
+  "Tokke_G3": 0.9272646655849727,
+  "Tokke_G4": 0.9031807134253514,
+  "Lio_G1": 0.9458978196440373,
+  "Byrte_G1": 0.9953491931073359,
+  "Vinje_G1": 0.7181783097440232,
+  "Vinje_G2": 0.7193491656960169,
+  "Vinje_G3": 0.742295834987325,
+  "Haukeli_G1": 0.7340129634484733,
+  "Songa_G1": 0.9874102068451579,
+  "Kjela_G1": 0.9707589011466026,
+  "Vesle Kjela_G1": 0.9922251808692247
+ },
+ "runtime_min": 5.765404113133749,
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "screen": false,
+ "n_features": 36,
+ "features": [
+  "unit_id",
+  "t",
+  "hod",
+  "dow",
+  "doy",
+  "price",
+  "wve_in",
+  "wvs_in",
+  "p_minus_wve",
+  "p_div_wve",
+  "p_minus_wvs",
+  "p_rank_wk",
+  "p_z_wk",
+  "p_mean_wk",
+  "p_std_wk",
+  "vol_in_frac",
+  "inflow_in",
+  "inflow_in_wk",
+  "infwk_Kjelavatn",
+  "infwk_Staavatn",
+  "infwk_Langesae",
+  "infwk_Foersvatn",
+  "infwk_Venemo",
+  "infwk_Botnedalsvatn",
+  "infwk_Bitdalsvatn",
+  "infwk_Vaamarvatn",
+  "infwk_Langeidvatn",
+  "infwk_Totak",
+  "infwk_Songavatn",
+  "infwk_Vinjevatn",
+  "infwk_Bandak",
+  "infwk_Bordalsvatn",
+  "infwk_Byrtevatn",
+  "infwk_Hyljelihyl",
+  "infwk_Vatjern",
+  "infwk_r_Vest_Vassdraget"
+ ],
+ "hardware": "IDUN idun-03-16 | 16 cpus | job 25801813",
+ "git_commit": "nogit",
+ "date": "2026-10-27 09:52"
+}

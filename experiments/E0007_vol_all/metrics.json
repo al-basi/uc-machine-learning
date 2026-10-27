@@ -1,0 +1,91 @@
+{
+ "folds": {
+  "2019": {
+   "auc_seed_mean": 0.9346864659184453,
+   "auc_seed_avg_pred": 0.936175743199035
+  },
+  "2020": {
+   "auc_seed_mean": 0.9227799046371934,
+   "auc_seed_avg_pred": 0.9269250261343344
+  },
+  "2021": {
+   "auc_seed_mean": 0.9228430074506835,
+   "auc_seed_avg_pred": 0.9250238122417445
+  }
+ },
+ "per_seed": {
+  "2019_s0": 0.9338998831865293,
+  "2019_s1": 0.9353355209600921,
+  "2019_s2": 0.9348239936087145,
+  "2020_s0": 0.9264084516147009,
+  "2020_s1": 0.9218439388711102,
+  "2020_s2": 0.9200873234257692,
+  "2021_s0": 0.9189572622268785,
+  "2021_s1": 0.9244656304957353,
+  "2021_s2": 0.9251061296294366
+ },
+ "cv_mean": 0.926769792668774,
+ "seed_std": 0.0004054373525110823,
+ "per_unit_auc": {
+  "Hogga_G1": 0.9393223251611028,
+  "Tokke_G1": 0.9573201357593266,
+  "Tokke_G2": 0.9324477421343261,
+  "Tokke_G3": 0.9472013377468633,
+  "Tokke_G4": 0.9283493816401379,
+  "Lio_G1": 0.9474452953729784,
+  "Byrte_G1": 0.9951690110926137,
+  "Vinje_G1": 0.7160125210961231,
+  "Vinje_G2": 0.7057961674532323,
+  "Vinje_G3": 0.7320923041672965,
+  "Haukeli_G1": 0.777094604471483,
+  "Songa_G1": 0.9865669148463401,
+  "Kjela_G1": 0.9719694889884393,
+  "Vesle Kjela_G1": 0.991347086634013
+ },
+ "runtime_min": 5.823676025867462,
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "screen": false,
+ "n_features": 33,
+ "features": [
+  "unit_id",
+  "t",
+  "hod",
+  "dow",
+  "doy",
+  "price",
+  "wve_in",
+  "wvs_in",
+  "p_minus_wve",
+  "p_div_wve",
+  "p_minus_wvs",
+  "p_rank_wk",
+  "p_z_wk",
+  "p_mean_wk",
+  "p_std_wk",
+  "vol_in_frac",
+  "inflow_in",
+  "inflow_in_wk",
+  "vol0_Kjelavatn",
+  "vol0_Staavatn",
+  "vol0_Langesae",
+  "vol0_Foersvatn",
+  "vol0_Venemo",
+  "vol0_Botnedalsvatn",
+  "vol0_Bitdalsvatn",
+  "vol0_Vaamarvatn",
+  "vol0_Langeidvatn",
+  "vol0_Totak",
+  "vol0_Songavatn",
+  "vol0_Vinjevatn",
+  "vol0_Bandak",
+  "vol0_Bordalsvatn",
+  "vol0_Byrtevatn"
+ ],
+ "hardware": "IDUN idun-04-03 | 16 cpus | job 25801812",
+ "git_commit": "nogit",
+ "date": "2026-10-27 09:52"
+}

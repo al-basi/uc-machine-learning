@@ -1,0 +1,84 @@
+{
+ "folds": {
+  "2019": {
+   "auc_seed_mean": 0.9421513472188074,
+   "auc_seed_avg_pred": 0.9434966092183249
+  },
+  "2020": {
+   "auc_seed_mean": 0.9255600134633686,
+   "auc_seed_avg_pred": 0.9282014030829939
+  },
+  "2021": {
+   "auc_seed_mean": 0.9309590752350531,
+   "auc_seed_avg_pred": 0.9324445331652532
+  }
+ },
+ "per_seed": {
+  "2019_s0": 0.9426259847347157,
+  "2019_s1": 0.9411045747872366,
+  "2019_s2": 0.9427234821344699,
+  "2020_s0": 0.9263008910071062,
+  "2020_s1": 0.926464083306683,
+  "2020_s2": 0.9239150660763165,
+  "2021_s0": 0.9324946814060234,
+  "2021_s1": 0.9282678472178862,
+  "2021_s2": 0.9321146970812493
+ },
+ "cv_mean": 0.932890145305743,
+ "seed_std": 0.0009311488750300079,
+ "per_unit_auc": {
+  "Hogga_G1": 0.9394359925508653,
+  "Tokke_G1": 0.9452995659636737,
+  "Tokke_G2": 0.9224852725176806,
+  "Tokke_G3": 0.9329246220898849,
+  "Tokke_G4": 0.9182817710595351,
+  "Lio_G1": 0.9451976514134359,
+  "Byrte_G1": 0.9962182834839308,
+  "Vinje_G1": 0.8166636511702543,
+  "Vinje_G2": 0.8183652598080617,
+  "Vinje_G3": 0.8285289072976688,
+  "Haukeli_G1": 0.8052801134808912,
+  "Songa_G1": 0.9877008242594854,
+  "Kjela_G1": 0.9681461830713793,
+  "Vesle Kjela_G1": 0.9914181697617422
+ },
+ "runtime_min": 4.826662790775299,
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "screen": false,
+ "n_features": 26,
+ "features": [
+  "unit_id",
+  "t",
+  "hod",
+  "dow",
+  "doy",
+  "price",
+  "wve_in",
+  "wvs_in",
+  "p_minus_wve",
+  "p_div_wve",
+  "p_minus_wvs",
+  "p_rank_wk",
+  "p_z_wk",
+  "p_mean_wk",
+  "p_std_wk",
+  "vol_in_frac",
+  "inflow_in",
+  "inflow_in_wk",
+  "fv_in_vol_day",
+  "fv_in_outflow_day",
+  "fv_in_outflow_wk",
+  "fv_in_dvol_wk",
+  "fv_out_vol_day",
+  "fv_out_outflow_day",
+  "fv_out_outflow_wk",
+  "fv_out_dvol_wk"
+ ],
+ "hardware": "IDUN idun-04-10 | 16 cpus | job 25801816",
+ "git_commit": "nogit",
+ "date": "2026-10-27 09:51"
+}

@@ -1,0 +1,21 @@
+host idun-03-04 cpus 4 mem 32768MB start Tue 27 Oct 09:46:23 CET 2026
+
+[notice] A new release of pip is available: 25.3 -> 26.2.2
+[notice] To update, run: /cluster/work/alpery/uc-ml/repo/cache/verify_venv/bin/python -m pip install --upgrade pip
+{
+ "notebook": "experiments/E0001_lgbm_baseline/Short_notebook.ipynb",
+ "returncode": 0,
+ "wall_min": 3.258608849843343,
+ "peak_ram_gb": 1.942634496,
+ "threads": 4,
+ "network": "blocked (non-localhost)",
+ "machine": "local i7-1360P (16 GB RAM), threads capped at 4",
+ "workdir": "/tmp/verify_v_jm1qqs",
+ "same_ids": true,
+ "same_columns": true,
+ "spearman": 0.9999999706689561,
+ "max_abs_diff": 0.0036530000000000173,
+ "mean_abs_diff": 1.0434259910860883e-07,
+ "passed": true
+}
+end Tue 27 Oct 09:52:54 CET 2026

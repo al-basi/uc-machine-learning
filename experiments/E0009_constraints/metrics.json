@@ -1,0 +1,90 @@
+{
+ "folds": {
+  "2019": {
+   "auc_seed_mean": 0.9363057320216268,
+   "auc_seed_avg_pred": 0.9378263081439929
+  },
+  "2020": {
+   "auc_seed_mean": 0.9235716614365025,
+   "auc_seed_avg_pred": 0.9267191297498125
+  },
+  "2021": {
+   "auc_seed_mean": 0.9256547359069573,
+   "auc_seed_avg_pred": 0.9275099373913421
+  }
+ },
+ "per_seed": {
+  "2019_s0": 0.9367186094284207,
+  "2019_s1": 0.9370052736220318,
+  "2019_s2": 0.9351933130144281,
+  "2020_s0": 0.9222186374529334,
+  "2020_s1": 0.9236351425068643,
+  "2020_s2": 0.9248612043497102,
+  "2021_s0": 0.9257634480400254,
+  "2021_s1": 0.9253150943474001,
+  "2021_s2": 0.9258856653334464
+ },
+ "cv_mean": 0.9285107097883621,
+ "seed_std": 0.00024002804485151206,
+ "per_unit_auc": {
+  "Hogga_G1": 0.9446854876198157,
+  "Tokke_G1": 0.9600207720620754,
+  "Tokke_G2": 0.9481982481771,
+  "Tokke_G3": 0.9580097915156504,
+  "Tokke_G4": 0.9446544577842194,
+  "Lio_G1": 0.9551288761134906,
+  "Byrte_G1": 0.9945877980584859,
+  "Vinje_G1": 0.7110478295644354,
+  "Vinje_G2": 0.7065538881504375,
+  "Vinje_G3": 0.7423704146093781,
+  "Haukeli_G1": 0.7590050302893526,
+  "Songa_G1": 0.9845366215702686,
+  "Kjela_G1": 0.9695235238050814,
+  "Vesle Kjela_G1": 0.9913533882542512
+ },
+ "runtime_min": 4.736972459157308,
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "screen": false,
+ "n_features": 32,
+ "features": [
+  "unit_id",
+  "t",
+  "hod",
+  "dow",
+  "doy",
+  "price",
+  "wve_in",
+  "wvs_in",
+  "p_minus_wve",
+  "p_div_wve",
+  "p_minus_wvs",
+  "p_rank_wk",
+  "p_z_wk",
+  "p_mean_wk",
+  "p_std_wk",
+  "vol_in_frac",
+  "inflow_in",
+  "inflow_in_wk",
+  "minf_b_Kjelavatn",
+  "minf_b_Hyljelihyl",
+  "minf_b_Vinjevatn",
+  "minf_b_Byrtevatn",
+  "minf_b_Bandak",
+  "minf_r_Vest_Vassdraget",
+  "rvest_deficit",
+  "rvest_deficit_wk",
+  "minv_Totak",
+  "minv_headroom_Totak",
+  "minv_Byrtevatn",
+  "minv_headroom_Byrtevatn",
+  "minv_Staavatn",
+  "minv_headroom_Staavatn"
+ ],
+ "hardware": "IDUN idun-03-16 | 16 cpus | job 25801814",
+ "git_commit": "nogit",
+ "date": "2026-10-27 09:51"
+}

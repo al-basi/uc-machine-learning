@@ -1,0 +1,16 @@
+{
+ "notebook": "experiments/E0001_lgbm_baseline/Short_notebook.ipynb",
+ "returncode": 0,
+ "wall_min": 3.258608849843343,
+ "peak_ram_gb": 1.942634496,
+ "threads": 4,
+ "network": "blocked (non-localhost)",
+ "machine": "IDUN idun-03-04 Slurm job 25801817 (4 cpus, 32768 MB), Python 3.14.2, fresh venv from requirements.txt",
+ "workdir": "/tmp/verify_v_jm1qqs",
+ "same_ids": true,
+ "same_columns": true,
+ "spearman": 0.9999999706689561,
+ "max_abs_diff": 0.0036530000000000173,
+ "mean_abs_diff": 1.0434259910860883e-07,
+ "passed": true
+}
