@@ -1,0 +1,13 @@
+exp_id: E0003
+parent_id: null
+hypothesis: Reference heuristic as a second predictor type. A per-unit logistic regression on price minus/over the intake end water value, price rank and z-score in the week captures the economic rule "run when price exceeds water value".
+change: reference model, per-unit logistic regression (standardised on training rows), 5 features
+uses_future_volume: false
+features:
+  groups: [base]
+model:
+  type: unit_logit
+  features: [p_minus_wve, p_div_wve, p_minus_wvs, p_rank_wk, p_z_wk]
+  C: 1.0
+  max_rows_per_unit: 300000
+seeds: [0, 1, 2]

@@ -1,0 +1,139 @@
+"""Build a self-contained Short_notebook.ipynb for one experiment.
+
+    python tools/build_notebook.py E0001
+
+The notebook inlines the needed src/ modules (local imports removed), hard codes the constants from
+config.yaml, trains on all training cases and writes submission.csv. It does not import any local file.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+import nbformat
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+MODULES = ["data", "features", "models", "train"]
+
+TEAM_HEADER = """# Short notebook: {exp_id}
+
+**TODO (Alper): fill in before hand-in**
+- Full names: `TODO <full names>`
+- Student IDs (from student card): `TODO <student IDs>`
+- Kaggle team name: `TODO [<group nr>] <team name>`
+
+This notebook reproduces the Kaggle submission of experiment **{exp_id}** ({change}).
+It starts from the raw competition data, trains on all 2,922 training cases and writes `submission.csv`.
+
+- Model: {model_family}, seeds {seeds}, {n_rounds} boosting rounds
+- Uses within-week volume (`uses_future_volume`): {ufv}
+- Hardware: CPU only, 4 threads. No GPU needed.
+- Hyperparameters are fixed constants below; how they were found is described in the report.
+- Set `DATA_DIR` to the folder that holds `kernel/`, `extended/`, `prediction_mapping.csv` and `sample_submission.csv`.
+"""
+
+SETUP = '''import os
+os.environ["OMP_NUM_THREADS"] = "4"
+os.environ["MKL_NUM_THREADS"] = "4"
+os.environ["OPENBLAS_NUM_THREADS"] = "4"
+import random
+import time
+from pathlib import Path
+import numpy as np
+import pandas as pd
+
+DATA_DIR = Path(os.environ.get("UC_DATA_DIR", "data"))   # folder with kernel/, extended/, prediction_mapping.csv
+OUT_FILE = Path("submission.csv")
+N_THREADS = 4
+random.seed(0)
+np.random.seed(0)
+T0 = time.time()
+'''
+
+RUN = '''raw = load_raw(DATA_DIR)
+tr = case_tensors(raw, raw["train_cases"]["starttime"])
+te = case_tensors(raw, raw["test_cases"]["starttime"])
+T = {k: (np.concatenate([tr[k], te[k]]) if k != "start" else pd.concat([tr[k], te[k]], ignore_index=True)) for k in tr}
+Y = raw["Y"]
+n_tr, n_te = len(raw["train_cases"]), len(raw["test_cases"])
+S = unit_static(raw["topology"])
+X, names = build_matrix(T, S, FEATURE_GROUPS, FEATURE_PARAMS)
+if FEATURE_DROP:
+    keep = [i for i, nm in enumerate(names) if nm not in FEATURE_DROP]
+    X, names = X[:, keep], [names[i] for i in keep]
+print("feature matrix", X.shape, f"{time.time() - T0:.0f}s")
+'''
+
+FIT = '''all_idx = np.arange(n_tr)
+te_idx = np.arange(n_tr, n_tr + n_te)
+yrow = Y.reshape(-1).astype(np.float32)
+model = make_model(MODEL_CFG, names)
+ds = model.dataset(("all",), X[case_rows(all_idx)], yrow[case_rows(all_idx)], all_idx)
+preds = []
+for s in SEEDS:
+    m = model.fit(ds, s)
+    preds.append(model.predict(m, X[case_rows(te_idx)], te_idx))
+    print(f"seed {s} done, {time.time() - T0:.0f}s")
+tp = np.clip(np.mean(preds, 0).reshape(n_te, -1), 0, 1)
+sub = pd.DataFrame(tp, columns=raw["sample_cols"][1:])
+sub.insert(0, "Run No", raw["test_cases"]["Run No"].to_numpy())
+assert list(sub.columns) == raw["sample_cols"] and len(sub) == 725
+sub.to_csv(OUT_FILE, index=False, float_format="%.6f")
+print("wrote", OUT_FILE, sub.shape, f"total {time.time() - T0:.0f}s")
+'''
+
+
+def strip_local_imports(src):
+    out = []
+    for line in src.splitlines():
+        if re.match(r"^\s*(from src[\.\w]* import|import src)", line):
+            continue
+        out.append(line)
+    return "\n".join(out).strip() + "\n"
+
+
+def main(exp_id):
+    exp_dir = sorted((ROOT / "experiments").glob(f"{exp_id}_*"))[0]
+    cfg = yaml.safe_load((exp_dir / "config.yaml").read_text())
+    model_cfg = json.loads(json.dumps(cfg["model"]))
+    if "params" in model_cfg:
+        for k in ("num_threads", "nthread", "n_jobs"):
+            if k in model_cfg["params"]:
+                model_cfg["params"][k] = 4
+        if cfg["model"]["type"] == "xgb":
+            model_cfg["params"]["nthread"] = 4
+    feats = cfg["features"]
+    from tools.run_exp import FUTURE_VOLUME_GROUPS  # noqa: F401  (only to check flag consistency)
+    ufv = bool(set(feats["groups"]) & FUTURE_VOLUME_GROUPS) or cfg.get("uses_future_volume", False)
+
+    nb = nbformat.v4.new_notebook()
+    nb.cells.append(nbformat.v4.new_markdown_cell(TEAM_HEADER.format(
+        exp_id=exp_id, change=cfg.get("change", ""), model_family=cfg["model"]["type"],
+        seeds=cfg.get("seeds"), n_rounds=cfg["model"].get("num_boost_round", "-"), ufv=str(ufv).lower())))
+    nb.cells.append(nbformat.v4.new_code_cell(SETUP))
+    nb.cells.append(nbformat.v4.new_markdown_cell("## Constants (from the experiment config)"))
+    const = (f"FEATURE_GROUPS = {feats['groups']!r}\n"
+             f"FEATURE_PARAMS = {feats.get('params', {})!r}\n"
+             f"FEATURE_DROP = {feats.get('drop', [])!r}\n"
+             f"MODEL_CFG = {model_cfg!r}\n"
+             f"SEEDS = {cfg.get('seeds', [0, 1, 2])!r}\n")
+    nb.cells.append(nbformat.v4.new_code_cell(const))
+    titles = {"data": "Data loading and per-case tensors", "features": "Feature engineering",
+              "models": "Models", "train": "Helpers"}
+    for mod in MODULES:
+        nb.cells.append(nbformat.v4.new_markdown_cell(f"## {titles[mod]}"))
+        nb.cells.append(nbformat.v4.new_code_cell(strip_local_imports((ROOT / "src" / f"{mod}.py").read_text())))
+    nb.cells.append(nbformat.v4.new_markdown_cell("## Build features for all training and test cases"))
+    nb.cells.append(nbformat.v4.new_code_cell(RUN))
+    nb.cells.append(nbformat.v4.new_markdown_cell("## Train on all training cases and predict the test cases"))
+    nb.cells.append(nbformat.v4.new_code_cell(FIT))
+    nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+    out = exp_dir / "Short_notebook.ipynb"
+    nbformat.write(nb, out)
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))
+    main(sys.argv[1])

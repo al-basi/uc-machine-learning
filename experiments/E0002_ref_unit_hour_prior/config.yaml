@@ -1,0 +1,10 @@
+exp_id: E0002
+parent_id: null
+hypothesis: Reference floor. The mean ON rate per (unit, hour in horizon) on the training cases shows how much of the AUC comes from unit identity alone.
+change: reference model, no inputs except unit and hour
+uses_future_volume: false
+features:
+  groups: [base]
+model:
+  type: prior
+seeds: [0]

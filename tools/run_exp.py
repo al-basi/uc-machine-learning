@@ -1,0 +1,210 @@
+"""Run one experiment from experiments/<EXP>/config.yaml.
+
+    python tools/run_exp.py E0001 [--screen] [--holdout] [--no-full] [--seeds 0 1 2]
+
+--screen   only the 2021 fold and the first seed (fast screening, not kept without full CV)
+--holdout  also train on dev and score the locked 2022 holdout (log in HOLDOUT_LOG.md)
+--no-full  skip the refit on all training cases and the test prediction
+
+Writes metrics.json, env.txt, artifacts/ (oof, test predictions, submission.csv) and updates
+experiments/registry.csv. notes.md is written by hand.
+"""
+import argparse
+import csv
+import datetime as dt
+import json
+import os
+import platform
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from src.data import load_raw, case_tensors, UNITS, H  # noqa: E402
+from src.features import unit_static, build_matrix, FUTURE_VOLUME_GROUPS  # noqa: E402
+from src.folds import make_folds  # noqa: E402
+from src.train import case_rows, micro_auc, per_unit_auc  # noqa: E402
+from src.models import make_model  # noqa: E402
+
+EXP = ROOT / "experiments"
+REG_COLS = ["exp_id", "date", "parent_id", "git_commit", "hypothesis", "change", "model_family",
+            "uses_future_volume", "cv_2019", "cv_2020", "cv_2021", "cv_mean", "seed_std", "holdout_2022",
+            "public_lb", "runtime_min", "hardware", "status", "notes"]
+NU = len(UNITS)
+
+
+def find_exp(exp_id):
+    m = sorted(EXP.glob(f"{exp_id}_*"))
+    assert len(m) == 1, f"expected one folder for {exp_id}, found {m}"
+    return m[0]
+
+
+def git_hash():
+    try:
+        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip()
+    except Exception:
+        return "nogit"
+
+
+def load_data(data_dir):
+    cache = ROOT / "cache" / "tensors.pkl"
+    if cache.exists():
+        return pd.read_pickle(cache)
+    raw = load_raw(data_dir)
+    tr = case_tensors(raw, raw["train_cases"]["starttime"])
+    te = case_tensors(raw, raw["test_cases"]["starttime"])
+    allT = {k: (np.concatenate([tr[k], te[k]]) if k != "start" else pd.concat([tr[k], te[k]], ignore_index=True))
+            for k in tr}
+    out = {"T": allT, "Y": raw["Y"], "train_cases": raw["train_cases"], "test_cases": raw["test_cases"],
+           "sample_cols": raw["sample_cols"], "topology": raw["topology"]}
+    cache.parent.mkdir(exist_ok=True)
+    pd.to_pickle(out, cache)
+    return out
+
+
+def update_registry(row):
+    path = EXP / "registry.csv"
+    rows = []
+    if path.exists():
+        with open(path, newline="", encoding="utf-8") as f:
+            rows = [r for r in csv.DictReader(f) if r["exp_id"] != row["exp_id"]]
+    rows.append({k: row.get(k, "") for k in REG_COLS})
+    rows.sort(key=lambda r: r["exp_id"])
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=REG_COLS)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("exp_id")
+    ap.add_argument("--screen", action="store_true")
+    ap.add_argument("--holdout", action="store_true")
+    ap.add_argument("--no-full", action="store_true")
+    ap.add_argument("--seeds", type=int, nargs="*")
+    a = ap.parse_args()
+
+    t0 = time.time()
+    exp_dir = find_exp(a.exp_id)
+    cfg = yaml.safe_load((exp_dir / "config.yaml").read_text())
+    seeds = a.seeds if a.seeds else cfg.get("seeds", [0, 1, 2])
+    if a.screen:
+        seeds = seeds[:1]
+    art = exp_dir / "artifacts"
+    art.mkdir(exist_ok=True)
+
+    D = load_data(ROOT / "data")
+    T, Y = D["T"], D["Y"]
+    n_tr = len(D["train_cases"])
+    S = unit_static(D["topology"])
+    t1 = time.time()
+    X, names = build_matrix(T, S, cfg["features"]["groups"], cfg["features"].get("params", {}))
+    drop = cfg["features"].get("drop", [])
+    if drop:
+        keep = [i for i, nm in enumerate(names) if nm not in drop]
+        X, names = X[:, keep], [names[i] for i in keep]
+    print(f"features: {len(names)} cols, {X.shape[0]} rows, built in {time.time() - t1:.0f}s", flush=True)
+    yrow = Y.reshape(-1).astype(np.float32)
+
+    starts = D["train_cases"]["starttime"]
+    dev_idx, hold_idx, folds = make_folds(starts)
+    if a.screen:
+        folds = [f for f in folds if f[2] == 2021]
+
+    model = make_model(cfg["model"], names)
+    res = {"folds": {}, "per_seed": {}}
+    oof = {s: np.full((n_tr, NU * H), np.nan, np.float32) for s in seeds}
+    for tr, va, year in folds:
+        tf = time.time()
+        ds = model.dataset(("fold", year), X[case_rows(tr)], yrow[case_rows(tr)], tr)
+        for s in seeds:
+            m = model.fit(ds, s)
+            oof[s][va] = model.predict(m, X[case_rows(va)], va).reshape(len(va), NU * H)
+            res["per_seed"][f"{year}_s{s}"] = micro_auc(Y[va], oof[s][va])
+            print(f"  fold {year} seed {s}: auc={res['per_seed'][f'{year}_s{s}']:.5f} "
+                  f"({time.time() - tf:.0f}s)", flush=True)
+        avg = np.mean([oof[s][va] for s in seeds], 0)
+        res["folds"][year] = {
+            "auc_seed_mean": float(np.mean([res["per_seed"][f"{year}_s{s}"] for s in seeds])),
+            "auc_seed_avg_pred": micro_auc(Y[va], avg),
+        }
+    years = [f[2] for f in folds]
+    seed_cv = [np.mean([res["per_seed"][f"{y}_s{s}"] for y in years]) for s in seeds]
+    res["cv_mean"] = float(np.mean(seed_cv))
+    res["seed_std"] = float(np.std(seed_cv, ddof=1)) if len(seeds) > 1 else None
+    va_all = np.concatenate([f[1] for f in folds])
+    oof_avg = np.mean([oof[s] for s in seeds], 0)
+    res["per_unit_auc"] = per_unit_auc(Y[va_all], oof_avg[va_all])
+    print(f"CV mean {res['cv_mean']:.5f} seed_std {res['seed_std']} folds "
+          + " ".join(f"{y}:{res['folds'][y]['auc_seed_mean']:.5f}" for y in years), flush=True)
+    oof_df = pd.DataFrame(oof_avg[va_all], columns=D["sample_cols"][1:])
+    oof_df.insert(0, "Run No", D["train_cases"]["Run No"].to_numpy()[va_all])
+    oof_df.to_parquet(art / ("oof_screen.parquet" if a.screen else "oof.parquet"))
+    if not a.screen:
+        np.save(art / "oof_seeds.npy", np.stack([oof[s][va_all] for s in seeds]).astype(np.float16))
+
+    if a.holdout:
+        ds = model.dataset(("dev",), X[case_rows(dev_idx)], yrow[case_rows(dev_idx)], dev_idx)
+        hp = np.mean([model.predict(model.fit(ds, s), X[case_rows(hold_idx)], hold_idx) for s in seeds], 0)
+        hp = hp.reshape(len(hold_idx), NU * H)
+        res["holdout_2022"] = micro_auc(Y[hold_idx], hp)
+        res["holdout_per_unit"] = per_unit_auc(Y[hold_idx], hp)
+        print(f"HOLDOUT 2022: {res['holdout_2022']:.5f}", flush=True)
+        hdf = pd.DataFrame(hp, columns=D["sample_cols"][1:])
+        hdf.insert(0, "Run No", D["train_cases"]["Run No"].to_numpy()[hold_idx])
+        hdf.to_parquet(art / "holdout_pred.parquet")
+        with open(EXP / "HOLDOUT_LOG.md", "a", encoding="utf-8") as f:
+            f.write(f"| {dt.datetime.now():%Y-%m-%d %H:%M} | {a.exp_id} | {git_hash()} | "
+                    f"cv={res['cv_mean']:.5f} | holdout={res['holdout_2022']:.5f} |\n")
+
+    if not a.no_full and not a.screen:
+        all_idx = np.arange(n_tr)
+        te_idx = np.arange(n_tr, n_tr + len(D["test_cases"]))
+        ds = model.dataset(("all",), X[case_rows(all_idx)], yrow[case_rows(all_idx)], all_idx)
+        tp = np.mean([model.predict(model.fit(ds, s), X[case_rows(te_idx)], te_idx) for s in seeds], 0)
+        tp = np.clip(tp.reshape(len(te_idx), NU * H), 0, 1)
+        sub = pd.DataFrame(tp, columns=D["sample_cols"][1:])
+        sub.insert(0, "Run No", D["test_cases"]["Run No"].to_numpy())
+        sub.to_parquet(art / "test_pred.parquet")
+        sub.to_csv(art / "submission.csv", index=False, float_format="%.6f")
+        print("wrote submission", sub.shape, flush=True)
+
+    runtime = (time.time() - t0) / 60
+    res.update({"runtime_min": runtime, "seeds": seeds, "screen": a.screen, "n_features": len(names),
+                "features": names, "hardware": f"{platform.processor()} | {os.cpu_count()} threads | local",
+                "git_commit": git_hash(), "date": f"{dt.datetime.now():%Y-%m-%d %H:%M}"})
+    name = "metrics_screen.json" if a.screen else "metrics.json"
+    (exp_dir / name).write_text(json.dumps(res, indent=1, default=str))
+    (exp_dir / "env.txt").write_text(subprocess.run([sys.executable, "-m", "pip", "freeze"], capture_output=True,
+                                                    text=True).stdout)
+    if not a.screen:
+        uses_future = bool(set(cfg["features"]["groups"]) & FUTURE_VOLUME_GROUPS) or cfg.get("uses_future_volume", False)
+        old = {}
+        if (EXP / "registry.csv").exists():
+            r = pd.read_csv(EXP / "registry.csv", dtype=str).set_index("exp_id")
+            if a.exp_id in r.index:
+                old = r.loc[a.exp_id].fillna("").to_dict()
+        update_registry({
+            "exp_id": a.exp_id, "date": res["date"], "parent_id": cfg.get("parent_id") or "",
+            "git_commit": res["git_commit"], "hypothesis": cfg.get("hypothesis", ""), "change": cfg.get("change", ""),
+            "model_family": cfg["model"]["type"], "uses_future_volume": str(uses_future).lower(),
+            **{f"cv_{y}": f"{res['folds'][y]['auc_seed_mean']:.5f}" for y in years},
+            "cv_mean": f"{res['cv_mean']:.5f}",
+            "seed_std": f"{res['seed_std']:.5f}" if res["seed_std"] is not None else "",
+            "holdout_2022": f"{res['holdout_2022']:.5f}" if "holdout_2022" in res else old.get("holdout_2022", ""),
+            "public_lb": old.get("public_lb", ""), "runtime_min": f"{runtime:.1f}", "hardware": "local i7-1360P",
+            "status": old.get("status", "") or "pending", "notes": old.get("notes", ""),
+        })
+    print(f"done in {runtime:.1f} min", flush=True)
+
+
+if __name__ == "__main__":
+    main()

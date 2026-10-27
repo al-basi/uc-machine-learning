@@ -1,0 +1,198 @@
+"""Feature groups for (case, unit, hour) rows. No work at import time.
+
+Every group function takes the case tensors T (see src/data.py) and the static unit table S and
+returns a list of (name, array) with arrays broadcastable to (n_cases, n_units, 168).
+Row order of the final matrix is case-major, then unit, then hour, which matches the column order
+of sample_submission.csv after reshaping to (n_cases, n_units * 168).
+
+Groups that read storage after the case start day are listed in FUTURE_VOLUME_GROUPS
+(uses_future_volume = true).
+"""
+import numpy as np
+import pandas as pd
+
+from src.data import UNITS, RES, INFLOW_COLS, H, INTAKE, OUTLET, plant_of
+
+FUTURE_VOLUME_GROUPS = {"volume_future"}
+MAX_VOL = {}  # filled by unit_static from the topology
+
+
+def unit_static(topology):
+    gen = topology["model"]["generator"]
+    res = topology["model"]["reservoir"]
+    MAX_VOL.update({r: float(res[r]["max_vol"]) for r in RES})
+    S = pd.DataFrame(index=UNITS)
+    S["unit_id"] = np.arange(len(UNITS))
+    S["plant"] = [plant_of(u) for u in UNITS]
+    S["in_idx"] = [RES.index(INTAKE[plant_of(u)]) for u in UNITS]
+    S["out_idx"] = [RES.index(OUTLET[plant_of(u)]) if OUTLET[plant_of(u)] else -1 for u in UNITS]
+    S["p_min"] = [gen[u]["p_min"] for u in UNITS]
+    S["p_max"] = [gen[u]["p_max"] for u in UNITS]
+    S["start_cost"] = [gen[u]["startcost_const"] for u in UNITS]
+    S["in_max_vol"] = [res[INTAKE[plant_of(u)]]["max_vol"] for u in UNITS]
+    S["out_max_vol"] = [res[OUTLET[plant_of(u)]]["max_vol"] if OUTLET[plant_of(u)] else np.nan for u in UNITS]
+    # rank of the unit inside its plant (Tokke G1 G3 G4 G2 and Vinje G1 G2 G3 start in this order)
+    order = {"Tokke_G1": 0, "Tokke_G3": 1, "Tokke_G4": 2, "Tokke_G2": 3, "Vinje_G1": 0, "Vinje_G2": 1, "Vinje_G3": 2}
+    S["unit_order"] = [order.get(u, 0) for u in UNITS]
+    S["n_units_plant"] = S.groupby("plant")["plant"].transform("size")
+    return S
+
+
+def _u(x):
+    """(n, U) -> (n, U, 1)"""
+    return x[:, :, None]
+
+
+def _c(x):
+    """(n,) -> (n, 1, 1)"""
+    return x[:, None, None]
+
+
+def _h(x):
+    """(n, 168) -> (n, 1, 168)"""
+    return x[:, None, :]
+
+
+def _rank_last(x):
+    return x.argsort(-1).argsort(-1).astype(np.float32) / (x.shape[-1] - 1)
+
+
+def g_base(T, S):
+    n = len(T["P"])
+    P = T["P"]
+    in_idx, out_idx = S["in_idx"].to_numpy(), S["out_idx"].to_numpy()
+    wv_s, wv_e = T["WV"][:, 0, :], T["WV"][:, 7, :]
+    wve_in = wv_e[:, in_idx]
+    wvs_in = wv_s[:, in_idx]
+    vol_in = T["VOL"][:, 0, in_idx] / S["in_max_vol"].to_numpy()[None, :]
+    inf_in = T["INF"][:, :, [INFLOW_COLS.index(RES[i]) for i in in_idx]]  # (n, 168, U)
+    start = pd.DatetimeIndex(T["start"])
+    hours = np.arange(H)
+    pmean, pstd = P.mean(1), P.std(1) + 1e-3
+    return [
+        ("unit_id", np.broadcast_to(S["unit_id"].to_numpy()[None, :, None], (n, len(UNITS), H))),
+        ("t", np.broadcast_to(hours[None, None, :], (n, 1, H))),
+        ("hod", np.broadcast_to((hours % 24)[None, None, :], (n, 1, H))),
+        ("dow", _h(((start.dayofweek.to_numpy()[:, None] * 24 + hours[None, :]) // 24) % 7)),
+        ("doy", _c(start.dayofyear.to_numpy())),
+        ("price", _h(P)),
+        ("wve_in", _u(wve_in)),
+        ("wvs_in", _u(wvs_in)),
+        ("p_minus_wve", _h(P) - _u(wve_in)),
+        ("p_div_wve", _h(P) / np.maximum(_u(wve_in), 0.5)),
+        ("p_minus_wvs", _h(P) - _u(wvs_in)),
+        ("p_rank_wk", _h(_rank_last(P))),
+        ("p_z_wk", _h((P - pmean[:, None]) / pstd[:, None])),
+        ("p_mean_wk", _c(pmean)),
+        ("p_std_wk", _c(pstd)),
+        ("vol_in_frac", _u(vol_in)),
+        ("inflow_in", inf_in.transpose(0, 2, 1)),
+        ("inflow_in_wk", _u(inf_in.mean(1))),
+    ]
+
+
+# reservoirs with identical water value series (checked on the data); one representative each
+WV_GROUPS = ["Kjelavatn", "Foersvatn", "Totak", "Botnedalsvatn", "Songavatn", "Vatjern", "Vinjevatn", "Bandak",
+             "Byrtevatn"]
+# reservoirs with real storage records (Hyljelihyl and Vatjern are fixed at 50 %)
+VOL_RES = [r for r in RES if r not in ("Hyljelihyl", "Vatjern")]
+
+
+def g_wv_all(T, S):
+    """Price against the end water value of every water value group, plus start-to-end trend."""
+    P = T["P"]
+    out = []
+    for r in WV_GROUPS:
+        i = RES.index(r)
+        we, ws = T["WV"][:, 7, i], T["WV"][:, 0, i]
+        out += [(f"pmwv_{r}", _h(P - we[:, None])), (f"wve_{r}", _c(we)), (f"wvtrend_{r}", _c(ws - we))]
+    return out
+
+
+def g_vol_all(T, S, res_cfg=None):
+    """Start storage of every reservoir as a fraction of max volume (start of case only)."""
+    return [(f"vol0_{r}", _c(T["VOL"][:, 0, RES.index(r)] / MAX_VOL[r])) for r in VOL_RES]
+
+
+def g_inflow_all(T, S):
+    """Mean inflow over the week for every reservoir and the river."""
+    return [(f"infwk_{c}", _c(T["INF"][:, :, j].mean(1))) for j, c in enumerate(INFLOW_COLS)]
+
+
+def _runs(A, M):
+    """A: bool (R, H) state, M: float (R, H) margin. For every hour returns length of the run of equal
+    state containing it, the sum of M over that run, and the position inside the run (0..1)."""
+    R = A.shape[0]
+    change = np.ones_like(A, dtype=bool)
+    change[:, 1:] = A[:, 1:] != A[:, :-1]
+    rid = np.cumsum(change, axis=1) - 1 + (np.arange(R) * H)[:, None]
+    rid = rid.ravel()
+    cnt = np.bincount(rid, minlength=R * H)
+    msum = np.bincount(rid, weights=M.ravel().astype(np.float64), minlength=R * H)
+    first = np.full(R * H, H, dtype=np.int64)
+    tt = np.tile(np.arange(H), R)
+    np.minimum.at(first, rid, tt)
+    length = cnt[rid].reshape(R, H)
+    pos = (tt - first[rid]).reshape(R, H) / np.maximum(length - 1, 1)
+    return length.astype(np.float32), msum[rid].reshape(R, H).astype(np.float32), pos.astype(np.float32)
+
+
+def _roll_sum(M, w):
+    """Centered rolling sum over w hours along the last axis (truncated at the horizon edges)."""
+    c = np.concatenate([np.zeros(M.shape[:-1] + (1,), M.dtype), np.cumsum(M, -1)], -1)
+    lo = np.clip(np.arange(H) - w // 2, 0, H)
+    hi = np.clip(np.arange(H) + (w - w // 2), 0, H)
+    return c[..., hi] - c[..., lo]
+
+
+def _econ_for(P, wv, S, tag):
+    """Features of the margin price - wv for thresholds wv (n, U)."""
+    n, U = wv.shape
+    M = P[:, None, :] - wv[:, :, None]                                  # (n, U, H)
+    A = M > 0
+    length, msum, pos = _runs(A.reshape(n * U, H), M.reshape(n * U, H))
+    pmax = S["p_max"].to_numpy()[None, :, None]
+    sc = S["start_cost"].to_numpy()[None, :, None]
+    out = [
+        (f"{tag}_frac_above_wk", A.mean(-1, keepdims=True)),
+        (f"{tag}_run_len", length.reshape(n, U, H)),
+        (f"{tag}_run_msum", msum.reshape(n, U, H)),
+        (f"{tag}_run_pos", pos.reshape(n, U, H)),
+        (f"{tag}_run_value", msum.reshape(n, U, H) * pmax / sc),
+        (f"{tag}_m_z", M / (P.std(1)[:, None, None] + 1e-3)),
+    ]
+    for w in (3, 7, 13, 25):
+        out.append((f"{tag}_roll{w}", _roll_sum(M, w) / w))
+    day = M.reshape(n, U, 7, 24)
+    out.append((f"{tag}_day_mean", np.repeat(day.mean(-1), 24, axis=-1)))
+    out.append((f"{tag}_day_max", np.repeat(day.max(-1), 24, axis=-1)))
+    out.append((f"{tag}_day_frac_above", np.repeat((day > 0).mean(-1), 24, axis=-1)))
+    return out
+
+
+def g_econ(T, S):
+    """Start/stop economics against the intake and the outlet end water value of each unit."""
+    in_idx, out_idx = S["in_idx"].to_numpy(), S["out_idx"].to_numpy()
+    wve = T["WV"][:, 7, :]
+    wv_in = wve[:, in_idx]
+    wv_out = np.where(out_idx[None, :] >= 0, wve[:, np.maximum(out_idx, 0)], 0.0).astype(np.float32)
+    return _econ_for(T["P"], wv_in, S, "in") + _econ_for(T["P"], wv_out, S, "out") + [
+        ("wve_out", _u(wv_out)), ("p_minus_wve_out", _h(T["P"]) - _u(wv_out)), ("wv_in_minus_out", _u(wv_in - wv_out))]
+
+
+GROUPS = {"base": g_base, "econ": g_econ, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
+
+
+def build_matrix(T, S, groups, params=None):
+    """Returns (X float32 array of shape (n*U*H, F), feature names)."""
+    n = len(T["P"])
+    cols, names = [], []
+    for g in groups:
+        for name, arr in GROUPS[g](T, S):
+            a = np.broadcast_to(np.asarray(arr, dtype=np.float32), (n, len(UNITS), H))
+            cols.append(a.reshape(-1))
+            names.append(name)
+    X = np.empty((n * len(UNITS) * H, len(cols)), dtype=np.float32)
+    for j, c in enumerate(cols):
+        X[:, j] = c
+    return X, names

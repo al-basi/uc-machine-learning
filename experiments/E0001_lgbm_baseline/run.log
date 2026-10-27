@@ -1,0 +1,14 @@
+features: 18 cols, 8577744 rows, built in 2s
+  fold 2019 seed 0: auc=0.92816 (36s)
+  fold 2019 seed 1: auc=0.92852 (70s)
+  fold 2019 seed 2: auc=0.92954 (114s)
+  fold 2020 seed 0: auc=0.90788 (44s)
+  fold 2020 seed 1: auc=0.90959 (85s)
+  fold 2020 seed 2: auc=0.91040 (134s)
+  fold 2021 seed 0: auc=0.91157 (51s)
+  fold 2021 seed 1: auc=0.90729 (102s)
+  fold 2021 seed 2: auc=0.90999 (153s)
+CV mean 0.91588 seed_std 0.0007546381052935994 folds 2019:0.92874 2020:0.90929 2021:0.90962
+HOLDOUT 2022: 0.93338
+wrote submission (725, 2353)
+done in 13.4 min

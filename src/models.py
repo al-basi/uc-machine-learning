@@ -1,0 +1,121 @@
+"""Model wrappers with one interface:
+    ds = model.dataset(key, X, y, case_idx)   # prepared training data, cached by key
+    m  = model.fit(ds, seed)
+    p  = model.predict(m, X, case_idx)        # probabilities, one per row
+No work at import time.
+"""
+import numpy as np
+
+from src.data import UNITS, H
+
+NU = len(UNITS)
+
+
+class LGBM:
+    def __init__(self, cfg, names):
+        import lightgbm as lgb
+        self.lgb = lgb
+        self.params = dict(cfg["params"])
+        self.rounds = int(cfg["num_boost_round"])
+        self.cat = [c for c in cfg.get("categorical", ["unit_id"]) if c in names]
+        self.names = names
+        self._key, self._ds = None, None
+
+    def dataset(self, key, X, y, case_idx):
+        # bins are computed on the training rows of this fit only
+        if key != self._key:
+            self._ds = self.lgb.Dataset(X, label=y, feature_name=self.names, categorical_feature=self.cat,
+                                        params={"max_bin": self.params.get("max_bin", 255), "verbose": -1,
+                                                "num_threads": self.params.get("num_threads", 0)},
+                                        free_raw_data=True)
+            self._ds.construct()
+            self._key = key
+        return self._ds
+
+    def fit(self, ds, seed):
+        p = dict(self.params, objective="binary", bagging_seed=seed, feature_fraction_seed=seed,
+                 extra_seed=seed, verbose=-1)
+        return self.lgb.train(p, ds, num_boost_round=self.rounds)
+
+    def predict(self, m, X, case_idx):
+        return m.predict(X, num_threads=self.params.get("num_threads", 0))
+
+
+class XGB:
+    def __init__(self, cfg, names):
+        import xgboost as xgb
+        self.xgb = xgb
+        self.params = dict(cfg["params"])
+        self.rounds = int(cfg["num_boost_round"])
+        self.names = names
+        self._key, self._ds = None, None
+
+    def dataset(self, key, X, y, case_idx):
+        if key != self._key:
+            self._ds = None
+            self._ds = self.xgb.QuantileDMatrix(X, label=y, feature_names=self.names,
+                                                max_bin=self.params.get("max_bin", 256))
+            self._key = key
+        return self._ds
+
+    def fit(self, ds, seed):
+        p = dict(self.params, objective="binary:logistic", seed=seed, tree_method="hist")
+        return self.xgb.train(p, ds, num_boost_round=self.rounds)
+
+    def predict(self, m, X, case_idx):
+        return m.predict(self.xgb.DMatrix(X, feature_names=self.names))
+
+
+class Prior:
+    """Reference: mean ON rate per (unit, hour in horizon) on the training cases."""
+
+    def __init__(self, cfg, names):
+        pass
+
+    def dataset(self, key, X, y, case_idx):
+        return y.reshape(len(case_idx), NU * H).mean(0)
+
+    def fit(self, ds, seed):
+        return ds
+
+    def predict(self, m, X, case_idx):
+        return np.tile(m, len(case_idx))
+
+
+class UnitLogit:
+    """Logistic regression per unit on a few features (standardised on the training rows)."""
+
+    def __init__(self, cfg, names):
+        self.cols = [names.index(c) for c in cfg["features"]]
+        self.uid = names.index("unit_id")
+        self.C = cfg.get("C", 1.0)
+        self.max_rows = cfg.get("max_rows_per_unit", 300000)
+
+    def dataset(self, key, X, y, case_idx):
+        return (X[:, self.cols], X[:, self.uid].astype(int), y)
+
+    def fit(self, ds, seed):
+        from sklearn.linear_model import LogisticRegression
+        Xf, u, y = ds
+        rng = np.random.default_rng(seed)
+        models = {}
+        for k in range(NU):
+            idx = np.flatnonzero(u == k)
+            if len(idx) > self.max_rows:
+                idx = rng.choice(idx, self.max_rows, replace=False)
+            mu, sd = Xf[idx].mean(0), Xf[idx].std(0) + 1e-6
+            lr = LogisticRegression(C=self.C, max_iter=500).fit((Xf[idx] - mu) / sd, y[idx])
+            models[k] = (mu, sd, lr)
+        return models
+
+    def predict(self, m, X, case_idx):
+        Xf, u = X[:, self.cols], X[:, self.uid].astype(int)
+        out = np.empty(len(X), np.float64)
+        for k, (mu, sd, lr) in m.items():
+            idx = np.flatnonzero(u == k)
+            out[idx] = lr.predict_proba((Xf[idx] - mu) / sd)[:, 1]
+        return out
+
+
+def make_model(cfg, names):
+    return {"lgbm": LGBM, "xgb": XGB, "prior": Prior, "unit_logit": UnitLogit}[cfg["type"]](cfg, names)
