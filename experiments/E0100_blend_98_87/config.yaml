@@ -1,0 +1,12 @@
+exp_id: E0100
+parent_id: E0088
+hypothesis: E0098 (spill) is better than E0070 in 2019/2021 and worse in 2020, the opposite of E0087; in the blend with E0087 it may keep both gains.
+change: plain logit average of E0098 + E0087 (E0098 replaces E0070)
+model_family: blend
+uses_future_volume: false
+members: [E0098, E0087]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape, spill]
+model:
+  type: blend

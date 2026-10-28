@@ -36,7 +36,7 @@ Last update: 2026-10-27 ~23:30 CET (phase 3)
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains at 18:00-18:30: E0085 (+0.00027 single model) and E0088 (+0.0008 blend). Counter reset; since then without
-  gain: E0090 (= E0088), E0086 (noise vs E0085), E0089 (dropped), E0091-E0095, E0097 (noise), E0096 (member only) = 10.
+  gain: E0090 (= E0088), E0086 (noise vs E0085), E0089 (dropped), E0091-E0095, E0097, E0098, E0100 (noise), E0096 (member only), E0099 (dropped) = 13.
 - M3 reached; two diverse valid candidates exist (E0088 LightGBM blend, E0081 XGBoost, both verified).
 
 ## Milestones

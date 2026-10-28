@@ -1,7 +1,7 @@
 exp_id: E0098
 parent_id: E0070
 hypothesis: Spill pressure (hours the plant must run so that the intake does not overflow, room in the outlet, and per-reservoir overflow share) is a weekly-level driver that trees cannot build from start storage and mean inflow alone.
-change: E0070 + spill (3 per-unit + 15 per-reservoir features)
+change: E0070 + spill (3 per-unit + 12 per-reservoir features)
 uses_future_volume: false
 features:
   groups:
