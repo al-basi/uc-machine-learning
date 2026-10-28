@@ -122,6 +122,13 @@ def g_inflow_all(T, S):
     return [(f"infwk_{c}", _c(T["INF"][:, :, j].mean(1))) for j, c in enumerate(INFLOW_COLS)]
 
 
+def g_inflow_hr(T, S):
+    """Hourly inflow of every reservoir and the river relative to its weekly mean (when in the week the water comes)."""
+    I = T["INF"]
+    rel = I / np.maximum(I.mean(1, keepdims=True), 1e-3)
+    return [(f"infhr_{c}", _h(np.clip(rel[:, :, j], 0, 20).astype(np.float32))) for j, c in enumerate(INFLOW_COLS)]
+
+
 def _runs(A, M):
     """A: bool (R, H) state, M: float (R, H) margin. For every hour returns length of the run of equal
     state containing it, the sum of M over that run, and the position inside the run (0..1)."""
@@ -397,7 +404,7 @@ def g_lp(T, S):
 
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "spill": g_spill,
-          "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
+          "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 
 
 def build_matrix(T, S, groups, params=None):
