@@ -88,7 +88,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- E0107 (E0103 at lr 0.025), hE0106 holdout + full fit, sE0103 / sE0106 label shuffle, vE0103 notebook verification
+- vE0108 notebook verification, E0109 (XGBoost + regularisation)
 
 ## Cloud resources
 - none
