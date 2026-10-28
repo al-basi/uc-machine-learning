@@ -1,0 +1,12 @@
+exp_id: E0105
+parent_id: E0088
+hypothesis: The better regularised LightGBM E0103 in place of E0070 improves the level blend.
+change: plain logit average of E0103 + E0087 (E0103 replaces E0070)
+model_family: blend
+uses_future_volume: false
+members: [E0103, E0087]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
