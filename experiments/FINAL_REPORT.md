@@ -1,32 +1,34 @@
 # FINAL REPORT (agent run, branch `agent/auc99`)
 
-**Status: DRAFT, updated while the run continues.** Last update: 2026-10-27 ~23:30 CET.
+**Status: DRAFT, updated while the run continues.** Last update: 2026-10-28 ~16:05 CET.
 Numbers come from `experiments/registry.csv` and the experiment folders; `python tools/registry_table.py` prints the
 full table.
 
 ## 1. Recommended Kaggle selections (choose these 2 by hand; the agent never selects)
 
-| | #1 E0088 | #2 E0081 |
+| | #1 E0108 | #2 E0081 |
 |---|---|---|
-| model | plain logit average of E0070 (LightGBM, lr 0.05, 900 rounds, 3 seeds) and E0087 (two-stage LightGBM: case-level weekly ON-fraction model, out-of-fold within the training cases, its logit as feature of the hourly model; 3 seeds) | XGBoost (lossguide), eta 0.05, 800 rounds, 127 leaves, 3 seeds |
-| features | 177 (base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape) + level_z in E0087 | same 177 |
-| dev CV 2019 / 2020 / 2021 | 0.98826 / 0.97513 / 0.98917 | 0.98729 / 0.97349 / 0.98738 |
-| dev CV mean | **0.98419** (E0070 seed-averaged OOF 0.98337: +0.0008; 2019 -0.0003, 2020 +0.0025, 2021 +0.0003) | 0.98272 |
-| seed std | members 0.00011 (E0070) and 0.00002 (E0087) | 0.00023 |
-| holdout 2022 | **0.98941** (E0070 0.98931) | 0.98862 |
-| public LB | 0.99193 | 0.99123 |
+| model | plain logit average of E0103 (LightGBM, lr 0.05, 900 rounds, min_data_in_leaf 2000, lambda_l2 10, 3 seeds) and E0106 (two-stage LightGBM with the same regularisation: case-level weekly ON-fraction model, out-of-fold within the training cases, its logit as feature of the hourly model; 3 seeds) | XGBoost (lossguide), eta 0.05, 800 rounds, 127 leaves, 3 seeds |
+| features | 177 (base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape) + level_z in E0106 | same 177 |
+| dev CV 2019 / 2020 / 2021 | 0.98832 / 0.97542 / 0.98946 | 0.98729 / 0.97349 / 0.98738 |
+| dev CV mean | **0.98440** (E0088 0.98419: +0.00021, positive in all 3 years) | 0.98272 |
+| seed std | members 0.00012 (E0103) and 0.00006 (E0106) | 0.00023 |
+| holdout 2022 | **0.98954** (E0088 0.98941, E0103 0.98951) | 0.98862 |
+| public LB | not submitted yet (Kaggle login missing since 28 Oct ~16:00, see STATE) | 0.99123 |
 | uses_future_volume | false | false |
-| leakage audit (label shuffle, cell, within year) | E0070 0.541, E0087 0.479 | 0.521 |
-| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 67.7 min, peak 18.4 GB, Spearman 0.9999999 | passed: IDUN 4 cpu / 32 GB, 40.0 min, peak 14.4 GB, identical |
-| notebook | `experiments/E0088_blend_70_87/Short_notebook.ipynb` | `experiments/E0081_xgb72_eta05/Short_notebook.ipynb` |
+| leakage audit (label shuffle, cell, within year) | E0103 0.536, E0106 0.466 | 0.521 |
+| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 92.5 min, peak 18.4 GB, Spearman 0.99999999 | passed: IDUN 4 cpu / 32 GB, 40.0 min, peak 14.4 GB, identical |
+| notebook | `experiments/E0108_blend_103_106/Short_notebook.ipynb` | `experiments/E0081_xgb72_eta05/Short_notebook.ipynb` |
 
-Why: E0088 has the best dev CV and the best 2022 holdout of all valid candidates. Its dev gain over E0070 comes mostly
-from 2020 (the weekly ON level is the main remaining error and 2020 is the hardest year); on the 2022 holdout it is only
-+0.0001, so the honest expectation for 2024 is "about as good as E0070, better in a 2020-like year". E0081 is the most
-different valid model (other library and tree growth; it replaced E0072 at 18:30 on dev +0.0007 and holdout +0.0001)
-on the same validated features; it is a hedge if 2024 favours a different model. Both choices come from dev CV and the
-holdout, not from the public LB. Other valid, verified models: E0070 (dev 0.98304, holdout 0.98931, public 0.99135),
-E0085 (E0070 at lr 0.025: dev 0.98331, holdout 0.98931, public 0.99134).
+Why: E0108 has the best dev CV and the best 2022 holdout of all valid candidates and improves on the previous best
+(E0088) in every dev year. Two steps led there: stronger leaf regularisation (E0103: +0.0004 vs E0070 in all years,
+mostly 2020) and the two-stage weekly level model (E0087/E0106), whose gain is mostly in 2020; on the 2022 holdout the
+blend is only +0.0002 over E0070, so the honest expectation for 2024 is "a little better than E0070, more so in a
+2020-like year". E0081 is the most different valid model (other library and tree growth) on the same validated
+features; it is a hedge if 2024 favours a different model. Both choices come from dev CV and the holdout, not from the
+public LB. Other valid, verified models: E0088 (dev 0.98419, holdout 0.98941, public 0.99193), E0103 (dev 0.98345,
+holdout 0.98951, public 0.99131), E0085 (dev 0.98331, holdout 0.98931, public 0.99134), E0070 (dev 0.98304, holdout
+0.98931, public 0.99135).
 (TODO before stopping: copy both to repo root as Short_notebook_1.ipynb / Short_notebook_2.ipynb and re-verify.)
 
 ## 2. Where we stand versus the Virtual Teams (public LB, 27 Oct)

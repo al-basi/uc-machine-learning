@@ -1,13 +1,16 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-28 ~12:30 CET (phase 3)
+Last update: 2026-10-28 ~16:05 CET (phase 3)
 
 ## Current best
-- **E0103** (E0070 with min_data_in_leaf 2000, lambda_l2 10): dev 0.98345 (+0.0004, 3/3 folds; 2020 +0.0009). Holdout +
-  full fit running. Not yet valid.
+- **E0108** (plain logit average of E0103 + E0106): dev 0.98440 (+0.00021 vs E0088, 3/3 folds), holdout 0.98954,
+  label shuffle E0103 0.536 / E0106 0.466, notebook verified (92.5 min, 18.4 GB). Valid. **Recommended #1.** Not
+  submitted: Kaggle login missing (see Skipped, needs Alper).
+- **E0103** (E0070 with min_data_in_leaf 2000, lambda_l2 10): dev 0.98345 (+0.0004, 3/3 folds), holdout 0.98951,
+  shuffle 0.536, notebook verified (40.2 min). **Public 0.99131**. Valid.
 - **E0088** (plain logit average of E0070 + E0087 two-stage weekly level model): dev 0.98419 (+0.0008 vs E0070 seed-avg
   0.98337; 2019 -0.0003, 2020 +0.0025, 2021 +0.0003), holdout 2022 0.98941 (E0070 0.98931). E0087 label shuffle 0.479.
-  Notebook verified (67.7 min, 18.4 GB). **Public 0.99193**. Valid. Recommended #1.
+  Notebook verified (67.7 min, 18.4 GB). **Public 0.99193**. Valid (superseded by E0108).
 - **E0085** (E0070 at lr 0.025 / 1800 rounds): dev 0.98331 (+0.00027, 3/3 folds), holdout 0.98931 (= E0070).
   Label shuffle 0.538, notebook verified (77.3 min, 13.3 GB). **Public 0.99134**. Valid.
 - **E0070** (E0046 features + sys_econ_hv + vol_all + inflow_all + price_shape, lr 0.05 / 900 rounds, LightGBM):
@@ -38,9 +41,9 @@ Last update: 2026-10-28 ~12:30 CET (phase 3)
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted
-  conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise) = 4.
+  conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise), E0111 (dropped) = 5.
   Before E0103: E0086, E0089-E0102 (14 without gain).
-- M3 reached; two diverse valid candidates exist (E0088 LightGBM blend, E0081 XGBoost, both verified).
+- M3 reached; two diverse valid candidates exist (E0108 LightGBM blend, E0081 XGBoost, both verified).
 
 ## Milestones
 - M1 (above VT2 on public): reached 2026-10-27 12:23 (E0046 0.99061)
@@ -88,12 +91,15 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vE0108 notebook verification, E0111 (feature_fraction 0.5)
+- none
 
 ## Cloud resources
 - none
 
 ## Skipped, needs Alper
+- **Kaggle login** (28 Oct ~16:00): `kaggle` CLI says "Authentication required"; `~/.kaggle` is empty (it worked at
+  14:20, E0103). Submissions are paused. Pending submission: E0108 (`experiments/E0108_blend_103_106/artifacts/submission.csv`,
+  message `E0108 7a8e3e1 cv=0.98440`). Credentials were not touched.
 - **GROUP_VM**: placeholder `tdt4173-<NN>.idi.ntnu.no` not filled in AGENT_GOAL.md section 0. Skipped. Notebook reproduction runs locally with threads capped at 4 instead.
 - **gcloud / az**: CLIs not installed. Cloud skipped.
 - **TEAM_HEADER**: names, student IDs and team name are placeholders in AGENT_GOAL.md. Notebooks carry a clearly marked TODO header.
