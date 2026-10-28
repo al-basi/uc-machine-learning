@@ -1,0 +1,40 @@
+exp_id: E0128
+parent_id: E0124
+hypothesis: 'Seed measurement: E0127 (E0108 + per-plant) is at the noise threshold (+0.000238 vs 0.00024); 6 seeds of the
+  per-plant member reduce its variance so the blend can be judged.'
+change: identical to E0124, seeds [3, 4, 5]
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+model:
+  type: lgbm_per_plant
+  num_boost_round: 900
+  categorical:
+  - unit_id
+  params:
+    learning_rate: 0.05
+    num_leaves: 127
+    min_data_in_leaf: 2000
+    feature_fraction: 0.8
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 10.0
+    max_bin: 255
+    num_threads: 16
+seeds:
+- 3
+- 4
+- 5
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022
