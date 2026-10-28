@@ -93,7 +93,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vNB1 / vNB2: verification of Short_notebook_1 (E0108) / Short_notebook_2 (E0081) at repo root; none else
+- vNB1 / vNB2: verification of Short_notebook_1 (E0108) / Short_notebook_2 (E0081) at repo root; E0118 (LP with Haukeli)
   (restarted after a path bug in verify_notebook)
 
 ## Cloud resources
