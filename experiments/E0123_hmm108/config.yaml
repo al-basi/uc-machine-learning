@@ -1,0 +1,10 @@
+exp_id: E0123
+parent_id: E0108
+hypothesis: Labels are blocky (0.5 to 3.6 switches per unit per week); a two-state HMM (forward-backward) with per-unit switch
+  rates from the training years turns the hourly probabilities into posteriors that respect the blockiness (AGENT_GOAL 9.11).
+change: 'post-processing of E0108 OOF: HMM posterior mixed with the raw prediction in logit space, alpha chosen leave-one-year-out
+  (tools: experiments/E0123_hmm108/hmm_eval.py)'
+model_family: postproc
+uses_future_volume: false
+members:
+- E0108
