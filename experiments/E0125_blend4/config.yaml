@@ -1,0 +1,12 @@
+exp_id: E0125
+parent_id: E0108
+hypothesis: The members of E0088 (E0070, E0087) and E0108 (E0103, E0106) differ in regularisation; averaging all four adds model diversity on top of E0108.
+change: plain logit average of E0070 + E0087 + E0103 + E0106
+model_family: blend
+uses_future_volume: false
+members: [E0070, E0087, E0103, E0106]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
