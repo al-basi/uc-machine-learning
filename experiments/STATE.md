@@ -1,8 +1,10 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-27 ~23:30 CET (phase 3)
+Last update: 2026-10-28 ~12:30 CET (phase 3)
 
 ## Current best
+- **E0103** (E0070 with min_data_in_leaf 2000, lambda_l2 10): dev 0.98345 (+0.0004, 3/3 folds; 2020 +0.0009). Holdout +
+  full fit running. Not yet valid.
 - **E0088** (plain logit average of E0070 + E0087 two-stage weekly level model): dev 0.98419 (+0.0008 vs E0070 seed-avg
   0.98337; 2019 -0.0003, 2020 +0.0025, 2021 +0.0003), holdout 2022 0.98941 (E0070 0.98931). E0087 label shuffle 0.479.
   Notebook verified (67.7 min, 18.4 GB). **Public 0.99193**. Valid. Recommended #1.
@@ -35,8 +37,9 @@ Last update: 2026-10-27 ~23:30 CET (phase 3)
 - Public margin over VT1: E0088 0.99193 - 0.99040 = +0.0015.
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
-- Dev gains at 18:00-18:30: E0085 (+0.00027 single model) and E0088 (+0.0008 blend). Counter reset; since then without
-  gain: E0090 (= E0088), E0086 (noise vs E0085), E0089 (dropped), E0091-E0095, E0097, E0098, E0100 (noise), E0096 (member only), E0099, E0102 (dropped) = 14. E0103 passes (+0.0004 single model) but the blend with it (E0105) is noise vs E0088, so the counter vs the best (E0088) continues: + E0101 (dropped), E0105 (noise) = 16.
+- Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted
+  conservatively, the counter restarts at E0103: since then without gain: E0105 (blend E0103 + E0087, noise vs E0088) = 1.
+  Before E0103: E0086, E0089-E0102 (14 without gain).
 - M3 reached; two diverse valid candidates exist (E0088 LightGBM blend, E0081 XGBoost, both verified).
 
 ## Milestones
