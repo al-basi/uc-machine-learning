@@ -29,7 +29,9 @@ features; it is a hedge if 2024 favours a different model. Both choices come fro
 public LB. Other valid, verified models: E0088 (dev 0.98419, holdout 0.98941, public 0.99193), E0103 (dev 0.98345,
 holdout 0.98951, public 0.99131), E0085 (dev 0.98331, holdout 0.98931, public 0.99134), E0070 (dev 0.98304, holdout
 0.98931, public 0.99135).
-(TODO before stopping: copy both to repo root as Short_notebook_1.ipynb / Short_notebook_2.ipynb and re-verify.)
+Copied to the repo root and re-verified there (28 Oct): `Short_notebook_1.ipynb` = E0108 (IDUN 4 cpu / 32 GB, 84.7 min,
+peak 18.4 GB, Spearman 0.99999999, `verify_Short_notebook_1.json`), `Short_notebook_2.ipynb` = E0081 (35.6 min, 13.7 GB,
+identical, `verify_Short_notebook_2.json`). If the candidates change, copy and verify again.
 
 ## 2. Where we stand versus the Virtual Teams (public LB, 27 Oct)
 E0108 public 0.99182 is above every VT: VT1 0.99040 (+0.0014), VT2 0.99022 (+0.0016), VT3 0.97816, ..., VT10 0.50000.

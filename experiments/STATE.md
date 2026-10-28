@@ -93,7 +93,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vNB1 / vNB2: verification of Short_notebook_1 (E0108) / Short_notebook_2 (E0081) at repo root (vNB2 passed: 35.6 min, 13.7 GB, identical); E0120 (recency weights)
+- E0120 (recency weights). Root notebooks verified: Short_notebook_1 (E0108) 84.7 min / 18.4 GB, Short_notebook_2 (E0081)
+  35.6 min / 13.7 GB, both passed.
   (restarted after a path bug in verify_notebook)
 
 ## Cloud resources
