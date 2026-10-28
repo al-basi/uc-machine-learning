@@ -246,7 +246,9 @@ class LGBMLevel:
     (same value for all hours of a case-unit). With `level_offset: true` (LightGBM only) the stage-1 logit is also the
     starting score of stage 2, so its trees model the hourly deviation from the weekly level. With `level_rank: true`
     a second column `level_rank_m` = (price rank of the hour within the week, 0..1) - (1 - stage-1 ON fraction) is
-    added: positive when the hour is among the predicted number of most expensive hours."""
+    added: positive when the hour is among the predicted number of most expensive hours. With `level_day: true` a
+    second stage-1 model predicts the daily ON fraction per (case, unit, day) from the daily and weekly feature means
+    and the day index (same out-of-fold blocks); its logit is the column `level_zd` (same value for the 24 hours)."""
 
     def __init__(self, cfg, names):
         import lightgbm as lgb
@@ -263,6 +265,9 @@ class LGBMLevel:
         self.base = base(cfg, names + ["level_z"] + (["level_rank_m"] if self.rank else []))
         self.offset = bool(cfg.get("level_offset", False))
         self.quant = bool(cfg.get("level_quantiles", False))       # stage 1 also sees the 25 / 75 % weekly quantiles
+        self.day = bool(cfg.get("level_day", False))
+        if self.day:
+            self.base = base(cfg, names + ["level_z"] + (["level_rank_m"] if self.rank else []) + ["level_zd"])
         self._key, self.lms = None, None
 
     def _agg(self, X, chunk=64):
@@ -277,17 +282,28 @@ class LGBMLevel:
             out.append(np.concatenate([c.mean(2), q[0], q[1]], -1).reshape(-1, 3 * X.shape[1]))
         return np.concatenate(out)
 
+    def _agg_day(self, X):
+        n = len(X) // (NU * H)
+        X5 = X.reshape(n * NU, 7, H // 7, -1)
+        D = X5.mean(2)                                                   # (case-unit, day, F)
+        W = np.broadcast_to(D.mean(1, keepdims=True), D.shape)
+        d = np.broadcast_to(np.arange(7, dtype=np.float32)[None, :, None], (len(D), 7, 1))
+        return np.concatenate([D, W, d], -1).reshape(n * NU * 7, -1).astype(np.float32)
+
     def _level_fit(self, A, t, seed=0):
         p = dict(self.lp, objective="cross_entropy", verbose=-1, seed=seed, num_threads=self.nthr)
         return self.lgb.train(p, self.lgb.Dataset(A, label=t), num_boost_round=self.lrounds)
 
     def _with_level(self, X, z):
         zr = np.repeat(z.astype(np.float32), H)[:, None]
-        if not self.rank:
-            return np.hstack([X, zr])
-        P = X[:, self.ip].reshape(-1, H)                                   # (case-unit, hour)
-        r = (P.argsort(1).argsort(1) / (H - 1)).astype(np.float32).reshape(-1, 1)
-        return np.hstack([X, zr, r - (1 - 1 / (1 + np.exp(-zr)))])
+        cols = [X, zr]
+        if self.rank:
+            P = X[:, self.ip].reshape(-1, H)                               # (case-unit, hour)
+            r = (P.argsort(1).argsort(1) / (H - 1)).astype(np.float32).reshape(-1, 1)
+            cols.append(r - (1 - 1 / (1 + np.exp(-zr))))
+        if self.day:
+            cols.append(np.repeat(self._zd.astype(np.float32), H // 7)[:, None])
+        return np.hstack(cols)
 
     def dataset(self, key, X, y, case_idx):
         if key != self._key:
@@ -303,6 +319,15 @@ class LGBMLevel:
                 m = self._level_fit(A[tr], t[tr])
                 z[rows] = m.predict(A[rows], raw_score=True, num_threads=self.nthr)
                 self.lms.append(m)
+            if self.day:
+                Ad, td = self._agg_day(X), y.reshape(-1, H // 7).mean(1)
+                self._zd, self.dms = np.zeros(len(Ad)), []
+                for b in blocks:
+                    rows = (b[:, None] * NU * 7 + np.arange(NU * 7)).ravel()
+                    tr = np.setdiff1d(np.arange(len(Ad)), rows)
+                    m = self._level_fit(Ad[tr], td[tr])
+                    self._zd[rows] = m.predict(Ad[rows], raw_score=True, num_threads=self.nthr)
+                    self.dms.append(m)
             self.base._key = None
             self.base.dataset(key, self._with_level(X, z), y, case_idx)
             if self.offset:
@@ -316,6 +341,9 @@ class LGBMLevel:
     def predict(self, m, X, case_idx):
         A = self._agg(X)
         z = np.mean([lm.predict(A, raw_score=True, num_threads=self.nthr) for lm in self.lms], 0)
+        if self.day:
+            Ad = self._agg_day(X)
+            self._zd = np.mean([dm.predict(Ad, raw_score=True, num_threads=self.nthr) for dm in self.dms], 0)
         if self.offset:
             raw = m.predict(self._with_level(X, z), raw_score=True, num_threads=self.nthr) + np.repeat(z, H)
             return 1 / (1 + np.exp(-raw))
