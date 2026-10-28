@@ -41,7 +41,7 @@ Last update: 2026-10-28 ~16:05 CET (phase 3)
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted
-  conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise), E0111, E0113, E0115 (dropped), E0116, E0117, E0118 (noise), E0119, E0120, E0121, E0122, E0123 (dropped), E0125, E0126, E0127 (noise), E0124 (member only) = 19 (E0114 is a seed measurement).
+  conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise), E0111, E0113, E0115 (dropped), E0116, E0117, E0118 (noise), E0119, E0120, E0121, E0122, E0123 (dropped), E0125, E0126, E0127, E0130 (noise), E0124 (member only) = 20 (E0128, E0129 are seed measurements) (E0114 is a seed measurement).
   Before E0103: E0086, E0089-E0102 (14 without gain).
 - M3 reached; two diverse valid candidates exist (E0108 LightGBM blend, E0081 XGBoost, both verified).
 
@@ -93,7 +93,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- E0128 (per-plant seeds 3-5, to judge E0127). Root notebooks verified: Short_notebook_1 (E0108) 84.7 min / 18.4 GB, Short_notebook_2 (E0081)
+- none. Root notebooks verified: Short_notebook_1 (E0108) 84.7 min / 18.4 GB, Short_notebook_2 (E0081)
   35.6 min / 13.7 GB, both passed.
   (restarted after a path bug in verify_notebook)
 
