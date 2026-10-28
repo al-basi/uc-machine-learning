@@ -61,7 +61,7 @@ def main():
     ap.add_argument("--reference")
     a = ap.parse_args()
     exp_dir = sorted((ROOT / "experiments").glob(f"{a.exp_id}_*"))[0]
-    nb = Path(a.notebook) if a.notebook else exp_dir / "Short_notebook.ipynb"
+    nb = Path(a.notebook).resolve() if a.notebook else exp_dir / "Short_notebook.ipynb"
     ref = Path(a.reference) if a.reference else exp_dir / "artifacts" / "submission.csv"
     py = venv_python()
 
