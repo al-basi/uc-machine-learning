@@ -257,12 +257,20 @@ class LGBMLevel:
         self.ip = names.index("price")
         self.base = base(cfg, names + ["level_z"] + (["level_rank_m"] if self.rank else []))
         self.offset = bool(cfg.get("level_offset", False))
+        self.quant = bool(cfg.get("level_quantiles", False))       # stage 1 also sees the 25 / 75 % weekly quantiles
         self._key, self.lms = None, None
 
-    @staticmethod
-    def _agg(X):
+    def _agg(self, X, chunk=64):
         n = len(X) // (NU * H)
-        return X.reshape(n, NU, H, -1).mean(2).reshape(n * NU, -1)
+        X4 = X.reshape(n, NU, H, -1)
+        if not self.quant:
+            return X4.mean(2).reshape(n * NU, -1)
+        out = []
+        for i in range(0, n, chunk):                                # chunks keep the sort copy small
+            c = X4[i:i + chunk]
+            q = np.quantile(c, [0.25, 0.75], axis=2).astype(np.float32)
+            out.append(np.concatenate([c.mean(2), q[0], q[1]], -1).reshape(-1, 3 * X.shape[1]))
+        return np.concatenate(out)
 
     def _level_fit(self, A, t, seed=0):
         p = dict(self.lp, objective="cross_entropy", verbose=-1, seed=seed, num_threads=self.nthr)
