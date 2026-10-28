@@ -1,0 +1,12 @@
+exp_id: E0126
+parent_id: E0103
+hypothesis: The per-plant model ranks hours better within units (2021 0.9906) and the shared E0103 keeps the cross-unit scale; their average keeps both.
+change: plain logit average of E0103 + E0124
+model_family: blend
+uses_future_volume: false
+members: [E0103, E0124]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
