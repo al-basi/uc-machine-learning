@@ -9,4 +9,4 @@ Runtime 55.9 min on IDUN idun-03-12 | 16 cpus | job 25809630; 177 features; uses
 
 Per unit AUC (OOF, seed-averaged): Hogga_G1 0.981, Tokke_G1 0.990, Tokke_G2 0.988, Tokke_G3 0.991, Tokke_G4 0.987, Lio_G1 0.982, Byrte_G1 0.998, Vinje_G1 0.985, Vinje_G2 0.980, Vinje_G3 0.954, Haukeli_G1 0.936, Songa_G1 0.996, Kjela_G1 0.981, Vesle Kjela_G1 0.986
 
-**Status.**  at threshold); blend E0097 shows no gain"
+**Status.** Member only: 0.98354 vs E0087 (+0.0002, 3/3 folds, at the threshold). The blend with E0085 (E0097) is equal to E0088, so it changes nothing.

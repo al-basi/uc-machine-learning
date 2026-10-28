@@ -9,4 +9,4 @@ Runtime 28.8 min on IDUN idun-04-03 | 16 cpus | job 25809629; 177 features; uses
 
 Per unit AUC (OOF, seed-averaged): Hogga_G1 0.981, Tokke_G1 0.990, Tokke_G2 0.988, Tokke_G3 0.991, Tokke_G4 0.988, Lio_G1 0.982, Byrte_G1 0.998, Vinje_G1 0.985, Vinje_G2 0.980, Vinje_G3 0.955, Haukeli_G1 0.937, Songa_G1 0.996, Kjela_G1 0.979, Vesle Kjela_G1 0.985
 
-**Status.**  below 0.0002)"
+**Status.** Noise: 0.98351 vs E0087 0.98334 (+0.00017, below 0.0002).

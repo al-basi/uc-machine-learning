@@ -88,7 +88,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 - E0098 (E0070 + spill), E0099 (E0087 + spill)
 
 ## Cloud resources
-- E0098 (E0070 + spill), E0099 (E0087 + spill)
+- none
 
 ## Skipped, needs Alper
 - **GROUP_VM**: placeholder `tdt4173-<NN>.idi.ntnu.no` not filled in AGENT_GOAL.md section 0. Skipped. Notebook reproduction runs locally with threads capped at 4 instead.
