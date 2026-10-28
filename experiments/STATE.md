@@ -85,7 +85,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- E0098 (E0070 + spill), E0099 (E0087 + spill)
+- E0101 (E0070 + inflow_hr), E0102 (E0070 extra_trees)
 
 ## Cloud resources
 - none
