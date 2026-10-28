@@ -1,0 +1,12 @@
+exp_id: E0108
+parent_id: E0088
+hypothesis: Both blend members with the E0103 regularisation (E0103 LightGBM, E0106 level model) improve the level blend.
+change: plain logit average of E0103 + E0106
+model_family: blend
+uses_future_volume: false
+members: [E0103, E0106]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
