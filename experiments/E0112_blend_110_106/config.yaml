@@ -1,0 +1,12 @@
+exp_id: E0112
+parent_id: E0108
+hypothesis: The more regularised LightGBM E0110 (best 2020 so far) in place of E0103 improves the level blend E0108.
+change: plain logit average of E0110 + E0106 (E0110 replaces E0103)
+model_family: blend
+uses_future_volume: false
+members: [E0110, E0106]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
