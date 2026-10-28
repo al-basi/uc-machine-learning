@@ -248,7 +248,9 @@ class LGBMLevel:
     a second column `level_rank_m` = (price rank of the hour within the week, 0..1) - (1 - stage-1 ON fraction) is
     added: positive when the hour is among the predicted number of most expensive hours. With `level_day: true` a
     second stage-1 model predicts the daily ON fraction per (case, unit, day) from the daily and weekly feature means
-    and the day index (same out-of-fold blocks); its logit is the column `level_zd` (same value for the 24 hours)."""
+    and the day index (same out-of-fold blocks); its logit is the column `level_zd` (same value for the 24 hours).
+    With `level_cross: true` the 14 stage-1 logits of the case (all units, same order) are appended as `level_u*`,
+    so each unit sees the predicted weekly levels of the other units (system context, predictions only)."""
 
     def __init__(self, cfg, names):
         import lightgbm as lgb
@@ -266,6 +268,9 @@ class LGBMLevel:
         self.offset = bool(cfg.get("level_offset", False))
         self.quant = bool(cfg.get("level_quantiles", False))       # stage 1 also sees the 25 / 75 % weekly quantiles
         self.day = bool(cfg.get("level_day", False))
+        self.cross = bool(cfg.get("level_cross", False))
+        if self.cross:
+            self.base = base(cfg, names + ["level_z"] + [f"level_u{u}" for u in range(NU)])
         if self.day:
             self.base = base(cfg, names + ["level_z"] + (["level_rank_m"] if self.rank else []) + ["level_zd"])
         self._key, self.lms = None, None
@@ -297,6 +302,9 @@ class LGBMLevel:
     def _with_level(self, X, z):
         zr = np.repeat(z.astype(np.float32), H)[:, None]
         cols = [X, zr]
+        if self.cross:
+            Z = np.repeat(z.reshape(-1, NU).astype(np.float32), NU * H, 0)    # (case x unit x hour, 14)
+            cols.append(Z)
         if self.rank:
             P = X[:, self.ip].reshape(-1, H)                               # (case-unit, hour)
             r = (P.argsort(1).argsort(1) / (H - 1)).astype(np.float32).reshape(-1, 1)
