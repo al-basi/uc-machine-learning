@@ -137,3 +137,9 @@ validation rows of 2021; outputs in experiments/E0046_lgbm_mix_sys_econ/interpre
   (dev up, holdout down) and was dropped as overfit.
 - Purged year folds (dev 2019, 2020, 2021; holdout 2022; 7 day purge) because consecutive cases share 144
   of 168 hours.
+
+### Error analysis of E0108 (28 Oct 17:20)
+Oracle per unit (replace one unit's OOF predictions by the truth, gain in micro AUC), mean over 2019-2021:
+Haukeli_G1 +0.0049 (2020 +0.0089), Vinje_G3 +0.0033, Vinje_G2 +0.0026, Kjela_G1 +0.0024, Hogga_G1 +0.0021,
+Tokke_G2 +0.0021. Per unit AUC of Haukeli_G1 0.945 / 0.908 / 0.963 (2019/2020/2021), the weakest unit. Led to E0118
+(LP with Haukeli competing with Vinje for Vinjevatn).

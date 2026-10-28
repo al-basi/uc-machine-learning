@@ -402,8 +402,21 @@ def g_lp(T, S):
             ("lp_tokke_wk", _c(gT.mean(1))), ("lp_vinje_wk", _c(gV.mean(1)))]
 
 
+def g_lp_hk(T, S):
+    """As g_lp with Haukeli in the LP (it discharges into Vinjevatn and competes with Vinje for its room): Tokke, Vinje
+    and Haukeli output fractions, Vinjevatn level, the unit's own plant output, and weekly means."""
+    from src.dispatch import lp_cascade_parallel
+    gT, gV, lev, gH = lp_cascade_parallel(T, S, MAX_VOL, haukeli=True)
+    plant = S["plant"].to_numpy()[None, :, None]
+    own = np.where(plant == "Tokke", gT[:, None, :], np.where(plant == "Vinje", gV[:, None, :],
+                                                             np.where(plant == "Haukeli", gH[:, None, :], 0.0)))
+    return [("lph_tokke", _h(gT)), ("lph_vinje", _h(gV)), ("lph_haukeli", _h(gH)), ("lph_vinjevatn_level", _h(lev)),
+            ("lph_own", own.astype(np.float32)), ("lph_tokke_wk", _c(gT.mean(1))), ("lph_vinje_wk", _c(gV.mean(1))),
+            ("lph_haukeli_wk", _c(gH.mean(1)))]
+
+
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
-          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "spill": g_spill,
+          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 
 
