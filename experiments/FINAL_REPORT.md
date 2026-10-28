@@ -14,7 +14,7 @@ full table.
 | dev CV mean | **0.98440** (E0088 0.98419: +0.00021, positive in all 3 years) | 0.98272 |
 | seed std | members 0.00012 (E0103) and 0.00006 (E0106) | 0.00023 |
 | holdout 2022 | **0.98954** (E0088 0.98941, E0103 0.98951) | 0.98862 |
-| public LB | not submitted yet (Kaggle login missing since 28 Oct ~16:00, see STATE) | 0.99123 |
+| public LB | 0.99182 (E0088 0.99193, equal within noise) | 0.99123 |
 | uses_future_volume | false | false |
 | leakage audit (label shuffle, cell, within year) | E0103 0.536, E0106 0.466 | 0.521 |
 | notebook reproduction | passed: IDUN 4 cpu / 32 GB, 92.5 min, peak 18.4 GB, Spearman 0.99999999 | passed: IDUN 4 cpu / 32 GB, 40.0 min, peak 14.4 GB, identical |
@@ -32,7 +32,7 @@ holdout 0.98951, public 0.99131), E0085 (dev 0.98331, holdout 0.98931, public 0.
 (TODO before stopping: copy both to repo root as Short_notebook_1.ipynb / Short_notebook_2.ipynb and re-verify.)
 
 ## 2. Where we stand versus the Virtual Teams (public LB, 27 Oct)
-E0088 public 0.99193 is above every VT: VT1 0.99040 (+0.0015), VT2 0.99022 (+0.0017), VT3 0.97816, ..., VT10 0.50000.
+E0108 public 0.99182 is above every VT: VT1 0.99040 (+0.0014), VT2 0.99022 (+0.0016), VT3 0.97816, ..., VT10 0.50000.
 k = 10 of 10 on public. Grade A needs k = 9 (beat VT2). Private (2024) can reshuffle; the margin over VT2 is about 9
 times the VT1-VT2 gap.
 

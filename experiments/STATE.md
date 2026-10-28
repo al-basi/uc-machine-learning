@@ -4,8 +4,8 @@ Last update: 2026-10-28 ~16:05 CET (phase 3)
 
 ## Current best
 - **E0108** (plain logit average of E0103 + E0106): dev 0.98440 (+0.00021 vs E0088, 3/3 folds), holdout 0.98954,
-  label shuffle E0103 0.536 / E0106 0.466, notebook verified (92.5 min, 18.4 GB). Valid. **Recommended #1.** Not
-  submitted: Kaggle login missing (see Skipped, needs Alper).
+  label shuffle E0103 0.536 / E0106 0.466, notebook verified (92.5 min, 18.4 GB). Valid. **Recommended #1.** **Public 0.99182**
+  (E0088 0.99193, equal within noise).
 - **E0103** (E0070 with min_data_in_leaf 2000, lambda_l2 10): dev 0.98345 (+0.0004, 3/3 folds), holdout 0.98951,
   shuffle 0.536, notebook verified (40.2 min). **Public 0.99131**. Valid.
 - **E0088** (plain logit average of E0070 + E0087 two-stage weekly level model): dev 0.98419 (+0.0008 vs E0070 seed-avg
@@ -37,7 +37,7 @@ Last update: 2026-10-28 ~16:05 CET (phase 3)
   holdout 0.98817).
 - New finding (12:00): Vinje follows a threshold between intake and outlet water value (0.4 wv_in + 0.6 wv_out:
   single-feature AUC 0.963 vs 0.760 intake); Haukeli best at 0.7/0.3. Tested in E0042/E0043 (LGBM) and E0044 (NN).
-- Public margin over VT1: E0088 0.99193 - 0.99040 = +0.0015.
+- Public margin over VT1: E0108 0.99182 - 0.99040 = +0.0014 (E0088 0.99193).
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted
@@ -74,6 +74,8 @@ Student teams: top is 0.99808, rank ~20 is 0.99612, "[267] Virtual team 404" (a 
 Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 
 ## Kaggle
+- 28 Oct ~16:05 the CLI login was missing; Alper supplied a new API token and asked to use it. It is stored only in
+  the CLI's token file `~/.kaggle/access_token` (outside the repo, mode 600), never in the repo.
 - Daily limit from the API: max_daily_submissions = 100. Agent cap was 3 per day (AGENT_GOAL section 3); on 2026-10-27 Alper said
   "You can submit more. Limit for a day is 100", so the agent cap was raised to 10 per day; later the same day Alper set "agent cap is 50 from now on".
   **Agent cap: 50 per day.**
@@ -98,9 +100,6 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 - none
 
 ## Skipped, needs Alper
-- **Kaggle login** (28 Oct ~16:00): `kaggle` CLI says "Authentication required"; `~/.kaggle` is empty (it worked at
-  14:20, E0103). Submissions are paused. Pending submission: E0108 (`experiments/E0108_blend_103_106/artifacts/submission.csv`,
-  message `E0108 7a8e3e1 cv=0.98440`). Credentials were not touched.
 - **GROUP_VM**: placeholder `tdt4173-<NN>.idi.ntnu.no` not filled in AGENT_GOAL.md section 0. Skipped. Notebook reproduction runs locally with threads capped at 4 instead.
 - **gcloud / az**: CLIs not installed. Cloud skipped.
 - **TEAM_HEADER**: names, student IDs and team name are placeholders in AGENT_GOAL.md. Notebooks carry a clearly marked TODO header.
