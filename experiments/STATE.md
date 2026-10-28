@@ -91,7 +91,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- none
+- vNB1 / vNB2: verification of Short_notebook_1 (E0108) / Short_notebook_2 (E0081) at repo root; E0113 (bagging 0.5),
+  E0114 (E0103 seeds 3-5)
 
 ## Cloud resources
 - none
