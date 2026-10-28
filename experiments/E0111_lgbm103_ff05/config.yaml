@@ -1,6 +1,6 @@
 exp_id: E0111
 parent_id: E0103
-hypothesis: Column subsampling is another regulariser: feature_fraction 0.5 forces trees to use the many redundant threshold features in turn.
+hypothesis: Column subsampling is another regulariser; feature_fraction 0.5 forces trees to use the many redundant threshold features in turn.
 change: E0103 with feature_fraction 0.8 -> 0.5
 uses_future_volume: false
 features:
