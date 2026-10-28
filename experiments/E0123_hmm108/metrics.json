@@ -18,5 +18,7 @@
   "2021": 0.1
  },
  "hardware": "local",
- "date": "2026-10-28 19:37"
+ "date": "2026-10-28 19:37",
+ "runtime_min": 3.0,
+ "seed_std": null
 }
