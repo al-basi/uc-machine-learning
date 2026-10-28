@@ -41,7 +41,7 @@ Last update: 2026-10-28 ~16:05 CET (phase 3)
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted
-  conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise), E0111, E0113, E0115 (dropped), E0116, E0117, E0118 (noise) = 10 (E0114 is a seed measurement).
+  conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise), E0111, E0113, E0115 (dropped), E0116, E0117, E0118 (noise), E0119 (dropped) = 11 (E0114 is a seed measurement).
   Before E0103: E0086, E0089-E0102 (14 without gain).
 - M3 reached; two diverse valid candidates exist (E0108 LightGBM blend, E0081 XGBoost, both verified).
 
@@ -93,7 +93,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vNB1 / vNB2: verification of Short_notebook_1 (E0108) / Short_notebook_2 (E0081) at repo root (vNB2 passed: 35.6 min, 13.7 GB, identical); E0119 (level model stage 1 with weekly quantiles)
+- vNB1 / vNB2: verification of Short_notebook_1 (E0108) / Short_notebook_2 (E0081) at repo root (vNB2 passed: 35.6 min, 13.7 GB, identical); E0120 (recency weights)
   (restarted after a path bug in verify_notebook)
 
 ## Cloud resources

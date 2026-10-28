@@ -1,0 +1,43 @@
+exp_id: E0120
+parent_id: E0103
+hypothesis: Unit behaviour drifts over the years (Haukeli ON share 0.87 in 2015 to 0.14 in 2022 as the Vatjern-Vinjevatn water
+  value order flips), so later years should weigh more for the 2023-2024 test years. Dropping old years hurt (E0062); a soft
+  linear recency weight keeps their data. Dev CV is only a partial test (the 2019 fold trains on later years); the 2022 holdout
+  is the real one.
+change: 'E0103 with recency_weight 2.0 (row weight 1 + 2 x case index / 2922: 2015 weight 1, 2022 weight 3)'
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+model:
+  type: lgbm
+  num_boost_round: 900
+  categorical:
+  - unit_id
+  params:
+    learning_rate: 0.05
+    num_leaves: 127
+    min_data_in_leaf: 2000
+    feature_fraction: 0.8
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 10.0
+    max_bin: 255
+    num_threads: 16
+  recency_weight: 2.0
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022

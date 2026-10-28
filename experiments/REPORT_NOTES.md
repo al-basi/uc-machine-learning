@@ -143,3 +143,12 @@ Oracle per unit (replace one unit's OOF predictions by the truth, gain in micro 
 Haukeli_G1 +0.0049 (2020 +0.0089), Vinje_G3 +0.0033, Vinje_G2 +0.0026, Kjela_G1 +0.0024, Hogga_G1 +0.0021,
 Tokke_G2 +0.0021. Per unit AUC of Haukeli_G1 0.945 / 0.908 / 0.963 (2019/2020/2021), the weakest unit. Led to E0118
 (LP with Haukeli competing with Vinje for Vinjevatn).
+
+### Haukeli regime change (28 Oct 18:30)
+Oracle on E0108 OOF: Haukeli's error is the weekly level (fixing the level +0.0056 in 2020, the timing +0.0012); 92 %
+of its 2020 weeks are all-on or all-off. Haukeli's ON share falls from 0.87 (2015) to 0.48 (2019), 0.24 (2020) and
+0.14 (2022) while the Vatjern minus Vinjevatn end water value goes from -15 (2015) to +4 (2020), +15 (2021) and +127
+(2022). Spearman of the Haukeli weekly ON share with the Vatjern inflow: 0.13 (2015-18), 0.45 (2020), 0.56 (2022):
+once Vatjern water is worth more than Vinjevatn water, Haukeli runs mainly to pass its inflow (run-of-river like).
+A hand-made regime feature (inflow share when Vatjern > Vinjevatn, else hours above the mixed threshold) helped 2020
+(0.51 vs 0.25) but hurt 2019/2021, so it was not added; the model has the inputs. Led to E0120 (recency weights).

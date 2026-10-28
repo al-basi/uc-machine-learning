@@ -9,6 +9,7 @@ import numpy as np
 from src.data import UNITS, H
 
 NU = len(UNITS)
+N_TRAIN_CASES = 2922  # training cases 2015-2022, in time order
 
 
 class LGBM:
@@ -20,6 +21,7 @@ class LGBM:
         self.cat = [c for c in cfg.get("categorical", ["unit_id"]) if c in names]
         self.names = names
         self._key, self._ds = None, None
+        self.recency = float(cfg.get("recency_weight", 0.0))       # row weight 1 + recency * (case index / N_TRAIN_CASES)
         # optional: ON probability non-decreasing in the listed features (exact names or prefixes ending in "*")
         mono = cfg.get("monotone_increasing", [])
         if mono:
@@ -30,7 +32,10 @@ class LGBM:
     def dataset(self, key, X, y, case_idx):
         # bins are computed on the training rows of this fit only
         if key != self._key:
-            self._ds = self.lgb.Dataset(X, label=y, feature_name=self.names, categorical_feature=self.cat,
+            w = None
+            if self.recency:                                       # cases are in time order: later cases weigh more
+                w = np.repeat(1 + self.recency * np.asarray(case_idx, float) / N_TRAIN_CASES, NU * H).astype(np.float32)
+            self._ds = self.lgb.Dataset(X, label=y, weight=w, feature_name=self.names, categorical_feature=self.cat,
                                         params={"max_bin": self.params.get("max_bin", 255), "verbose": -1,
                                                 "num_threads": self.params.get("num_threads", 0)},
                                         free_raw_data=True)
