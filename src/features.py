@@ -359,6 +359,30 @@ def g_budget(T, S):
             ("budget_minus_above", _u(np.clip(cap - n_above, -200, 1000)))]
 
 
+def g_spill(T, S):
+    """Spill pressure (the upper side of g_budget). Per unit: hours the whole plant must run at full discharge this week
+    so that the intake does not overflow, (start storage + the week's local inflow - max volume) / discharge, negative
+    = slack; and the hours it can discharge into its outlet before that overflows. Per case, for every reservoir with a
+    storage record: (start storage + week inflow - max volume) / max volume. Reservoirs fixed at 50 % (Hyljelihyl,
+    Vatjern) and the sea outlet of Hogga give NaN."""
+    in_idx, out_idx = S["in_idx"].to_numpy(), S["out_idx"].to_numpy()
+    V0 = T["VOL"][:, 0, :]
+    W = T["INF"].sum(1) * 3600 / 1e6                                               # (n, inflow cols) Mm3 / week
+    w_res = W[:, [INFLOW_COLS.index(r) for r in RES]]
+    vmax = np.array([MAX_VOL.get(r, np.nan) for r in RES])
+    excess = V0 + w_res - vmax[None, :]                                            # (n, R) Mm3
+    q = S["plant_q_max"].to_numpy()[None, :] * 3600 / 1e6                          # Mm3 per hour
+    real = np.array([r in VOL_RES for r in RES])
+    must = np.where(real[in_idx][None, :], np.clip(excess[:, in_idx] / q, -1000, 1000), np.nan)
+    ok_out = (out_idx >= 0) & real[np.maximum(out_idx, 0)]
+    room = np.where(ok_out[None, :], np.clip(-excess[:, np.maximum(out_idx, 0)] / q, -1000, 1000), np.nan)
+    out = [("spill_must_hours", _u(must.astype(np.float32))), ("spill_must_frac", _u((must / H).astype(np.float32))),
+           ("spill_out_room_hours", _u(room.astype(np.float32)))]
+    out += [(f"spill_{r}", _c(np.clip(excess[:, RES.index(r)] / MAX_VOL[r], -1, 2).astype(np.float32)))
+            for r in VOL_RES]
+    return out
+
+
 def g_lp(T, S):
     """Dispatch of a small LP per case for the Totak -> Vinje -> Vinjevatn -> Tokke cascade (src/dispatch.py):
     Tokke and Vinje output fractions, Vinjevatn level, and the unit's own plant output (0 for other plants)."""
@@ -372,7 +396,7 @@ def g_lp(T, S):
 
 
 GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
-          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp,
+          "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all}
 
 

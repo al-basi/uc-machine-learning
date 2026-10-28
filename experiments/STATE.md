@@ -36,7 +36,7 @@ Last update: 2026-10-27 ~23:30 CET (phase 3)
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains at 18:00-18:30: E0085 (+0.00027 single model) and E0088 (+0.0008 blend). Counter reset; since then without
-  gain: E0090 (= E0088), E0086 (noise vs E0085), E0089 (dropped), E0091, E0092, E0093, E0094 (noise) = 7.
+  gain: E0090 (= E0088), E0086 (noise vs E0085), E0089 (dropped), E0091-E0095, E0097 (noise), E0096 (member only) = 10.
 - M3 reached; two diverse valid candidates exist (E0088 LightGBM blend, E0081 XGBoost, both verified).
 
 ## Milestones
@@ -85,10 +85,10 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- E0094, E0095, E0096 (level model variants), started ~23:35
+- E0098 (E0070 + spill), E0099 (E0087 + spill)
 
 ## Cloud resources
-- E0094, E0095, E0096 (level model variants), started ~23:35
+- E0098 (E0070 + spill), E0099 (E0087 + spill)
 
 ## Skipped, needs Alper
 - **GROUP_VM**: placeholder `tdt4173-<NN>.idi.ntnu.no` not filled in AGENT_GOAL.md section 0. Skipped. Notebook reproduction runs locally with threads capped at 4 instead.

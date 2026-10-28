@@ -1,0 +1,12 @@
+exp_id: E0097
+parent_id: E0088
+hypothesis: Both members at the lower learning rate (E0085, E0096) make the level blend better and more stable than E0088.
+change: plain logit average of E0085 + E0096
+model_family: blend
+uses_future_volume: false
+members: [E0085, E0096]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
