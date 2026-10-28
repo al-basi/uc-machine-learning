@@ -43,6 +43,10 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
   single-feature AUC 0.963 vs 0.760 intake); Haukeli best at 0.7/0.3. Tested in E0042/E0043 (LGBM) and E0044 (NN).
 - Public margin over VT1: E0108 0.99182 - 0.99040 = +0.0014 (E0088 0.99193).
 
+- **E0135 (candidate #2 replacement, validation pending)**: plain logit average of E0081 + E0134 (XGBoost level model with
+  level_cross). Dev 0.98365, +0.00066 vs E0081 seed-avg (threshold 0.00046), 2/3 folds. Pending: E0134 holdout/shuffle,
+  E0135 holdout >= E0081 0.98862, notebook verification.
+
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted
   conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise), E0111, E0113, E0115 (dropped), E0116, E0117, E0118 (noise), E0119, E0120, E0121, E0122, E0123 (dropped), E0125, E0126, E0127, E0130 (noise), E0124 (member only) = 20 (E0128, E0129 are seed measurements); E0131 (dropped). **E0133 passes dev (+0.00036) -> counter restarts at E0133 (0).** (E0114 is a seed measurement).
@@ -97,7 +101,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vE0133 (job 25823569, notebook verification), E0134 (job 25823570, XGBoost level model + level_cross). Root notebooks verified: Short_notebook_1 (E0108) 84.7 min / 18.4 GB, Short_notebook_2 (E0081)
+- vE0133 (job 25823569, notebook verification), hE0134 / sE0134 (holdout + full fit, label shuffle of E0134). Root notebooks verified: Short_notebook_1 (E0108) 84.7 min / 18.4 GB, Short_notebook_2 (E0081)
   35.6 min / 13.7 GB, both passed.
   (restarted after a path bug in verify_notebook)
 
