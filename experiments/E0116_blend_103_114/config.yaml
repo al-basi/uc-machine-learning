@@ -1,0 +1,12 @@
+exp_id: E0116
+parent_id: E0103
+hypothesis: Averaging 6 seeds (E0103 seeds 0-2 + E0114 seeds 3-5) instead of 3 lowers variance enough to matter.
+change: plain logit average of E0103 + E0114 (= 6-seed E0103)
+model_family: blend
+uses_future_volume: false
+members: [E0103, E0114]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
