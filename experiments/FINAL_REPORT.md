@@ -1,41 +1,45 @@
 # FINAL REPORT (agent run, branch `agent/auc99`)
 
-**Status: DRAFT, updated while the run continues.** Last update: 2026-10-28 ~16:05 CET.
+**Status: DRAFT, updated while the run continues.** Last update: 2026-10-29 ~14:45 CET.
 Numbers come from `experiments/registry.csv` and the experiment folders; `python tools/registry_table.py` prints the
 full table.
 
 ## 1. Recommended Kaggle selections (choose these 2 by hand; the agent never selects)
 
-| | #1 E0108 | #2 E0081 |
+| | #1 E0147 | #2 E0151 |
 |---|---|---|
-| model | plain logit average of E0103 (LightGBM, lr 0.05, 900 rounds, min_data_in_leaf 2000, lambda_l2 10, 3 seeds) and E0106 (two-stage LightGBM with the same regularisation: case-level weekly ON-fraction model, out-of-fold within the training cases, its logit as feature of the hourly model; 3 seeds) | XGBoost (lossguide), eta 0.05, 800 rounds, 127 leaves, 3 seeds |
-| features | 177 (base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape) + level_z in E0106 | same 177 |
-| dev CV 2019 / 2020 / 2021 | 0.98832 / 0.97542 / 0.98946 | 0.98729 / 0.97349 / 0.98738 |
-| dev CV mean | **0.98440** (E0088 0.98419: +0.00021, positive in all 3 years) | 0.98272 |
-| seed std | members 0.00012 (E0103) and 0.00006 (E0106) | 0.00023 |
-| holdout 2022 | **0.98954** (E0088 0.98941, E0103 0.98951) | 0.98862 |
-| public LB | 0.99182 (E0088 0.99193, equal within noise) | 0.99123 |
+| model | plain logit average of E0140 (LightGBM, lr 0.05, 900 rounds, 127 leaves, min_data_in_leaf 2000, lambda_l2 10, 3 seeds) and E0141 (two-stage LightGBM level model, same regularisation, stage-1 weekly ON-fraction logits of all 14 units as features (level_cross); 3 seeds) | plain logit average of E0149 (XGBoost lossguide, eta 0.05, 800 rounds, 127 leaves, 3 seeds) and E0150 (two-stage level model with level_cross and an XGBoost stage 2; 3 seeds) |
+| features | the 177 E0070 features + `lpm` (16): effective margin from a full-system LP per case (price - intake water value - shadow value of water in intake vs outlet, from the duals of the reservoir balances), LP power fraction, and run / rolling / daily statistics of that margin | same (177 + lpm) |
+| dev CV 2019 / 2020 / 2021 | 0.99022 / 0.98488 / 0.99020 | 0.98980 / 0.98536 / 0.98990 |
+| dev CV mean | **0.98843** (previous #1 E0133 0.98476: +0.0037, positive in all 3 years) | **0.98835** (previous #2 E0135 0.98365: +0.0047, all 3 years) |
+| seed std | members 0.00013 (E0140), 0.00012 (E0141) | members 0.00004 (E0149), 0.00010 (E0150) |
+| holdout 2022 | **0.98979** (E0133 0.98964) | 0.98938 (E0135 0.98877) |
+| public LB | 0.99278 (E0133 0.99196) | 0.99243 |
 | uses_future_volume | false | false |
-| leakage audit (label shuffle, cell, within year) | E0103 0.536, E0106 0.466 | 0.521 |
-| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 92.5 min, peak 18.4 GB, Spearman 0.99999999 | passed: IDUN 4 cpu / 32 GB, 40.0 min, peak 14.4 GB, identical |
-| notebook | `experiments/E0108_blend_103_106/Short_notebook.ipynb` | `experiments/E0081_xgb72_eta05/Short_notebook.ipynb` |
+| leakage audit (label shuffle, cell, within year) | E0140 0.544, E0141 0.477 | E0149 0.529, E0150 0.487 |
+| notebook reproduction | passed: IDUN 4 cpu / 32 GB, 93.7 min, peak 20.7 GB, Spearman 0.99999999 | passed: IDUN 4 cpu / 32 GB, 85.5 min, peak 21.9 GB, Spearman 0.99999996 |
+| notebook | `experiments/E0147_blend_140_141/Short_notebook.ipynb` = root `Short_notebook_1.ipynb` | `experiments/E0151_blend_149_150/Short_notebook.ipynb` = root `Short_notebook_2.ipynb` |
 
-Why: E0108 has the best dev CV and the best 2022 holdout of all valid candidates and improves on the previous best
-(E0088) in every dev year. Two steps led there: stronger leaf regularisation (E0103: +0.0004 vs E0070 in all years,
-mostly 2020) and the two-stage weekly level model (E0087/E0106), whose gain is mostly in 2020; on the 2022 holdout the
-blend is only +0.0002 over E0070, so the honest expectation for 2024 is "a little better than E0070, more so in a
-2020-like year". E0081 is the most different valid model (other library and tree growth) on the same validated
-features; it is a hedge if 2024 favours a different model. Both choices come from dev CV and the holdout, not from the
-public LB. Other valid, verified models: E0088 (dev 0.98419, holdout 0.98941, public 0.99193), E0103 (dev 0.98345,
-holdout 0.98951, public 0.99131), E0085 (dev 0.98331, holdout 0.98931, public 0.99134), E0070 (dev 0.98304, holdout
-0.98931, public 0.99135).
-Copied to the repo root and re-verified there (28 Oct): `Short_notebook_1.ipynb` = E0108 (IDUN 4 cpu / 32 GB, 84.7 min,
-peak 18.4 GB, Spearman 0.99999999, `verify_Short_notebook_1.json`), `Short_notebook_2.ipynb` = E0081 (35.6 min, 13.7 GB,
-identical, `verify_Short_notebook_2.json`). If the candidates change, copy and verify again.
+Why: E0147 has the best dev CV and the best 2022 holdout of all valid candidates. The step that made it is a physics
+model, not tuning: a linear program of the whole Tokke-Vinje system per case (src/shop_milp.py: 17 reservoirs, rivers,
+tunnels, 14 units with p_min / p_max and start costs, min flow and min volume) whose objective charges each MWh the end
+water value of the plant's intake (on 2015-2018 this matches SHOP far better than valuing stored water with energy
+equivalents). The duals of the reservoir balances say how much extra water is worth in each reservoir and hour; the
+resulting effective margin captures the Vinjevatn coupling of Vinje / Haukeli / Tokke and spill pressure that the
+per-row features could not see. Gain in every dev year, most in 2020 (+0.0085). E0151 applies the same features to the
+XGBoost family (other library, other tree growth): nearly the same dev CV, a slightly lower holdout, so it is the
+hedge. Weak spot of both: Haukeli on 2022 (per-unit AUC -0.008 to -0.020 vs the models without lpm) although it gains
+in every dev year, so it was not "fixed" (that would tune on the holdout).
+The MILP schedule itself (group `milp`, E0138/E0139/E0144) gave +0.0026 on dev but a lower 2022 holdout (overfit by the
+rule, Haukeli again) and adds nothing on top of the LP margin (E0148, noise). Other valid, verified models: E0133
+(dev 0.98476, holdout 0.98964, public 0.99196), E0135 (0.98365, 0.98877), E0108 (0.98440, 0.98954, 0.99182), E0081
+(0.98272, 0.98862, 0.99123).
+Root copies: `Short_notebook_1.ipynb` = E0147, `Short_notebook_2.ipynb` = E0151; their re-verification on IDUN is
+recorded in `verify_Short_notebook_1.json` / `verify_Short_notebook_2.json`.
 
 ## 2. Where we stand versus the Virtual Teams (public LB, 27 Oct)
-E0108 public 0.99182 is above every VT: VT1 0.99040 (+0.0014), VT2 0.99022 (+0.0016), VT3 0.97816, ..., VT10 0.50000.
-k = 10 of 10 on public. Grade A needs k = 9 (beat VT2). Private (2024) can reshuffle; the margin over VT2 is about 9
+E0147 public 0.99278 is above every VT: VT1 0.99040 (+0.0024), VT2 0.99022 (+0.0026), VT3 0.97816, ..., VT10 0.50000.
+k = 10 of 10 on public. Grade A needs k = 9 (beat VT2). Private (2024) can reshuffle; the margin over VT2 is about 14
 times the VT1-VT2 gap.
 
 ## 3. How the hard-coded hyperparameters were found
