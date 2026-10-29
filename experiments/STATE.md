@@ -6,7 +6,7 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
 - **E0147 (dev + holdout pass, notebook verifying: vE0147 job 25829296)**: plain average of E0140 (E0103 + lpm) + E0141 (E0132 + lpm). Dev 0.98843 vs
   E0133 0.98476 (+0.0037, 3/3 folds: 2019 +0.0018, 2020 +0.0085, 2021 +0.0007). lpm = 16 features of the LP effective
   margin (shadow values of water), ~2 min for all cases. Members: E0140 0.98741 (+0.0040 vs E0103), E0141 0.98814
-  (+0.0039 vs E0132), both 3/3. Holdout 0.98979 (E0133 0.98964), shuffle 0.544 / 0.477. Kaggle submitted. Haukeli still loses on 2022
+  (+0.0039 vs E0132), both 3/3. Holdout 0.98979 (E0133 0.98964), shuffle 0.544 / 0.477. **Public 0.99278** (E0133 0.99196). Haukeli still loses on 2022
   (per unit -0.008 / -0.020): Haukeli fix is the next idea. Running: E0149 / E0150 (XGBoost + lpm for #2).
 - **E0144 = overfit by the holdout rule**: plain average of E0138 (E0103 + milp) + E0139 (E0132 + milp). Dev 0.98733 vs
   E0133 0.98476 (+0.0026, 2020 +0.0072) but holdout 0.98928 < 0.98964 (-0.00036). The loss is Haukeli (holdout per
