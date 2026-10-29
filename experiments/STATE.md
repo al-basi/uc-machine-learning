@@ -3,9 +3,10 @@
 Last update: 2026-10-28 ~23:00 CET (phase 3)
 
 ## Current best
-- **E0144 (dev pass, validation pending)**: plain logit average of E0138 (E0103 + milp) + E0139 (E0132 + milp). Dev 0.98733
-  vs E0133 0.98476 (+0.0026; 2019 +0.0008, 2020 +0.0072, 2021 -0.0002). The MILP schedule features fix most of the
-  2020 gap. Pending: holdout + shuffle of E0138/E0139 (running), E0144 holdout, notebook (MILP inside, ~2 h extra).
+- **E0144 = overfit by the holdout rule**: plain average of E0138 (E0103 + milp) + E0139 (E0132 + milp). Dev 0.98733 vs
+  E0133 0.98476 (+0.0026, 2020 +0.0072) but holdout 0.98928 < 0.98964 (-0.00036). The loss is Haukeli (holdout per
+  unit -0.013 / -0.021); dev shows the same (Haukeli 2019 +0.009, 2020 +0.03, 2021 -0.003): the MILP's Haukeli economics
+  fit the old regime. Shuffle 0.528 / 0.465. Next: LP-margin runs E0140-E0143 (running), then a dev-justified Haukeli fix.
 - **E0133 (valid, verified) = new recommended #1**: plain logit average of E0103 + E0132 (E0132 = E0106 with level_cross: the 14
   stage-1 weekly level logits of all units as features). Dev 0.98476 vs E0108 0.98440 (+0.00036 > 0.00024, 3/3 folds;
   2020 +0.0010). E0132 alone 0.98422 (+0.00068 vs E0106). E0132 holdout 0.98897 (E0106 0.98867), label shuffle 0.494;
