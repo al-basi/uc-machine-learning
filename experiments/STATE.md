@@ -48,6 +48,14 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
   level_cross). Dev 0.98365, +0.00066 vs E0081 seed-avg (threshold 0.00046), 2/3 folds. E0134 holdout 0.98767, shuffle 0.483;
   E0135 holdout 0.98877 (E0081 0.98862). Pending: notebook verification (vE0135); then root Short_notebook_2 = E0135.
 
+## Full-system MILP (started 29 Oct ~01:30, Alper agreed; runtime up to the 12 h notebook limit is fine)
+- src/shop_milp.py: one MILP per case over the whole topology (unit binaries, p_min / p_max, start / stop costs,
+  reservoir balances, rivers, tunnels, min flow / volume soft). Objective check on 2015-2018: valuing end storage with
+  SHOP-style global energy equivalents is wrong (plan AUC 0.70; Byrte threshold AUC 0.891 vs 0.984 for the plain intake
+  water value); a production cost of the intake end water value per MWh fits (plan AUC 0.869 vs 0.875 for price minus
+  intake water value; Vinje 0.82 vs 0.78). About 8 s per case per core.
+- Group `milp` (5 features) in src/features.py, cached in cache/milp_v1.npz by tools/milp_cache.py.
+
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted
   conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise), E0111, E0113, E0115 (dropped), E0116, E0117, E0118 (noise), E0119, E0120, E0121, E0122, E0123 (dropped), E0125, E0126, E0127, E0130 (noise), E0124 (member only) = 20 (E0128, E0129 are seed measurements); E0131 (dropped). **E0133 passes dev (+0.00036) -> counter restarts at E0133; since then: E0134 (member), E0135 (candidate #2 gain, not a #1 gain), E0136 (dropped) = 3.** (E0114 is a seed measurement).
@@ -102,7 +110,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vE0135 (job 25823793, notebook verification), vNB1 (job 25823794, root Short_notebook_1 = E0133). Root notebooks verified: Short_notebook_1 (E0108) 84.7 min / 18.4 GB, Short_notebook_2 (E0081)
+- vE0135 (job 25823793, notebook verification), vNB1 (job 25823794, root Short_notebook_1 = E0133), E0137 (25823820),
+  milp cache (25823906: full-system MILP for all 3,647 cases -> cache/milp_v1.npz), then E0138 (E0103 + milp), E0139 (E0132 + milp). Root notebooks verified: Short_notebook_1 (E0108) 84.7 min / 18.4 GB, Short_notebook_2 (E0081)
   35.6 min / 13.7 GB, both passed.
   (restarted after a path bug in verify_notebook)
 
