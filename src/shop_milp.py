@@ -156,11 +156,12 @@ def _river_cost(rv):
     return 0.0
 
 
-def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=False):
+def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=False, fix_u=None):
     """MILP for case i of the tensors T. Returns (u (14, H), pfrac (14, H), status). With lp=True the LP relaxation is
     solved instead and the first array is the effective margin of each unit (EUR/MWh): price - intake water value -
     (shadow value of water in the intake - in the outlet) per MWh, from the duals of the reservoir balances; it is the
-    threshold SHOP would see when the network (Vinjevatn room, spill, min flow) binds."""
+    threshold SHOP would see when the network (Vinjevatn room, spill, min flow) binds. fix_u (14, H) fixes the unit
+    states (e.g. to the MILP schedule) before the LP, so the duals reflect that commitment."""
     from scipy.optimize import milp, LinearConstraint, Bounds
     from scipy.sparse import coo_matrix
 
@@ -219,6 +220,8 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
             pmin = min(gd["p_min"], pmax)
             integ[ix("u", j, h)] = 1
             ub[ix("u", j, h)] = 1
+            if fix_u is not None and np.isfinite(fix_u[j, h]):
+                lb[ix("u", j, h)] = ub[ix("u", j, h)] = float(fix_u[j, h])
             ub[ix("su", j, h)] = 1
             ub[ix("sd", j, h)] = 1
             c[ix("p", j, h)] = -P[h] + (float(wv_end[RES.index(INTAKE[plant_of(g)])]) if value == "production" else 0.0)
@@ -355,14 +358,15 @@ def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G):
     return marg, pf, res.status, sh
 
 
-def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1, lp=False, shadows=False):
+def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1, lp=False, shadows=False,
+                fix_u=None):
     """Solve cases idx in parallel processes. Returns u (n, 14, H), pfrac (n, 14, H), status (n,) (with lp=True the
     first array is the effective margin, see solve_case)."""
     from joblib import Parallel, delayed
 
     def run(chunk):
         s = System(topo)
-        return [solve_case(s, T, i, value, time_limit, gap, lp) for i in chunk]
+        return [solve_case(s, T, i, value, time_limit, gap, lp, None if fix_u is None else fix_u[i]) for i in chunk]
 
     chunks = np.array_split(np.asarray(idx), max(1, min(len(idx), 64)))
     parts = Parallel(n_jobs=n_jobs)(delayed(run)(ch) for ch in chunks if len(ch))

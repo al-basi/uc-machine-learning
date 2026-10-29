@@ -518,7 +518,35 @@ def g_lpsys(T, S):
     return out
 
 
-GROUPS = {"lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+LPMF_CACHE = "cache/lpmf_v1.npz"
+
+
+def lp_margin_fixed(T):
+    """As lp_margin, with the unit states fixed to the MILP schedule (milp_schedule) before the LP."""
+    import os
+    from src.shop_milp import solve_cases
+    key = pd.DatetimeIndex(T["start"]).asi8
+    if os.path.exists(LPMF_CACHE):
+        z = np.load(LPMF_CACHE)
+        if len(z["key"]) == len(key) and (z["key"] == key).all():
+            return z["m"]
+    u, _ = milp_schedule(T)
+    m, pf, st = solve_cases(TOPO, T, np.arange(len(key)), lp=True, fix_u=u)
+    os.makedirs(os.path.dirname(LPMF_CACHE), exist_ok=True)
+    tmp = LPMF_CACHE + f".{os.getpid()}.tmp.npz"
+    np.savez_compressed(tmp, key=key, m=m, status=st)
+    os.replace(tmp, LPMF_CACHE)
+    return m
+
+
+def g_lpmf(T, S):
+    """Effective margin from the LP with the unit states fixed to the MILP schedule (shadow values of water under that
+    commitment): the margin, its z-score and the econ block over it."""
+    m = lp_margin_fixed(T)
+    return [("lpmf_m", m)] + _econ_from_margin(T["P"], m, S, "lpmf")
+
+
+GROUPS = {"lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 
