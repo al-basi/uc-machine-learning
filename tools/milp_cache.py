@@ -1,6 +1,7 @@
-"""Solve the full-system MILP (src/shop_milp.py) for every train and test case and write cache/milp_v1.npz.
+"""Solve the full-system MILP and its LP relaxation (src/shop_milp.py) for every train and test case and write
+cache/milp_v1.npz and cache/lpm_v1.npz.
 
-    python tools/milp_cache.py
+    python tools/milp_cache.py [milp] [lpm]
 """
 import sys
 import time
@@ -11,18 +12,18 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
 from run_exp import load_data  # noqa: E402
-from src.features import unit_static, milp_schedule  # noqa: E402
+from src.features import unit_static, milp_schedule, lp_margin  # noqa: E402
 import numpy as np  # noqa: E402
+from sklearn.metrics import roc_auc_score  # noqa: E402
 
 D = load_data(ROOT / "data")
 unit_static(D["topology"])
-t = time.time()
-u, pf = milp_schedule(D["T"])
-z = np.load(ROOT / "cache/milp_v1.npz")
-print(f"{len(u)} cases in {(time.time() - t) / 60:.1f} min, status counts {np.bincount(z['status'].astype(int))}, "
-      f"nan cases {int(np.isnan(u).any((1, 2)).sum())}, on rate {np.nanmean(u):.3f}", flush=True)
-n = len(D["train_cases"])
-Y = D["Y"]
-from sklearn.metrics import roc_auc_score  # noqa: E402
-ok = ~np.isnan(pf[:n]).any((1, 2))
-print("train agree", float((u[:n][ok] == Y[ok]).mean()), "AUC pf", roc_auc_score(Y[ok].ravel(), pf[:n][ok].ravel()))
+n, Y = len(D["train_cases"]), D["Y"]
+which = sys.argv[1:] or ["milp", "lpm"]
+for w in which:
+    t = time.time()
+    a, pf = (milp_schedule if w == "milp" else lp_margin)(D["T"])
+    ok = ~np.isnan(a[:n]).any((1, 2))
+    print(f"{w}: {len(a)} cases in {(time.time() - t) / 60:.1f} min, nan cases {int(np.isnan(a).any((1, 2)).sum())}, "
+          f"train AUC {roc_auc_score(Y[ok].ravel(), a[:n][ok].ravel()):.4f}, pf AUC "
+          f"{roc_auc_score(Y[ok].ravel(), pf[:n][ok].ravel()):.4f}", flush=True)

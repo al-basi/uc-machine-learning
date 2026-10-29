@@ -160,8 +160,12 @@ def _roll_sum(M, w):
 
 def _econ_for(P, wv, S, tag):
     """Features of the margin price - wv for thresholds wv (n, U)."""
-    n, U = wv.shape
-    M = P[:, None, :] - wv[:, :, None]                                  # (n, U, H)
+    return _econ_from_margin(P, P[:, None, :] - wv[:, :, None], S, tag)
+
+
+def _econ_from_margin(P, M, S, tag):
+    """Run / rolling / daily features of an hourly margin M (n, U, H)."""
+    n, U = M.shape[:2]
     A = M > 0
     length, msum, pos = _runs(A.reshape(n * U, H), M.reshape(n * U, H))
     pmax = S["p_max"].to_numpy()[None, :, None]
@@ -452,7 +456,38 @@ def g_milp(T, S):
             ("milp_u_roll5", _roll_sum(u, 5) / 5)]
 
 
-GROUPS = {"milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+LPM_CACHE = "cache/lpm_v1.npz"
+
+
+def lp_margin(T):
+    """Effective margin (n, U, H) from the LP relaxation of the MILP (shadow values of water), cached like the MILP."""
+    import os
+    from src.shop_milp import solve_cases
+    key = pd.DatetimeIndex(T["start"]).asi8
+    if os.path.exists(LPM_CACHE):
+        z = np.load(LPM_CACHE)
+        if len(z["key"]) == len(key) and (z["key"] == key).all():
+            return z["m"], z["pf"]
+    m, pf, st = solve_cases(TOPO, T, np.arange(len(key)), lp=True)
+    os.makedirs(os.path.dirname(LPM_CACHE), exist_ok=True)
+    tmp = LPM_CACHE + f".{os.getpid()}.tmp.npz"
+    np.savez_compressed(tmp, key=key, m=m, pf=pf, status=st)
+    os.replace(tmp, LPM_CACHE)
+    return m, pf
+
+
+def g_lpm(T, S):
+    """Effective margin from the full-system LP: price - intake water value - (shadow value of water in the intake -
+    in the outlet) per MWh, the LP power fraction, the margin over the week's price std, and the econ block (runs,
+    rolling and daily statistics) over this margin."""
+    m, pf = lp_margin(T)
+    P = T["P"]
+    out = [("lpm_m", m), ("lpm_pf", pf), ("lpm_shadow", m - (P[:, None, :] - _wv_in_out(T, S)[0][:, :, None]))]
+    econ = _econ_from_margin(P, m, S, "lpm")
+    return out + econ
+
+
+GROUPS = {"lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 

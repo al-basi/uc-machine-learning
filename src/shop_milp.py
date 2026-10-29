@@ -153,8 +153,11 @@ def _river_cost(rv):
     return 0.0
 
 
-def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3):
-    """MILP for case i of the tensors T. Returns (u (14, H), pfrac (14, H), status)."""
+def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=False):
+    """MILP for case i of the tensors T. Returns (u (14, H), pfrac (14, H), status). With lp=True the LP relaxation is
+    solved instead and the first array is the effective margin of each unit (EUR/MWh): price - intake water value -
+    (shadow value of water in the intake - in the outlet) per MWh, from the duals of the reservoir balances; it is the
+    threshold SHOP would see when the network (Vinjevatn room, spill, min flow) binds."""
     from scipy.optimize import milp, LinearConstraint, Bounds
     from scipy.sparse import coo_matrix
 
@@ -203,6 +206,7 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3):
 
     gi = {g: j for j, g in enumerate(UNITS)}
     ri = {r: j for j, r in enumerate(RES)}
+    bal = np.zeros((R, H), np.int64)                     # row index of each reservoir balance
     rvi = {r: j for j, r in enumerate(rivers)}
     for h in range(H):
         for j, g in enumerate(UNITS):
@@ -292,6 +296,7 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3):
                     outs.append((ix("t", ftun.index(d), h), 1.0) if d in ftun else (ix("pt", ptun.index(d), h), 1.0))
             terms += [(jj, -M3S_H * v) for jj, v in ins] + [(jj, M3S_H * v) for jj, v in outs]
             rhs = M3S_H * float(INF[h, INFLOW_COLS.index(r)]) + (V0[r] if h == 0 else 0.0)
+            bal[j, h] = nrow[0]
             add(terms, rhs, rhs)
     # end value of water
     if value != "production":
@@ -299,6 +304,8 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3):
             c[ix("V", j, H - 1)] -= float(wv_end[j]) * EE[r]
 
     A = coo_matrix((vals, (rows, cols)), shape=(nrow[0], N)).tocsr()
+    if lp:
+        return _solve_lp(sys_, A, np.array(lo), np.array(hi), c, lb, ub, bal, cg, wv_end, P, nv, off, G)
     res = milp(c, constraints=LinearConstraint(A, lo, hi), integrality=integ, bounds=Bounds(lb, ub),
                options={"time_limit": time_limit, "mip_rel_gap": gap, "disp": False})
     u = np.full((G, H), np.nan, np.float32)
@@ -311,13 +318,45 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3):
     return u, pf, res.status
 
 
-def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1):
-    """Solve cases idx in parallel processes. Returns u (n, 14, H), pfrac (n, 14, H), status (n,)."""
+def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G):
+    from scipy.optimize import linprog
+    from scipy.sparse import vstack
+    eq = lo == hi
+    up = ~eq & np.isfinite(hi)
+    dn = ~eq & np.isfinite(lo)
+    A_ub = vstack([A[up], -A[dn]]).tocsr()
+    b_ub = np.concatenate([hi[up], -lo[dn]])
+    eq_idx = np.cumsum(eq) - 1                           # row -> position among equality rows
+    res = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A[eq], b_eq=lo[eq], bounds=np.c_[lb, ub], method="highs")
+    marg = np.full((G, H), np.nan, np.float32)
+    pf = np.full((G, H), np.nan, np.float32)
+    if res.status == 0:
+        v = -res.eqlin.marginals[eq_idx[bal]]            # (R, H) EUR per Mm3 of extra water
+        x = res.x.reshape(H, nv)
+        pm = np.array([sys_.gen[g]["p_max"] for g in UNITS])[:, None]
+        pf = (x[:, off["p"][0]:off["p"][0] + G].T / pm).astype(np.float32)
+        for j, g in enumerate(UNITS):
+            p = plant_of(g)
+            src = sys_.plant_src[p][0]
+            r_in = src if sys_.kind[src] == "reservoir" else sys_.up[src][0]
+            dst = sys_.plant_dst[p]
+            while dst is not None and sys_.kind[dst] == "river":          # Lio -> r_Vest_Vassdraget -> Bandak
+                d = sys_.down.get(dst, [])
+                dst = d[0] if d else None
+            v_out = v[RES.index(dst)] if dst is not None else 0.0
+            w = (v[RES.index(r_in)] - v_out) * M3S_H / cg[g]
+            marg[j] = (P - float(wv_end[RES.index(INTAKE[p])]) - w).astype(np.float32)
+    return marg, pf, res.status
+
+
+def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1, lp=False):
+    """Solve cases idx in parallel processes. Returns u (n, 14, H), pfrac (n, 14, H), status (n,) (with lp=True the
+    first array is the effective margin, see solve_case)."""
     from joblib import Parallel, delayed
 
     def run(chunk):
         s = System(topo)
-        return [solve_case(s, T, i, value, time_limit, gap) for i in chunk]
+        return [solve_case(s, T, i, value, time_limit, gap, lp) for i in chunk]
 
     chunks = np.array_split(np.asarray(idx), max(1, min(len(idx), 64)))
     parts = Parallel(n_jobs=n_jobs)(delayed(run)(ch) for ch in chunks if len(ch))
