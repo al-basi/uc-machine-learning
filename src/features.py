@@ -505,6 +505,39 @@ def g_lpmx(T, S):
     return [(f"lpmx_pf_{k}", _h(pf[:, k])) for k in range(len(UNITS))] + [("lpmx_sib_pf", sib), ("lpmx_rank", rank)]
 
 
+LPMW_CACHE = "cache/lpmw_v1.npz"
+
+
+def lp_margin_wv(T):
+    """LP effective margins (2, n, U, H) with every end water value scaled by 0.9 and by 1.1, cached like lp_margin."""
+    import os
+    from src.shop_milp import solve_cases
+    key = pd.DatetimeIndex(T["start"]).asi8
+    if os.path.exists(LPMW_CACHE):
+        z = np.load(LPMW_CACHE)
+        if len(z["key"]) == len(key) and (z["key"] == key).all():
+            return z["m"]
+    m = np.stack([solve_cases(TOPO, T, np.arange(len(key)), lp=True, wv_scale=s)[0] for s in (0.9, 1.1)])
+    os.makedirs(os.path.dirname(LPMW_CACHE), exist_ok=True)
+    tmp = LPMW_CACHE + f".{os.getpid()}.tmp.npz"
+    np.savez_compressed(tmp, key=key, m=m)
+    os.replace(tmp, LPMW_CACHE)
+    return m
+
+
+def g_lpmw(T, S):
+    """Water value sensitivity of the LP: effective margins with all end water values at 0.9x and 1.1x, the part of
+    their spread the plain rescaling does not explain (network re-routing), and how many of the three LP solutions
+    (0.9x, 1x, 1.1x) give a positive margin."""
+    m0, _ = lp_margin(T)
+    lo, hi = lp_margin_wv(T)
+    P = T["P"][:, None, :]
+    # with no re-routing, m(s) = P - s * (P - m0); the residual is the network's own response
+    resid = (hi - lo) + 0.2 * (P - m0)
+    npos = (lo > 0).astype(np.float32) + (m0 > 0) + (hi > 0)
+    return [("lpmw_lo", lo), ("lpmw_hi", hi), ("lpmw_resid", resid), ("lpmw_npos", npos)]
+
+
 LPSYS_CACHE = "cache/lpsys_v1.npz"
 
 
@@ -611,7 +644,7 @@ def g_hl(T, S):
     return out + _econ_from_margin(P, m_hl, S, "hl")
 
 
-GROUPS = {"lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+GROUPS = {"lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 
