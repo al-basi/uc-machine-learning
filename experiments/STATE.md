@@ -55,6 +55,11 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
   water value); a production cost of the intake end water value per MWh fits (plan AUC 0.869 vs 0.875 for price minus
   intake water value; Vinje 0.82 vs 0.78). About 8 s per case per core.
 - Group `milp` (5 features) in src/features.py, cached in cache/milp_v1.npz by tools/milp_cache.py.
+- LP relaxation shadow values (29 Oct ~02:20): effective margin = price - intake wv - (shadow value of water in intake
+  - outlet) per MWh. Single-feature AUC 0.905 vs 0.875 (80 cases of 2015-2018; Hogga 0.942 vs 0.879, Haukeli 0.823 vs
+  0.762, Vinje +0.04, Tokke +0.02-0.03), about 2 s per case. Group `lpm` (16 features), cache/lpm_v1.npz.
+  Next: E0140 (E0103 + lpm), E0141 (E0132 + lpm) after `python tools/milp_cache.py lpm` on IDUN.
+- 29 Oct ~02:15: IDUN unreachable (ssh timeout to idun-login1, probably VPN); jobs keep running there.
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted
