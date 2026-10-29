@@ -546,7 +546,54 @@ def g_lpmf(T, S):
     return [("lpmf_m", m)] + _econ_from_margin(T["P"], m, S, "lpmf")
 
 
-GROUPS = {"lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+def head_loss_ratio(S):
+    """Per unit: (marginal MW per m3/s of the plant's first unit) / (marginal MW per m3/s of this unit when it starts as
+    the k-th unit in SHOP's start order), with all running units at their best-efficiency flow and the plant's main and
+    penstock head losses (k Q^2) from the topology, at nominal head (intake highest level - outlet line). 1 for single
+    unit plants; Tokke G3 / G4 / G2 1.011 / 1.043 / 1.079, Vinje G2 / G3 1.014 / 1.044."""
+    m = TOPO["model"]
+    gen, plant = m["generator"], m["plant"]
+    out = np.ones(len(UNITS), np.float32)
+    for p in S["plant"].unique():
+        us = S.index[S["plant"] == p].tolist()
+        if len(us) < 2:
+            continue
+        us = sorted(us, key=lambda u: S.loc[u, "unit_order"])
+        pl = plant[p]
+        head = TOPO["model"]["reservoir"][INTAKE[p]]["hrl"] - pl["outlet_line"]
+        qs, pen, prev, first = {}, {}, 0.0, None
+        for k, u in enumerate(us):
+            cur = min(gen[u]["turb_eff_curves"], key=lambda c: abs(c["ref"] - head))
+            qs[u] = (cur["x"][int(np.argmax(cur["y"]))], max(cur["y"]) / 100)
+            pen.setdefault(gen[u]["penstock"], []).append(qs[u][0])
+            Q = sum(q for q, _ in qs.values())
+            tot = 0.0
+            for v in us[:k + 1]:
+                pq = sum(pen[gen[v]["penstock"]])
+                h = head - float(pl["main_loss"][0]) * Q ** 2 - float(pl["penstock_loss"][gen[v]["penstock"] - 1]) * pq ** 2
+                tot += 9.81e-3 * h * qs[v][0] * qs[v][1]
+            marg = (tot - prev) / qs[u][0]
+            prev = tot
+            first = first or marg
+            out[UNITS.index(u)] = first / marg
+    return out
+
+
+def g_hl(T, S):
+    """Head-loss scaled thresholds: each unit's threshold multiplied by head_loss_ratio (the k-th unit of a plant needs a
+    higher price per MWh because the plant's head losses grow with its total flow). Margins over the scaled LP threshold
+    (price - ratio x (price - lpm_m)) and the scaled Totak-Vinjevatn system threshold, plus the econ block over the
+    first."""
+    r = head_loss_ratio(S)[None, :, None]
+    m, _ = lp_margin(T)
+    P = T["P"]
+    m_hl = P[:, None, :] - r * (P[:, None, :] - m)
+    sys_thr = 0.35 * _wv_end(T, "Totak") + 0.65 * _wv_end(T, "Vinjevatn")
+    out = [("hl_ratio", np.broadcast_to(r, m.shape)), ("hl_sys_m", P[:, None, :] - r * sys_thr[:, None, None])]
+    return out + _econ_from_margin(P, m_hl, S, "hl")
+
+
+GROUPS = {"hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 
