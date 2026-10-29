@@ -3,10 +3,11 @@
 Last update: 2026-10-28 ~23:00 CET (phase 3)
 
 ## Current best
-- **E0133 (dev pass, validation pending)**: plain logit average of E0103 + E0132 (E0132 = E0106 with level_cross: the 14
+- **E0133 (valid, verified) = new recommended #1**: plain logit average of E0103 + E0132 (E0132 = E0106 with level_cross: the 14
   stage-1 weekly level logits of all units as features). Dev 0.98476 vs E0108 0.98440 (+0.00036 > 0.00024, 3/3 folds;
   2020 +0.0010). E0132 alone 0.98422 (+0.00068 vs E0106). E0132 holdout 0.98897 (E0106 0.98867), label shuffle 0.494;
-  E0133 holdout 0.98964 (E0108 0.98954). Pending: notebook verification (vE0133); if it passes E0133 replaces E0108 as #1.
+  E0133 holdout 0.98964 (E0108 0.98954). Notebook verified (IDUN 4 cpu / 32 GB, 71.7 min, 18.9 GB, Spearman 0.99999999).
+  Root Short_notebook_1.ipynb = E0133 (re-verification vNB1 running). Kaggle submitted (public pending).
 - **E0108** (plain logit average of E0103 + E0106): dev 0.98440 (+0.00021 vs E0088, 3/3 folds), holdout 0.98954,
   label shuffle E0103 0.536 / E0106 0.466, notebook verified (92.5 min, 18.4 GB). Valid. **Recommended #1.** **Public 0.99182**
   (E0088 0.99193, equal within noise).
@@ -44,12 +45,12 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
 - Public margin over VT1: E0108 0.99182 - 0.99040 = +0.0014 (E0088 0.99193).
 
 - **E0135 (candidate #2 replacement, validation pending)**: plain logit average of E0081 + E0134 (XGBoost level model with
-  level_cross). Dev 0.98365, +0.00066 vs E0081 seed-avg (threshold 0.00046), 2/3 folds. Pending: E0134 holdout/shuffle,
-  E0135 holdout >= E0081 0.98862, notebook verification.
+  level_cross). Dev 0.98365, +0.00066 vs E0081 seed-avg (threshold 0.00046), 2/3 folds. E0134 holdout 0.98767, shuffle 0.483;
+  E0135 holdout 0.98877 (E0081 0.98862). Pending: notebook verification (vE0135); then root Short_notebook_2 = E0135.
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted
-  conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise), E0111, E0113, E0115 (dropped), E0116, E0117, E0118 (noise), E0119, E0120, E0121, E0122, E0123 (dropped), E0125, E0126, E0127, E0130 (noise), E0124 (member only) = 20 (E0128, E0129 are seed measurements); E0131 (dropped). **E0133 passes dev (+0.00036) -> counter restarts at E0133 (0).** (E0114 is a seed measurement).
+  conservatively, the counter restarts at E0103: since then without gain: E0105 (noise), E0104 (dropped) = 2; E0108 (blend E0103 + E0106) passes dev (+0.00021) -> counter restarts at E0108; since then: E0107, E0109, E0110, E0112 (noise), E0111, E0113, E0115 (dropped), E0116, E0117, E0118 (noise), E0119, E0120, E0121, E0122, E0123 (dropped), E0125, E0126, E0127, E0130 (noise), E0124 (member only) = 20 (E0128, E0129 are seed measurements); E0131 (dropped). **E0133 passes dev (+0.00036) -> counter restarts at E0133; since then: E0134 (member), E0135 (candidate #2 gain, not a #1 gain) = 2.** (E0114 is a seed measurement).
   Before E0103: E0086, E0089-E0102 (14 without gain).
 - M3 reached; two diverse valid candidates exist (E0108 LightGBM blend, E0081 XGBoost, both verified).
 
@@ -101,7 +102,7 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   short (20 min). Module `Python/3.14.2-GCCcore-15.2.0`. Work dir `/cluster/work/alpery/uc-ml`.
 
 ## Running jobs (IDUN)
-- vE0133 (job 25823569, notebook verification), hE0134 / sE0134 (holdout + full fit, label shuffle of E0134). Root notebooks verified: Short_notebook_1 (E0108) 84.7 min / 18.4 GB, Short_notebook_2 (E0081)
+- vE0135 (job 25823793, notebook verification), vNB1 (job 25823794, root Short_notebook_1 = E0133). Root notebooks verified: Short_notebook_1 (E0108) 84.7 min / 18.4 GB, Short_notebook_2 (E0081)
   35.6 min / 13.7 GB, both passed.
   (restarted after a path bug in verify_notebook)
 
