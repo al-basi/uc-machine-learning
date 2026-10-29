@@ -506,6 +506,50 @@ def commit_dp(M, pmin, pmax, sc, stc):
     return (Fon + Bon) - (Foff + Boff)
 
 
+def plant_commit_dp(G, sc, stc):
+    """Plant commitment by dynamic programming: G (k, n_units, H) is the hourly profit of each unit when on, in the
+    plant's start order; the state is the number of running units (the first ones in that order), and moving between
+    states pays the start / stop costs (n_units,) of the units that change. First and last state are free. Returns,
+    per unit, best profit with the unit on at h - best with it off (k, n_units, H)."""
+    k, nu, nh = G.shape
+    cum = np.concatenate([np.zeros((k, 1, nh)), np.cumsum(G, 1)], 1)              # profit of state s = first s units
+    csc, cstc = np.concatenate([[0.0], np.cumsum(sc)]), np.concatenate([[0.0], np.cumsum(stc)])
+    trans = np.array([[-(csc[b] - csc[a]) if b >= a else -(cstc[a] - cstc[b]) for b in range(nu + 1)]
+                      for a in range(nu + 1)])                                      # trans[a, b]: from a to b units
+    F = np.empty((k, nu + 1, nh))
+    F[:, :, 0] = cum[:, :, 0]
+    for t in range(1, nh):
+        F[:, :, t] = cum[:, :, t] + (F[:, :, t - 1][:, :, None] + trans[None]).max(1)
+    B = np.zeros((k, nu + 1, nh))
+    for t in range(nh - 2, -1, -1):
+        B[:, :, t] = (trans[None] + (cum[:, :, t + 1] + B[:, :, t + 1])[:, None, :]).max(2)
+    V = F + B
+    return np.stack([V[:, j + 1:].max(1) - V[:, :j + 1].max(1) for j in range(nu)], 1)
+
+
+def g_pdp(T, S):
+    """Plant commitment DP on the LP effective margin: units start in SHOP's order (Tokke G1 G3 G4 G2, Vinje G1 G2
+    G3) with their own margins (head-loss scaled for the k-th unit) and start / stop costs; max-marginal of on vs
+    off over the start cost and its sign. Single-unit plants reduce to the ucdp feature."""
+    gen = TOPO["model"]["generator"]
+    n = len(T["P"])
+    m, _ = lp_margin(T)
+    P = T["P"][:, None, :]
+    m = P - head_loss_ratio(S)[None, :, None] * (P - m)
+    d = np.zeros_like(m, dtype=np.float64)
+    for p in S["plant"].unique():
+        us = sorted(S.index[S["plant"] == p], key=lambda u: S.loc[u, "unit_order"])
+        idx = [UNITS.index(u) for u in us]
+        pmin, pmax = S.loc[us, "p_min"].to_numpy(float), S.loc[us, "p_max"].to_numpy(float)
+        M = m[:, idx].astype(np.float64)
+        G = pmax[None, :, None] * np.maximum(M, 0) + pmin[None, :, None] * np.minimum(M, 0)
+        sc = S.loc[us, "start_cost"].to_numpy(float)
+        stc = np.array([gen[u]["stopcost_const"] for u in us], float)
+        d[:, idx] = plant_commit_dp(G, sc, stc)
+    rel = d / (S["start_cost"].to_numpy(float)[None, :, None] + 1.0)
+    return [("pdp_d", np.clip(rel, -50, 50)), ("pdp_on", (d > 0).astype(np.float32))]
+
+
 def g_ucdp(T, S):
     """Single-unit commitment with the unit's real start / stop costs on the LP effective margin and on the intake water
     value margin: max-marginal of on vs off per hour (over the start cost), its sign, and the same with 3x start
@@ -682,7 +726,7 @@ def g_hl(T, S):
     return out + _econ_from_margin(P, m_hl, S, "hl")
 
 
-GROUPS = {"ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+GROUPS = {"pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 

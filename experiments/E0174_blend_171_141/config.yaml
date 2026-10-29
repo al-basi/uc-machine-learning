@@ -1,0 +1,12 @@
+exp_id: E0174
+parent_id: E0147
+hypothesis: ucdp lifts the plain LightGBM member (E0171 +0.00038) but not the cross-unit level model (E0172 +0.00011, 2021 -0.0002); keeping the level model without it may keep E0141's 2019 / 2021 strength while taking E0171's 2020 gain.
+change: plain logit average of E0171 (E0140 + ucdp) + E0141
+model_family: blend
+uses_future_volume: false
+members: [E0171, E0141]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape, lpm, ucdp]
+model:
+  type: blend
