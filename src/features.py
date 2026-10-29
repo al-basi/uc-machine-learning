@@ -15,12 +15,15 @@ from src.data import UNITS, RES, INFLOW_COLS, MINF_COLS, MINV_COLS, H, INTAKE, O
 
 FUTURE_VOLUME_GROUPS = {"volume_future"}
 MAX_VOL = {}  # filled by unit_static from the topology
+TOPO = {}     # the topology itself (for the MILP group), filled by unit_static
 
 
 def unit_static(topology):
     gen = topology["model"]["generator"]
     res = topology["model"]["reservoir"]
     MAX_VOL.update({r: float(res[r]["max_vol"]) for r in RES})
+    TOPO.clear()
+    TOPO.update(topology)
     S = pd.DataFrame(index=UNITS)
     S["unit_id"] = np.arange(len(UNITS))
     S["plant"] = [plant_of(u) for u in UNITS]
@@ -415,7 +418,41 @@ def g_lp_hk(T, S):
             ("lph_haukeli_wk", _c(gH.mean(1)))]
 
 
-GROUPS = {"base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+MILP_CACHE = "cache/milp_v1.npz"   # MILP results keyed by case start times (src/shop_milp.py takes ~8 s per case)
+
+
+def milp_schedule(T):
+    """u, pfrac (n, U, H) of the full-system MILP for every case of T; read from MILP_CACHE when it holds exactly
+    these case starts, else solved here (all cores) and written to the cache."""
+    import os
+    from src.shop_milp import solve_cases
+    key = pd.DatetimeIndex(T["start"]).asi8
+    if os.path.exists(MILP_CACHE):
+        z = np.load(MILP_CACHE)
+        if len(z["key"]) == len(key) and (z["key"] == key).all():
+            return z["u"], z["pf"]
+    u, pf, st = solve_cases(TOPO, T, np.arange(len(key)))
+    os.makedirs(os.path.dirname(MILP_CACHE), exist_ok=True)
+    tmp = MILP_CACHE + f".{os.getpid()}.tmp.npz"
+    np.savez_compressed(tmp, key=key, u=u, pf=pf, status=st)
+    os.replace(tmp, MILP_CACHE)
+    return u, pf
+
+
+def g_milp(T, S):
+    """Schedule of the full-system unit commitment MILP (src/shop_milp.py): unit on / off, power fraction, share of
+    the plant's units on, the unit's weekly on fraction and a centred 5 h mean of on / off. Inputs of the case only."""
+    u, pf = milp_schedule(T)
+    plant = S["plant"].to_numpy()
+    pfrac = np.empty_like(u)
+    for p in np.unique(plant):
+        m = plant == p
+        pfrac[:, m] = u[:, m].mean(1, keepdims=True)
+    return [("milp_u", u), ("milp_pf", pf), ("milp_plant_frac", pfrac), ("milp_u_wk", u.mean(-1, keepdims=True)),
+            ("milp_u_roll5", _roll_sum(u, 5) / 5)]
+
+
+GROUPS = {"milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 
