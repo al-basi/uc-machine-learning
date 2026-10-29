@@ -1,0 +1,12 @@
+exp_id: E0173
+parent_id: E0147
+hypothesis: The E0147 blend (plain LightGBM + cross-unit level model, both with the LP margin) with the single-unit commitment DP features (ucdp) in both members.
+change: plain logit average of E0171 + E0172 (E0140 / E0141 + ucdp)
+model_family: blend
+uses_future_volume: false
+members: [E0171, E0172]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape, lpm, ucdp]
+model:
+  type: blend
