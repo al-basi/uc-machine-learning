@@ -1,0 +1,11 @@
+exp_id: E0170
+parent_id: E0147
+hypothesis: The sequence NN with LP margin channels (E0169) sees the whole week jointly for all 14 units, a different error structure from the row-wise trees; a small leave-one-fold-out weight on it can lift the E0147 blend.
+change: weighted logit blend of E0140 + E0141 + E0169 (weights fitted leave-one-fold-out)
+model_family: blend
+uses_future_volume: false
+members: [E0140, E0141, E0169]
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape, lpm, nn_channels]
+model:
+  type: blend
