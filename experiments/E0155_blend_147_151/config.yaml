@@ -1,0 +1,12 @@
+exp_id: E0155
+parent_id: E0147
+hypothesis: With the LP margin both tree families reach the same level (E0147 0.98843, E0151 0.98835); averaging the four members mixes model-specific errors.
+change: plain logit average of E0140 + E0141 + E0149 + E0150
+model_family: blend
+uses_future_volume: false
+members: [E0140, E0141, E0149, E0150]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend

@@ -14,7 +14,7 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
   + lpm, 0.98767). Dev 0.98835 vs E0135 0.98365 (+0.0047, 3/3). Holdout 0.98938 (E0135 0.98877), shuffle 0.529 / 0.487.
   Notebook verification running (vE0151).
 - E0152 / E0153 (+ lpsys, hourly shadow values of 6 key reservoirs) and their blend E0154: noise (+0.00019 vs E0147).
-- Plateau counter restarts at E0147 (dev gain): since then E0148, E0152, E0153, E0154 (noise) = 4.
+- Plateau counter restarts at E0147 (dev gain): since then E0148, E0152, E0153, E0154, E0155 (noise) = 5.
 - **E0144 = overfit by the holdout rule**: plain average of E0138 (E0103 + milp) + E0139 (E0132 + milp). Dev 0.98733 vs
   E0133 0.98476 (+0.0026, 2020 +0.0072) but holdout 0.98928 < 0.98964 (-0.00036). The loss is Haukeli (holdout per
   unit -0.013 / -0.021); dev shows the same (Haukeli 2019 +0.009, 2020 +0.03, 2021 -0.003): the MILP's Haukeli economics
