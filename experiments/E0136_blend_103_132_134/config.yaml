@@ -1,0 +1,12 @@
+exp_id: E0136
+parent_id: E0133
+hypothesis: The XGBoost cross-unit level model (E0134) adds a second tree family to the E0133 level blend.
+change: plain logit average of E0103 + E0132 + E0134
+model_family: blend
+uses_future_volume: false
+members: [E0103, E0132, E0134]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
