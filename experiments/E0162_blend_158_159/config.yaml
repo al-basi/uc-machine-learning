@@ -1,0 +1,12 @@
+exp_id: E0162
+parent_id: E0147
+hypothesis: The head-loss scaled margins (hl) in both members of E0147.
+change: plain logit average of E0158 + E0159
+model_family: blend
+uses_future_volume: false
+members: [E0158, E0159]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend

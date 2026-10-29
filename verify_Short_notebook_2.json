@@ -1,16 +1,16 @@
 {
  "notebook": "Short_notebook_2.ipynb",
  "returncode": 0,
- "wall_min": 72.72093925873439,
- "peak_ram_gb": 19.994841088,
+ "wall_min": 86.5295833269755,
+ "peak_ram_gb": 21.85984,
  "threads": 4,
  "network": "blocked (non-localhost)",
- "machine": "IDUN idun-03-23 Slurm job 25827268 (4 cpus, 32768 MB)",
- "workdir": "/tmp/verify_gjc7p_4z",
+ "machine": "IDUN idun-03-24 Slurm job 25831291 (4 cpus, 32768 MB)",
+ "workdir": "/tmp/verify_s8b5y1sy",
  "same_ids": true,
  "same_columns": true,
- "spearman": 0.999999980545867,
+ "spearman": 0.9999999562169937,
  "max_abs_diff": 1.0000000000287557e-06,
- "mean_abs_diff": 1.520760028148671e-08,
+ "mean_abs_diff": 1.5277386816785628e-08,
  "passed": true
 }

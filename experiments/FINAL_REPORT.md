@@ -34,8 +34,9 @@ The MILP schedule itself (group `milp`, E0138/E0139/E0144) gave +0.0026 on dev b
 rule, Haukeli again) and adds nothing on top of the LP margin (E0148, noise). Other valid, verified models: E0133
 (dev 0.98476, holdout 0.98964, public 0.99196), E0135 (0.98365, 0.98877), E0108 (0.98440, 0.98954, 0.99182), E0081
 (0.98272, 0.98862, 0.99123).
-Root copies: `Short_notebook_1.ipynb` = E0147, `Short_notebook_2.ipynb` = E0151; their re-verification on IDUN is
-recorded in `verify_Short_notebook_1.json` / `verify_Short_notebook_2.json`.
+Root copies, re-verified on IDUN (4 cpu / 32 GB, network blocked): `Short_notebook_1.ipynb` = E0147 (102.8 min, peak
+20.7 GB, Spearman 0.99999999, `verify_Short_notebook_1.json`), `Short_notebook_2.ipynb` = E0151 (86.5 min, 21.9 GB,
+Spearman 0.99999996, `verify_Short_notebook_2.json`).
 
 ## 2. Where we stand versus the Virtual Teams (public LB, 27 Oct)
 E0147 public 0.99278 is above every VT: VT1 0.99040 (+0.0024), VT2 0.99022 (+0.0026), VT3 0.97816, ..., VT10 0.50000.
