@@ -13,7 +13,7 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
 - **E0151 (valid, verified) = new recommended #2** (notebook 85.5 min, 21.9 GB; root Short_notebook_2 = E0151, re-verified 86.5 min): plain average of E0149 (E0081 + lpm, 0.98753) + E0150 (E0134
   + lpm, 0.98767). Dev 0.98835 vs E0135 0.98365 (+0.0047, 3/3). Holdout 0.98938 (E0135 0.98877), shuffle 0.529 / 0.487.
 - E0152 / E0153 (+ lpsys, hourly shadow values of 6 key reservoirs) and their blend E0154: noise (+0.00019 vs E0147).
-- Plateau counter restarts at E0147 (dev gain): since then E0148, E0152, E0153, E0154, E0155, E0156, E0157, E0158, E0159, E0160, E0162, E0163, E0164, E0165 (noise), E0161, E0166 (dropped) = 16. lpmx (cross-unit LP power fractions) does not help. Running: E0167 / E0168 (E0140 / E0141 + lpmw, LP margin at 0.9x / 1.1x end water values; cache job lpmw first).
+- Plateau counter restarts at E0147 (dev gain): since then E0148, E0152, E0153, E0154, E0155, E0156, E0157, E0158, E0159, E0160, E0162, E0163, E0164, E0165 (noise), E0161, E0166 (dropped) = 16. lpmx (cross-unit LP power fractions) does not help. E0167 (E0140 + lpmw, LP margin at 0.9x / 1.1x end water values) dropped (17). Running: E0168 (E0141 + lpmw), E0169 (seq NN E0053 + per-unit LP margin channels, as a diverse blend member).
 - E0156 / E0157: LP margin with unit states fixed to the MILP schedule (lpmf): noise.
 - **E0144 = overfit by the holdout rule**: plain average of E0138 (E0103 + milp) + E0139 (E0132 + milp). Dev 0.98733 vs
   E0133 0.98476 (+0.0026, 2020 +0.0072) but holdout 0.98928 < 0.98964 (-0.00036). The loss is Haukeli (holdout per
