@@ -1,0 +1,12 @@
+exp_id: E0144
+parent_id: E0133
+hypothesis: The E0133 blend with both members given the MILP schedule features (E0138, E0139).
+change: plain logit average of E0138 + E0139
+model_family: blend
+uses_future_volume: false
+members: [E0138, E0139]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend

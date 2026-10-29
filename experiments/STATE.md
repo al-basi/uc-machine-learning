@@ -3,11 +3,14 @@
 Last update: 2026-10-28 ~23:00 CET (phase 3)
 
 ## Current best
+- **E0144 (dev pass, validation pending)**: plain logit average of E0138 (E0103 + milp) + E0139 (E0132 + milp). Dev 0.98733
+  vs E0133 0.98476 (+0.0026; 2019 +0.0008, 2020 +0.0072, 2021 -0.0002). The MILP schedule features fix most of the
+  2020 gap. Pending: holdout + shuffle of E0138/E0139 (running), E0144 holdout, notebook (MILP inside, ~2 h extra).
 - **E0133 (valid, verified) = new recommended #1**: plain logit average of E0103 + E0132 (E0132 = E0106 with level_cross: the 14
   stage-1 weekly level logits of all units as features). Dev 0.98476 vs E0108 0.98440 (+0.00036 > 0.00024, 3/3 folds;
   2020 +0.0010). E0132 alone 0.98422 (+0.00068 vs E0106). E0132 holdout 0.98897 (E0106 0.98867), label shuffle 0.494;
   E0133 holdout 0.98964 (E0108 0.98954). Notebook verified (IDUN 4 cpu / 32 GB, 71.7 min, 18.9 GB, Spearman 0.99999999).
-  Root Short_notebook_1.ipynb = E0133 (re-verification vNB1 running). **Public 0.99196** (E0108 0.99182).
+  Root Short_notebook_1.ipynb = E0133, verified (87.0 min, 18.9 GB, Spearman 0.99999999). **Public 0.99196** (E0108 0.99182).
 - **E0108** (plain logit average of E0103 + E0106): dev 0.98440 (+0.00021 vs E0088, 3/3 folds), holdout 0.98954,
   label shuffle E0103 0.536 / E0106 0.466, notebook verified (92.5 min, 18.4 GB). Valid. **Recommended #1.** **Public 0.99182**
   (E0088 0.99193, equal within noise).
@@ -46,7 +49,8 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
 
 - **E0135 (candidate #2 replacement, validation pending)**: plain logit average of E0081 + E0134 (XGBoost level model with
   level_cross). Dev 0.98365, +0.00066 vs E0081 seed-avg (threshold 0.00046), 2/3 folds. E0134 holdout 0.98767, shuffle 0.483;
-  E0135 holdout 0.98877 (E0081 0.98862). Pending: notebook verification (vE0135); then root Short_notebook_2 = E0135.
+  E0135 holdout 0.98877 (E0081 0.98862). Notebook verified (74.7 min, 18.6 GB). Root Short_notebook_2 = E0135
+  (re-verification vNB2 running). E0135 replaces E0081 as #2.
 
 ## Full-system MILP (started 29 Oct ~01:30, Alper agreed; runtime up to the 12 h notebook limit is fine)
 - src/shop_milp.py: one MILP per case over the whole topology (unit binaries, p_min / p_max, start / stop costs,
@@ -59,7 +63,8 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
   - outlet) per MWh. Single-feature AUC 0.905 vs 0.875 (80 cases of 2015-2018; Hogga 0.942 vs 0.879, Haukeli 0.823 vs
   0.762, Vinje +0.04, Tokke +0.02-0.03), about 2 s per case. Group `lpm` (16 features), cache/lpm_v1.npz.
   Next: E0140 (E0103 + lpm), E0141 (E0132 + lpm) after `python tools/milp_cache.py lpm` on IDUN.
-- 29 Oct ~02:15: IDUN unreachable (ssh timeout to idun-login1, probably VPN); jobs keep running there.
+- IDUN was unreachable 29 Oct ~02:15-07:00 (VPN); jobs kept running.
+- Results: E0138 (E0103 + milp) 0.98608 (+0.0026), E0139 (E0132 + milp) 0.98696 (+0.0027), both mostly 2020.
 
 ## Plateau counter (stop rule: M3 + 2 diverse valid candidates + 25 experiments without dev gain)
 - Dev gains: E0085 and E0088 (27 Oct 18:00-18:30), E0103 (28 Oct 12:20, +0.0004 single model, 3/3 folds). Counted

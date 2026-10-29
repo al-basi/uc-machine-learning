@@ -16,7 +16,7 @@ import nbformat
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULES = ["data", "features", "models", "train"]
+MODULES = ["data", "shop_milp", "features", "models", "train"]
 
 TEAM_HEADER = """# Short notebook: {exp_id}
 
@@ -188,7 +188,8 @@ def main_blend(exp_id, exp_dir, cfg):
     nb.cells.append(nbformat.v4.new_markdown_cell("## Constants (blend members, from the experiment configs)"))
     nb.cells.append(nbformat.v4.new_code_cell(f"MEMBERS = {members!r}\n"))
     titles = {"data": "Data loading and per-case tensors", "features": "Feature engineering",
-              "models": "Models", "train": "Helpers", "nn": "Sequence neural network"}
+              "models": "Models", "train": "Helpers", "nn": "Sequence neural network",
+              "shop_milp": "Full-system unit commitment MILP / LP per case"}
     for mod in modules:
         nb.cells.append(nbformat.v4.new_markdown_cell(f"## {titles[mod]}"))
         nb.cells.append(nbformat.v4.new_code_cell(strip_local_imports((ROOT / "src" / f"{mod}.py").read_text())))
@@ -226,7 +227,7 @@ def main(exp_id):
              f"TRAIN_EXCLUDE_YEARS = {cfg.get('train_exclude_years', [])!r}   # years left out of training\n")
     nb.cells.append(nbformat.v4.new_code_cell(const))
     titles = {"data": "Data loading and per-case tensors", "features": "Feature engineering",
-              "models": "Models", "train": "Helpers"}
+              "models": "Models", "train": "Helpers", "shop_milp": "Full-system unit commitment MILP / LP per case"}
     for mod in MODULES:
         nb.cells.append(nbformat.v4.new_markdown_cell(f"## {titles[mod]}"))
         nb.cells.append(nbformat.v4.new_code_cell(strip_local_imports((ROOT / "src" / f"{mod}.py").read_text())))
