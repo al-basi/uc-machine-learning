@@ -487,6 +487,24 @@ def g_lpm(T, S):
     return out + econ
 
 
+def g_lpmx(T, S):
+    """Cross-unit view of the LP at the same hour: the LP power fraction of every unit (lpmx_pf_<k>, the same for every
+    row of the case hour), the mean LP power fraction of the unit's plant siblings and the unit's margin rank within its
+    plant (0 best, 1 worst)."""
+    m, pf = lp_margin(T)
+    plant = S["plant"].to_numpy()
+    sib = np.zeros_like(pf)
+    rank = np.zeros_like(m)
+    for p in np.unique(plant):
+        idx = np.flatnonzero(plant == p)
+        if len(idx) < 2:
+            continue
+        tot = pf[:, idx].sum(1, keepdims=True)
+        sib[:, idx] = (tot - pf[:, idx]) / (len(idx) - 1)
+        rank[:, idx] = m[:, idx].argsort(1)[:, ::-1].argsort(1) / (len(idx) - 1)
+    return [(f"lpmx_pf_{k}", _h(pf[:, k])) for k in range(len(UNITS))] + [("lpmx_sib_pf", sib), ("lpmx_rank", rank)]
+
+
 LPSYS_CACHE = "cache/lpsys_v1.npz"
 
 
@@ -593,7 +611,7 @@ def g_hl(T, S):
     return out + _econ_from_margin(P, m_hl, S, "hl")
 
 
-GROUPS = {"hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+GROUPS = {"lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 
