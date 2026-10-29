@@ -10,7 +10,8 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
   (per unit -0.008 / -0.020) but gains in every dev year with lpm (2021 +0.003 to +0.006), so a Haukeli fix would be
   guided by the holdout only: not done.
 - **E0151 (candidate #2 replacement, validation running)**: plain average of E0149 (E0081 + lpm, 0.98753) + E0150 (E0134
-  + lpm, 0.98767). Dev 0.98835 vs E0135 0.98365 (+0.0047, 3/3). Running: hE0149/sE0149/hE0150/sE0150.
+  + lpm, 0.98767). Dev 0.98835 vs E0135 0.98365 (+0.0047, 3/3). Holdout 0.98938 (E0135 0.98877), shuffle 0.529 / 0.487.
+  Notebook verification running (vE0151).
 - Running: lpsys cache, then E0152 (E0140 + lpsys) and E0153 (E0141 + lpsys): hourly shadow values of 6 key reservoirs.
 - **E0144 = overfit by the holdout rule**: plain average of E0138 (E0103 + milp) + E0139 (E0132 + milp). Dev 0.98733 vs
   E0133 0.98476 (+0.0026, 2020 +0.0072) but holdout 0.98928 < 0.98964 (-0.00036). The loss is Haukeli (holdout per

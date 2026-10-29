@@ -59,3 +59,6 @@ Model trained on all dev cases (2015-2021, minus the 7 day purge before 2022), s
 | 2026-10-29 11:53 | E0143 | da1abeb | cv=0.98816 | holdout=0.98920 |
 | 2026-10-29 11:53 | E0147 | da1abeb | cv=0.98826 (plain 0.98843) | holdout=0.98979 (E0133 0.98964) |
 | 2026-10-29 11:53 | E0148 | da1abeb | cv=0.98825 (plain 0.98858) | holdout=0.98967 |
+| 2026-10-29 12:58 | E0149 | dbdbab7 | cv=0.98753 | holdout=0.98927 |
+| 2026-10-29 12:58 | E0150 | dbdbab7 | cv=0.98767 | holdout=0.98869 |
+| 2026-10-29 12:58 | E0151 | dbdbab7 | cv=0.98819 (plain 0.98835) | holdout=0.98938 (E0135 0.98877) |
