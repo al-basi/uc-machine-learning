@@ -64,10 +64,15 @@
   "Kjela_G1": 0.986988846614886,
   "Vesle Kjela_G1": 0.9937409186879105
  },
+ "holdout_2022": 0.989672973185258,
+ "holdout_members": {
+  "E0142": 0.9895238925579837,
+  "E0143": 0.989201054558
+ },
  "runtime_min": 0.0,
  "hardware": "local",
- "git_commit": "8558684",
- "date": "2026-10-29 11:16",
+ "git_commit": "da1abeb",
+ "date": "2026-10-29 11:53",
  "final_weights_used": {
   "E0142": 0.5,
   "E0143": 0.5

@@ -53,3 +53,9 @@ Model trained on all dev cases (2015-2021, minus the 7 day purge before 2022), s
 | 2026-10-29 10:57 | E0138 | b1c2650 | cv=0.98608 | holdout=0.98912 |
 | 2026-10-29 10:57 | E0139 | b1c2650 | cv=0.98696 | holdout=0.98873 |
 | 2026-10-29 10:57 | E0144 | b1c2650 | cv=0.98708 (plain 0.98733) | holdout=0.98928 (E0133 0.98964: overfit by rule) |
+| 2026-10-29 11:53 | E0140 | da1abeb | cv=0.98741 | holdout=0.98961 |
+| 2026-10-29 11:53 | E0141 | da1abeb | cv=0.98814 | holdout=0.98934 |
+| 2026-10-29 11:53 | E0142 | da1abeb | cv=0.98775 | holdout=0.98952 |
+| 2026-10-29 11:53 | E0143 | da1abeb | cv=0.98816 | holdout=0.98920 |
+| 2026-10-29 11:53 | E0147 | da1abeb | cv=0.98826 (plain 0.98843) | holdout=0.98979 (E0133 0.98964) |
+| 2026-10-29 11:53 | E0148 | da1abeb | cv=0.98825 (plain 0.98858) | holdout=0.98967 |
