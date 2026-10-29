@@ -487,6 +487,44 @@ def g_lpm(T, S):
     return out + econ
 
 
+def commit_dp(M, pmin, pmax, sc, stc):
+    """Single-unit commitment by dynamic programming over the hours of M (k, H) (EUR/MWh margin): on earns
+    pmax x m when m > 0 and pmin x m otherwise, a start costs sc and a stop stc, the first and last state are free.
+    Returns the max-marginal (best profit with the unit on at h - best with it off at h), (k, H)."""
+    k, nh = M.shape
+    g = pmax[:, None] * np.maximum(M, 0) + pmin[:, None] * np.minimum(M, 0)
+    Fon, Foff = np.empty((k, nh)), np.empty((k, nh))
+    Fon[:, 0], Foff[:, 0] = g[:, 0], 0.0
+    for t in range(1, nh):
+        Fon[:, t] = g[:, t] + np.maximum(Fon[:, t - 1], Foff[:, t - 1] - sc)
+        Foff[:, t] = np.maximum(Foff[:, t - 1], Fon[:, t - 1] - stc)
+    Bon, Boff = np.zeros((k, nh)), np.zeros((k, nh))
+    for t in range(nh - 2, -1, -1):
+        on_next = g[:, t + 1] + Bon[:, t + 1]
+        Bon[:, t] = np.maximum(on_next, Boff[:, t + 1] - stc)
+        Boff[:, t] = np.maximum(Boff[:, t + 1], on_next - sc)
+    return (Fon + Bon) - (Foff + Boff)
+
+
+def g_ucdp(T, S):
+    """Single-unit commitment with the unit's real start / stop costs on the LP effective margin and on the intake water
+    value margin: max-marginal of on vs off per hour (over the start cost), its sign, and the same with 3x start
+    costs. Bridges short negative dips that the run features (positive stretches only) split."""
+    gen = TOPO["model"]["generator"]
+    n, U = len(T["P"]), len(UNITS)
+    pmin, pmax = np.tile(S["p_min"].to_numpy(float), n), np.tile(S["p_max"].to_numpy(float), n)
+    sc = np.tile(S["start_cost"].to_numpy(float), n)
+    stc = np.tile(np.array([gen[u]["stopcost_const"] for u in UNITS], float), n)
+    m, _ = lp_margin(T)
+    wv_m = T["P"][:, None, :] - _wv_in_out(T, S)[0][:, :, None]
+    out = []
+    for tag, M, f in (("ucdp", m, 1.0), ("ucdp3", m, 3.0), ("ucdp_wv", wv_m, 1.0)):
+        d = commit_dp(np.asarray(M, float).reshape(n * U, H), pmin, pmax, f * sc, f * stc).reshape(n, U, H)
+        rel = d / (f * sc.reshape(n, U)[:, :, None] + 1.0)
+        out += [(f"{tag}_d", np.clip(rel, -50, 50)), (f"{tag}_on", (d > 0).astype(np.float32))]
+    return out
+
+
 def g_lpmx(T, S):
     """Cross-unit view of the LP at the same hour: the LP power fraction of every unit (lpmx_pf_<k>, the same for every
     row of the case hour), the mean LP power fraction of the unit's plant siblings and the unit's margin rank within its
@@ -644,7 +682,7 @@ def g_hl(T, S):
     return out + _econ_from_margin(P, m_hl, S, "hl")
 
 
-GROUPS = {"lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+GROUPS = {"ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 

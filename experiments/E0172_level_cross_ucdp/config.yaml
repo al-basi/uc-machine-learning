@@ -1,0 +1,42 @@
+exp_id: E0172
+parent_id: E0141
+hypothesis: SHOP commits with real start / stop costs, so schedules are blocky and bridge short negative dips; Haukeli (4.9 MW, 143 + 143 EUR start / stop) is the weakest unit every year (0.960-0.967). A single-unit commitment DP on the LP margin with the real costs gives the max-marginal of on vs off per hour, which the run features (positive stretches only) do not.
+change: E0141 + ucdp (6 features, single-unit commitment DP max-marginals on the LP margin at 1x / 3x start costs and on the intake water value margin)
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpm
+  - ucdp
+model:
+  type: lgbm_level
+  level_cross: true
+  num_boost_round: 900
+  categorical:
+  - unit_id
+  params:
+    learning_rate: 0.05
+    num_leaves: 127
+    min_data_in_leaf: 2000
+    feature_fraction: 0.8
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 10.0
+    max_bin: 255
+    num_threads: 16
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022
