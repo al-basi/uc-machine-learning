@@ -1,0 +1,25 @@
+exp_id: E0169
+parent_id: E0053
+hypothesis: The sequence NN (E0053, 0.970) lacks the network margin that lifted the trees by +0.003 to +0.004; with the per-unit LP margin channels it should close much of the gap and, being a different model family over the whole week, give a blend member whose errors differ from the trees'.
+change: 'E0053 with channels_version 4 -> 5 (42 channels: per-unit LP effective margin asinh / scale-free and LP power fraction)'
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups:
+  - nn_channels
+model:
+  type: seqnn
+  lr: 0.002
+  weight_decay: 0.0001
+  epochs: 40
+  batch_size: 32
+  net:
+    width: 128
+    gru: 128
+    layers: 2
+    dropout: 0.1
+  channels_version: 5
+seeds:
+- 0
+- 1
+- 2

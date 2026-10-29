@@ -22,7 +22,9 @@ def nn_channels(T, max_vol, version=1):
     (0.5 x (mean price + water value) + 2) and margin divided by the case's price std.
     version 3 adds, per plant, margins over intake-outlet water value mixes 0.4 wv_in + 0.6 wv_out and
     0.7 wv_in + 0.3 wv_out (asinh and scale-free); Vinje and Haukeli follow such mixed thresholds.
-    version 4 adds the system thresholds of src/features.py (Totak-Vinjevatn mixes, Vatjern-Vinjevatn, Hogga cascade)."""
+    version 4 adds the system thresholds of src/features.py (Totak-Vinjevatn mixes, Vatjern-Vinjevatn, Hogga cascade).
+    version 5 adds per unit the full-system LP effective margin (src/features.py lp_margin; asinh and scale-free) and
+    the LP power fraction."""
     P = T["P"].astype(np.float64)
     n = len(P)
     ash = lambda x: np.arcsinh(x / 10.0)  # noqa: E731
@@ -69,6 +71,12 @@ def nn_channels(T, max_vol, version=1):
         for k, thr in sys_thr.items():
             scale = 0.5 * (np.abs(P).mean(1, keepdims=True) + np.abs(thr)) + 2.0
             ch += [(f"sys_{k}", ash(P - thr)), (f"sysrel_{k}", np.clip((P - thr) / scale, -5, 5))]
+    if version >= 5:
+        from src.features import lp_margin
+        m, pf = lp_margin(T)
+        for k, u in enumerate(UNITS):
+            scale = 0.5 * (np.abs(P).mean(1, keepdims=True) + np.abs(P - m[:, k]).mean(1, keepdims=True)) + 2.0
+            ch += [(f"lpm_{u}", ash(m[:, k])), (f"lpmrel_{u}", np.clip(m[:, k] / scale, -5, 5)), (f"lppf_{u}", pf[:, k])]
     for j, c in enumerate(MINF_COLS):
         ch.append((f"minf_{c}", T["MINF"][:, :, j] / 10.0))
     rv = T["MINF"][:, :, MINF_COLS.index("r_Vest_Vassdraget")] - T["INF"][:, :, INFLOW_COLS.index("r_Vest_Vassdraget")]
