@@ -1,7 +1,7 @@
 exp_id: E0153
 parent_id: E0141
 hypothesis: Each unit sees only its own LP margin; the hourly shadow values of water in the six key reservoirs (Vinjevatn, Vaamarvatn, Bandak, Byrtevatn, Vatjern, Foersvatn) show where the system binds, for all units.
-change: E0141 + lpsys (12 features: hourly and weekly mean shadow values of 6 reservoirs)
+change: E0141 + lpsys (12 features, hourly and weekly mean shadow values of 6 reservoirs)
 uses_future_volume: false
 features:
   groups:
