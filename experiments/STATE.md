@@ -3,6 +3,10 @@
 Last update: 2026-10-28 ~23:00 CET (phase 3)
 
 ## Current best
+- **E0147 (dev pass, validation running)**: plain average of E0140 (E0103 + lpm) + E0141 (E0132 + lpm). Dev 0.98843 vs
+  E0133 0.98476 (+0.0037, 3/3 folds: 2019 +0.0018, 2020 +0.0085, 2021 +0.0007). lpm = 16 features of the LP effective
+  margin (shadow values of water), ~2 min for all cases. Members: E0140 0.98741 (+0.0040 vs E0103), E0141 0.98814
+  (+0.0039 vs E0132), both 3/3. Running: holdout + shuffle of E0140-E0143; E0149 / E0150 (XGBoost + lpm for #2).
 - **E0144 = overfit by the holdout rule**: plain average of E0138 (E0103 + milp) + E0139 (E0132 + milp). Dev 0.98733 vs
   E0133 0.98476 (+0.0026, 2020 +0.0072) but holdout 0.98928 < 0.98964 (-0.00036). The loss is Haukeli (holdout per
   unit -0.013 / -0.021); dev shows the same (Haukeli 2019 +0.009, 2020 +0.03, 2021 -0.003): the MILP's Haukeli economics
@@ -51,7 +55,7 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
 - **E0135 (candidate #2 replacement, validation pending)**: plain logit average of E0081 + E0134 (XGBoost level model with
   level_cross). Dev 0.98365, +0.00066 vs E0081 seed-avg (threshold 0.00046), 2/3 folds. E0134 holdout 0.98767, shuffle 0.483;
   E0135 holdout 0.98877 (E0081 0.98862). Notebook verified (74.7 min, 18.6 GB). Root Short_notebook_2 = E0135
-  (re-verification vNB2 running). E0135 replaces E0081 as #2.
+  verified (see verify_Short_notebook_2.json). E0135 replaces E0081 as #2.
 
 ## Full-system MILP (started 29 Oct ~01:30, Alper agreed; runtime up to the 12 h notebook limit is fine)
 - src/shop_milp.py: one MILP per case over the whole topology (unit binaries, p_min / p_max, start / stop costs,
