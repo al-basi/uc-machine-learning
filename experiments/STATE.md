@@ -6,8 +6,12 @@ Last update: 2026-10-28 ~23:00 CET (phase 3)
 - **E0147 (dev + holdout pass, notebook verifying: vE0147 job 25829296)**: plain average of E0140 (E0103 + lpm) + E0141 (E0132 + lpm). Dev 0.98843 vs
   E0133 0.98476 (+0.0037, 3/3 folds: 2019 +0.0018, 2020 +0.0085, 2021 +0.0007). lpm = 16 features of the LP effective
   margin (shadow values of water), ~2 min for all cases. Members: E0140 0.98741 (+0.0040 vs E0103), E0141 0.98814
-  (+0.0039 vs E0132), both 3/3. Holdout 0.98979 (E0133 0.98964), shuffle 0.544 / 0.477. **Public 0.99278** (E0133 0.99196). Haukeli still loses on 2022
-  (per unit -0.008 / -0.020): Haukeli fix is the next idea. Running: E0149 / E0150 (XGBoost + lpm for #2).
+  (+0.0039 vs E0132), both 3/3. Holdout 0.98979 (E0133 0.98964), shuffle 0.544 / 0.477. **Public 0.99278** (E0133 0.99196). Haukeli loses on 2022
+  (per unit -0.008 / -0.020) but gains in every dev year with lpm (2021 +0.003 to +0.006), so a Haukeli fix would be
+  guided by the holdout only: not done.
+- **E0151 (candidate #2 replacement, validation running)**: plain average of E0149 (E0081 + lpm, 0.98753) + E0150 (E0134
+  + lpm, 0.98767). Dev 0.98835 vs E0135 0.98365 (+0.0047, 3/3). Running: hE0149/sE0149/hE0150/sE0150.
+- Running: lpsys cache, then E0152 (E0140 + lpsys) and E0153 (E0141 + lpsys): hourly shadow values of 6 key reservoirs.
 - **E0144 = overfit by the holdout rule**: plain average of E0138 (E0103 + milp) + E0139 (E0132 + milp). Dev 0.98733 vs
   E0133 0.98476 (+0.0026, 2020 +0.0072) but holdout 0.98928 < 0.98964 (-0.00036). The loss is Haukeli (holdout per
   unit -0.013 / -0.021); dev shows the same (Haukeli 2019 +0.009, 2020 +0.03, 2021 -0.003): the MILP's Haukeli economics
