@@ -1,0 +1,12 @@
+exp_id: E0148
+parent_id: E0133
+hypothesis: The E0133 blend (plain LightGBM + cross-unit level model) with the LP effective margin features in both members.
+change: plain logit average of E0142 + E0143 (milp + LP margin members)
+model_family: blend
+uses_future_volume: false
+members: [E0142, E0143]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
