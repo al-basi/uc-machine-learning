@@ -1,0 +1,12 @@
+exp_id: E0154
+parent_id: E0147
+hypothesis: The LP system shadow values (lpsys) in both members of E0147.
+change: plain logit average of E0152 + E0153
+model_family: blend
+uses_future_volume: false
+members: [E0152, E0153]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape]
+model:
+  type: blend
