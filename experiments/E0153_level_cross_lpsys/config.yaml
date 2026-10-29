@@ -1,0 +1,42 @@
+exp_id: E0153
+parent_id: E0141
+hypothesis: Each unit sees only its own LP margin; the hourly shadow values of water in the six key reservoirs (Vinjevatn, Vaamarvatn, Bandak, Byrtevatn, Vatjern, Foersvatn) show where the system binds, for all units.
+change: E0141 + lpsys (12 features: hourly and weekly mean shadow values of 6 reservoirs)
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpm
+  - lpsys
+model:
+  type: lgbm_level
+  level_cross: true
+  num_boost_round: 900
+  categorical:
+  - unit_id
+  params:
+    learning_rate: 0.05
+    num_leaves: 127
+    min_data_in_leaf: 2000
+    feature_fraction: 0.8
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 10.0
+    max_bin: 255
+    num_threads: 16
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022

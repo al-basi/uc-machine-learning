@@ -487,7 +487,38 @@ def g_lpm(T, S):
     return out + econ
 
 
-GROUPS = {"lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+LPSYS_CACHE = "cache/lpsys_v1.npz"
+
+
+def lp_shadows(T):
+    """Shadow values (n, 6, H) of water in six key reservoirs (EUR per MWh of the plant below), from the LP."""
+    import os
+    from src.shop_milp import solve_cases
+    key = pd.DatetimeIndex(T["start"]).asi8
+    if os.path.exists(LPSYS_CACHE):
+        z = np.load(LPSYS_CACHE)
+        if len(z["key"]) == len(key) and (z["key"] == key).all():
+            return z["sh"]
+    m, pf, st, sh = solve_cases(TOPO, T, np.arange(len(key)), lp=True, shadows=True)
+    os.makedirs(os.path.dirname(LPSYS_CACHE), exist_ok=True)
+    tmp = LPSYS_CACHE + f".{os.getpid()}.tmp.npz"
+    np.savez_compressed(tmp, key=key, sh=sh)
+    os.replace(tmp, LPSYS_CACHE)
+    return sh
+
+
+def g_lpsys(T, S):
+    """System view of the LP: hourly shadow values of water in Vinjevatn, Vaamarvatn, Bandak, Byrtevatn, Vatjern and
+    Foersvatn (EUR per MWh), the same for every unit, and their weekly means."""
+    from src.shop_milp import SHADOW_RES
+    sh = lp_shadows(T)
+    out = []
+    for k, (r, _) in enumerate(SHADOW_RES):
+        out += [(f"lpsys_{r}", _h(sh[:, k])), (f"lpsys_{r}_wk", _c(sh[:, k].mean(1)))]
+    return out
+
+
+GROUPS = {"lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 

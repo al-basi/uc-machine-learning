@@ -29,6 +29,9 @@ TUN_MAX = 300.0          # m3/s, bound on free tunnel flow
 PEN_VOL = 1e6            # EUR per Mm3 of soft volume violation
 PEN_FLOW = 1e4           # EUR per (m3/s x h) of min flow shortfall
 M3S_H = 0.0036           # Mm3 per (m3/s x h)
+# reservoirs whose LP shadow value is returned with shadows=True, each with a unit of the plant it feeds
+SHADOW_RES = [("Vinjevatn", "Tokke_G1"), ("Vaamarvatn", "Vinje_G1"), ("Bandak", "Hogga_G1"), ("Byrtevatn", "Lio_G1"),
+              ("Vatjern", "Haukeli_G1"), ("Foersvatn", "Kjela_G1")]
 ORDER = [("Tokke_G1", "Tokke_G3"), ("Tokke_G3", "Tokke_G4"), ("Tokke_G4", "Tokke_G2"),
          ("Vinje_G1", "Vinje_G2"), ("Vinje_G2", "Vinje_G3")]
 
@@ -329,9 +332,12 @@ def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G):
     eq_idx = np.cumsum(eq) - 1                           # row -> position among equality rows
     res = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A[eq], b_eq=lo[eq], bounds=np.c_[lb, ub], method="highs")
     marg = np.full((G, H), np.nan, np.float32)
+    sh = np.full((len(SHADOW_RES), H), np.nan, np.float32)
     pf = np.full((G, H), np.nan, np.float32)
     if res.status == 0:
         v = -res.eqlin.marginals[eq_idx[bal]]            # (R, H) EUR per Mm3 of extra water
+        for k, (r, g) in enumerate(SHADOW_RES):          # in EUR per MWh of the plant below the reservoir
+            sh[k] = v[RES.index(r)] * M3S_H / cg[g]
         x = res.x.reshape(H, nv)
         pm = np.array([sys_.gen[g]["p_max"] for g in UNITS])[:, None]
         pf = (x[:, off["p"][0]:off["p"][0] + G].T / pm).astype(np.float32)
@@ -346,10 +352,10 @@ def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G):
             v_out = v[RES.index(dst)] if dst is not None else 0.0
             w = (v[RES.index(r_in)] - v_out) * M3S_H / cg[g]
             marg[j] = (P - float(wv_end[RES.index(INTAKE[p])]) - w).astype(np.float32)
-    return marg, pf, res.status
+    return marg, pf, res.status, sh
 
 
-def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1, lp=False):
+def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1, lp=False, shadows=False):
     """Solve cases idx in parallel processes. Returns u (n, 14, H), pfrac (n, 14, H), status (n,) (with lp=True the
     first array is the effective margin, see solve_case)."""
     from joblib import Parallel, delayed
@@ -361,4 +367,5 @@ def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_j
     chunks = np.array_split(np.asarray(idx), max(1, min(len(idx), 64)))
     parts = Parallel(n_jobs=n_jobs)(delayed(run)(ch) for ch in chunks if len(ch))
     flat = [r for p in parts for r in p]
-    return (np.stack([r[0] for r in flat]), np.stack([r[1] for r in flat]), np.array([r[2] for r in flat]))
+    out = (np.stack([r[0] for r in flat]), np.stack([r[1] for r in flat]), np.array([r[2] for r in flat]))
+    return out + (np.stack([r[3] for r in flat]),) if lp and shadows else out
