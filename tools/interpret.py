@@ -27,7 +27,7 @@ from src.models import make_model  # noqa: E402
 from src.train import case_rows  # noqa: E402
 from tools.run_exp import load_data, find_exp  # noqa: E402
 
-PDP_FEATURES = ["p_minus_wve", "sys_tv65_m", "p_minus_wve_out", "sys_hv50_m"]
+PDP_FEATURES = ["lpm_m", "p_minus_wve", "sys_tv65_m", "p_minus_wve_out", "sys_hv50_m"]
 PDP_UNITS = ["Tokke_G1", "Vinje_G1", "Haukeli_G1", "Hogga_G1", "Byrte_G1", "Kjela_G1"]
 
 
