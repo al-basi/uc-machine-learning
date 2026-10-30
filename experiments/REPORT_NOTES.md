@@ -165,7 +165,14 @@ validation rows of 2021; outputs in experiments/E0046_lgbm_mix_sys_econ/interpre
 - Oracle decomposition (E0046 OOF): with the true weekly ON count per unit and the model's hour ranking AUC would be
   0.9936; with the model's weekly level and perfect timing 0.9603. The remaining error is mainly the weekly level.
 
-- Final model E0140 (LightGBM + lpm): see experiments/E0140_lgbm103_lpm/interpret/ (summary below).
+- Final model E0140 (LightGBM + lpm), tools/interpret.py E0140 --year 2021 (experiments/E0140_lgbm103_lpm/interpret/):
+  SHAP share per group lpm 32 %, base 23 %, sys_econ 11 %, wv_all 8 %, econ 8 %, the rest 1-3 % each. Top features:
+  unit_id, lpm_pf, lpm_shadow, lpm_run_value, sys_run_value, lpm_m_z, p_z_wk, lpm_m (7 of the top 10 from lpm). Per
+  unit, Vinje G1-G3 and Haukeli rank lpm_shadow (the network part of the margin) first, all other units lpm_pf: the
+  units the plain water value could not explain in the EDA are the ones using the network information. The
+  single-feature PDP of lpm_m is flat (P(ON) range 0.003-0.023, about 15 redundant margin features); the price-shift
+  what-if (all features rebuilt) is monotone from -35 EUR/MWh up and reproduces the start order (Tokke G1 > G3 > G4 > G2,
+  Vinje G1 > G2 > G3 at +40).
 
 ## 6. Ensembling and final selection
 - Seed averaging: 3 seeds per model (about +0.001 AUC per fold at lr 0.1; at lr 0.05 the seeds agree closely, 6-seed

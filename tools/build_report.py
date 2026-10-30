@@ -2,6 +2,7 @@
 
     python tools/build_report.py [--no-exec]
 
+Sections follow the grading checklist (EDA items, feature engineering, predictor types, model interpretation).
 The report reads the raw data in data/, experiments/registry.csv, the LP margin cache cache/lpm_v1.npz (written by
 src/shop_milp.py via tools/milp_cache.py) and the interpretation outputs in experiments/E0140_lgbm103_lpm/interpret/
 (tools/interpret.py E0140). Graders do not run it; the saved outputs are the report.
@@ -30,35 +31,17 @@ def code(s):
 md("""
 # Predicting SHOP unit commitment in the Tokke-Vinje system
 
-**TDT4173 Modern Machine Learning, course project report (long notebook).**
+**TDT4173 Modern Machine Learning, course project report.**
 Team: `[<group nr>] <team name>`, `<full names>`, `<student IDs>` *(TODO: fill in)*
 
-This notebook is the report. It is not meant to be re-run by the graders (all outputs are saved); the two short
-notebooks `Short_notebook_1.ipynb` and `Short_notebook_2.ipynb` reproduce our two selected Kaggle submissions.
+**Task.** For every one-week case (168 hours) predict, for each of the 14 generating units, the probability that the
+hydropower scheduling tool SHOP switches the unit on. Metric: ROC AUC over all case x unit x hour cells.
 
-## Summary
+**Result.** Validation years 2019-2021: AUC 0.988. Untouched year 2022: 0.990. Public leaderboard: 0.993.
+The two selected submissions are reproduced by `Short_notebook_1.ipynb` and `Short_notebook_2.ipynb`.
 
-* **Task.** For each one-week case (168 hours) predict, for each of the 14 generating units, the probability that
-  SINTEF's hydropower optimiser SHOP commits the unit (ON) in each hour. Metric: micro ROC AUC over all
-  case x unit x hour cells.
-* **Result.** Our final model reaches **0.988 AUC on our validation years 2019-2021**, **0.990 on the untouched 2022
-  holdout** and **0.993 on the public leaderboard**.
-* **Main idea.** A unit runs when the power price is above the value of the water it uses. The given water values
-  explain most of it, but which water value applies depends on the whole river system (a small buffer lake, spill,
-  minimum flows). We therefore built our **own small optimisation model of the whole system** (a linear program per
-  case), and fed its *effective margin* per unit and hour to gradient boosted trees. That single step gave the largest
-  gain after the basic features (+0.004 AUC, positive in every validation year).
-* **Process.** 176 recorded experiments, each changing one thing, each judged by the same purged cross-validation and
-  acceptance rule (section 3). Instead of listing them one by one, section 1 shows the whole search in one figure,
-  and section 9 groups all attempts into idea families. The full table is in the appendix.
-
-| | Selection 1 (`Short_notebook_1`) | Selection 2 (`Short_notebook_2`) |
-|---|---|---|
-| model | LightGBM + two-stage LightGBM "level" model, averaged | XGBoost + two-stage XGBoost level model, averaged |
-| dev CV 2019 / 2020 / 2021 (mean) | 0.9902 / 0.9849 / 0.9902 (**0.9884**) | 0.9898 / 0.9854 / 0.9899 (**0.9884**) |
-| holdout 2022 | **0.9898** | 0.9894 |
-| public LB | 0.9928 | 0.9924 |
-| notebook runtime (4 CPU, 32 GB, offline) | 103 min, peak 20.7 GB RAM | 87 min, peak 21.9 GB RAM |
+**Contents.** 1 Exploratory data analysis, 2 Feature engineering, 3 Models (predictor types), 4 Hyperparameters,
+5 Model interpretation, 6 Final models and selection, 7 What did not work.
 """)
 
 code("""
@@ -68,20 +51,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import yaml
 from sklearn.metrics import roc_auc_score
 
 warnings.filterwarnings("ignore")
-pd.set_option("display.max_colwidth", 90)
 plt.rcParams.update({"figure.dpi": 110, "axes.grid": True, "grid.alpha": 0.3, "axes.spines.top": False,
                      "axes.spines.right": False})
-
 DATA = Path("data")
-REG = pd.read_csv("experiments/registry.csv", dtype=str).fillna("")
-for c in ["cv_2019", "cv_2020", "cv_2021", "cv_mean", "seed_std", "holdout_2022", "public_lb"]:
-    REG[c] = pd.to_numeric(REG[c], errors="coerce")
-REG["n"] = REG.exp_id.str[1:].astype(int)
-
 UNITS = ["Hogga_G1", "Tokke_G1", "Tokke_G2", "Tokke_G3", "Tokke_G4", "Lio_G1", "Byrte_G1", "Vinje_G1", "Vinje_G2",
          "Vinje_G3", "Haukeli_G1", "Songa_G1", "Kjela_G1", "Vesle Kjela_G1"]
 INTAKE = {"Hogga": "Bandak", "Tokke": "Vinjevatn", "Lio": "Byrtevatn", "Byrte": "Botnedalsvatn", "Vinje": "Vaamarvatn",
@@ -93,99 +68,107 @@ uc = pd.read_csv(DATA / "kernel/Unit_commitment_decisions.csv")
 uc["starttime"] = pd.to_datetime(uc["starttime"], utc=True)
 Y = uc[[c for c in uc.columns if c.startswith("result_committed_")]].to_numpy(np.int8).reshape(len(uc), 14, H)
 year = uc.starttime.dt.year.to_numpy()
+start = pd.DatetimeIndex(uc.starttime)
 price = pd.read_csv(DATA / "kernel/Historical_day_ahead_price_2015_2025.csv", index_col=0, parse_dates=True).iloc[:, 0]
 price = price.resample("h").mean()
 wv = pd.read_csv(DATA / "kernel/Synthetic_water_value_2015_2024.csv", index_col=0, parse_dates=True)
-start = pd.DatetimeIndex(uc.starttime)
-P = price.reindex(start.repeat(H) + pd.to_timedelta(np.tile(np.arange(H), len(start)), unit="h")).to_numpy().reshape(-1, H)
-WV_END = wv.reindex(start.normalize() + pd.Timedelta(days=7)).to_numpy()          # end-of-week water values
-WV_COL = {r: i for i, r in enumerate(wv.columns)}
-print(f"{len(uc)} training cases ({start.min():%Y-%m-%d} to {start.max():%Y-%m-%d}), {len(REG)} recorded experiments")
+vol = pd.read_csv(DATA / "kernel/Historical_volume_2015_2024.csv", index_col=0, parse_dates=True)
+hours = start.repeat(H) + pd.to_timedelta(np.tile(np.arange(H), len(start)), unit="h")
+P = price.reindex(hours).to_numpy().reshape(-1, H)                              # hourly price of each case
+WV_END = wv.reindex(start.normalize() + pd.Timedelta(days=7))                   # water value at the end of the week
+margin = lambda u: P - WV_END[INTAKE[plant(u)]].to_numpy()[:, None]             # price - intake water value
+print(f"{len(uc)} training cases, {start.min():%Y-%m-%d} to {start.max():%Y-%m-%d}; "
+      f"{Y.size / 1e6:.1f} M labelled cells; ON share {Y.mean():.3f}")
 """)
 
+# ---------------------------------------------------------------- 1 EDA
 md("""
-## 1. The whole search in one figure
+## 1. Exploratory data analysis
 
-Every dot is one experiment (dev CV = mean AUC over the validation years 2019, 2020 and 2021, 3 seeds). The step line
-is the best valid model so far. Most attempts did not pass our acceptance rule; that is expected and they are kept in
-the registry. The annotated steps are the ones that mattered.
+### 1.1 Domain knowledge
+
+* The labels are planned on/off decisions from **SHOP**, SINTEF's short-term hydropower scheduling tool, for the
+  Tokke-Vinje watercourse (17 reservoirs, 9 plants, 14 units).
+* SHOP maximises income from selling power minus the value of the water used. Water left in a reservoir at the end of
+  the week is valued by its **water value** (EUR/MWh). So a unit should run when the price is above the water value of
+  the water it uses, adjusted for start/stop costs and for what happens downstream.
+* SHOP decides unit commitment in "full" iterations, either with binary variables (MIP) or with relaxed variables
+  plus a heuristic (`gen_turn_off_limit`: a unit counts as ON if it uses at least half of its minimum discharge).
+  The course introduction describes the ML task as predicting these binary decisions; SINTEF has published neural
+  networks for the same problem (Barjaktarevic, Kong, Yang and Naversen, 2026).
+* Sources: SHOP documentation (docs.shop.sintef.energy: generator object, `set code`, `set universal_mip`), the course
+  introduction slides and the dataset description.
+
+The river system (intake -> plant -> outlet), from the topology file:
 """)
 
 code("""
-def outcome(s):
-    s = s.lower()
-    if "overfit" in s:
-        return "overfit (holdout dropped)"
-    if any(k in s for k in ["best candidate", "candidate", "member of e0147", "member of e0151"]):
-        return "kept / final candidate"
-    if any(k in s for k in ["dropped", "noise", "below noise", "borderline"]):
-        return "no gain (dropped)"
-    return "kept as step / member / measurement"
+OUTLET = {"Hogga": "sea", "Tokke": "Bandak", "Lio": "river -> Bandak", "Byrte": "Byrtevatn", "Vinje": "Vinjevatn",
+          "Haukeli": "Vinjevatn", "Songa": "Totak", "Kjela": "Hyljelihyl", "Vesle Kjela": "Foersvatn"}
+pd.DataFrame([{"plant": p, "units": sum(plant(u) == p for u in UNITS), "intake reservoir": INTAKE[p],
+               "outlet": OUTLET[p]} for p in INTAKE]).set_index("plant")
+""")
 
-REG["outcome"] = REG.status.map(outcome)
-MILESTONES = [("E0001", "baseline: price vs\\nintake water value"), ("E0004", "water values of\\nall reservoirs"),
-              ("E0012", "start-cost economics\\nof runs above threshold"), ("E0046", "mixed thresholds\\n(Vinjevatn buffer)"),
-              ("E0070", "all groups +\\nlower learning rate"), ("E0108", "two-stage weekly\\nlevel model"),
-              ("E0133", "level model sees\\nall 14 units"), ("E0147", "LP effective margin\\n(system optimisation)")]
-colors = {"kept / final candidate": "tab:green", "kept as step / member / measurement": "tab:blue",
-          "no gain (dropped)": "lightgray", "overfit (holdout dropped)": "tab:red"}
-d = REG.dropna(subset=["cv_mean"]).sort_values("n")
-fig, (ax, ax2) = plt.subplots(1, 2, figsize=(14, 5), gridspec_kw={"width_ratios": [1, 1.4]})
-for a, lo in ((ax, 0.90), (ax2, 0.975)):
-    for k, c in colors.items():
-        m = d.outcome == k
-        a.scatter(d.n[m], d.cv_mean[m], s=18, c=c, label=k, zorder=3, edgecolor="k" if c != "lightgray" else "none",
-                  linewidth=0.3)
-    valid = d[d.outcome.isin(["kept / final candidate", "kept as step / member / measurement"]) & (d.model_family != "seqnn")]
-    best = valid.set_index("n").cv_mean.cummax().reindex(range(1, d.n.max() + 1)).ffill()
-    a.step(best.index, best.values, where="post", color="k", lw=1.2, label="best valid so far")
-    a.set_ylim(lo, 0.99)
-    a.set_xlabel("experiment number (time order)")
-ax.set_ylabel("dev CV AUC (2019-2021)")
-ax.set_title("All 176 experiments")
-ax.legend(fontsize=8, loc="lower right")
-ax2.set_xlim(40, 178)
-ax2.set_title("Zoom: from 0.975 up")
-for e, txt in MILESTONES:
-    r = d[d.exp_id == e].iloc[0]
-    a = ax if r.n < 40 else ax2
-    a.annotate(txt, (r.n, r.cv_mean), xytext=(8, -28 if a is ax else -32), textcoords="offset points",
-               fontsize=7.5, arrowprops=dict(arrowstyle="-", lw=0.6))
-fig.tight_layout()
+md("""
+### 1.2 Is the data intuitive?
+
+If the domain rule holds, the share of hours ON should jump from 0 to 1 where the price crosses the water value of
+the unit's intake reservoir. It does for most units. For **Vinje** and **Haukeli** (and partly Tokke) the curve is
+much flatter: their decision depends on more than their own reservoir. Both discharge into Vinjevatn, a small lake
+(9 Mm3) right above Tokke.
+""")
+
+code("""
+bins = np.linspace(-40, 40, 33)
+fig, ax = plt.subplots(figsize=(8, 4.4))
+for u in ["Byrte_G1", "Songa_G1", "Tokke_G1", "Hogga_G1", "Vinje_G1", "Haukeli_G1"]:
+    m, y = margin(u).ravel(), Y[:, UNITS.index(u)].ravel()
+    idx = np.digitize(m, bins)
+    rate = [y[idx == b].mean() if (idx == b).sum() > 200 else np.nan for b in range(1, len(bins))]
+    ax.plot((bins[1:] + bins[:-1]) / 2, rate, label=f"{u} (AUC {roc_auc_score(y, m):.3f})")
+ax.axvline(0, color="k", lw=0.8)
+ax.set_xlabel("price - end water value of the intake reservoir (EUR/MWh)")
+ax.set_ylabel("share of hours ON")
+ax.set_title("Units run when the price is above their water value")
+ax.legend(fontsize=7.5)
+plt.tight_layout()
 plt.show()
 """)
 
 md("""
-| step | experiment | what changed | dev CV |
-|---|---|---|---|
-| baseline | E0001 | LightGBM on price, intake water value, storage, inflow (18 features) | 0.916 |
-| 1 | E0004 | price minus the water value of *every* reservoir group | 0.972 |
-| 2 | E0012 | economics of runs above the threshold (run length, margin sum vs start cost) | 0.977 |
-| 3 | E0046 | thresholds that mix two water values (Vinje and Tokke share a small buffer lake) | 0.980 |
-| 4 | E0070 | remaining feature groups together, learning rate 0.05 | 0.983 |
-| 5 | E0108 | blend with a two-stage model that first predicts each unit's weekly ON level | 0.984 |
-| 6 | E0133 | the level model sees the predicted level of all 14 units | 0.985 |
-| 7 | **E0147** | effective margin from a linear program of the whole river system, in both models | **0.988** |
-""")
+### 1.3 How the data was generated
 
-md("""
-## 2. Data and exploratory analysis
-
-**Domain.** The labels are SHOP's planned commitment decisions for 17 reservoirs, 9 plants and 14 units, one case per
-day (2015-2022 training, 2023-2024 test). SHOP maximises market income minus the value of the water it uses; the
-value of stored water at the end of the week is given (the *water value*, EUR/MWh). So a unit should run in hours where
-the price exceeds the water value of its water, adjusted for start costs and for what happens in the rest of the
-river system.
-
-**Intuitive checks we made** (details in `experiments/REPORT_NOTES.md`): the water value columns come in 9 identical
-groups that match the hydraulic sub-systems; water values act directly as EUR/MWh thresholds (converting them with
-energy equivalents makes them worse); the given storage is the *realised* history, not SHOP's planned trajectory;
-`total_calculation_time` exists only for training cases and was dropped; two storage series are constant
-placeholders and were excluded.
+* Each case is one SHOP run of 168 hours; a new case starts every day, so **consecutive cases share 144 of 168 hours**.
+  A random train/validation split would leak, so we validate on whole years with a 7-day gap (purged year folds:
+  validation 2019, 2020, 2021; 2022 kept as a final holdout).
+* Inputs per case: hourly prices, hourly inflows, storage at the start, water values at the start and end of the week,
+  minimum flow and volume constraints. The storage file is the **realised** history, not SHOP's plan (reality
+  differs from the plan), so the change of a plant's intake storage during the week only partly reflects how much the
+  plant was planned to run:
 """)
 
 code("""
-fig, axes = plt.subplots(1, 2, figsize=(14, 4.6), gridspec_kw={"width_ratios": [1.15, 1]})
+rows = []
+for p in ["Tokke", "Vinje", "Hogga", "Kjela"]:
+    r = INTAKE[p]
+    v0 = vol[r].reindex(start.normalize()).to_numpy()
+    v7 = vol[r].reindex(start.normalize() + pd.Timedelta(days=7)).to_numpy()
+    on = Y[:, [i for i, u in enumerate(UNITS) if plant(u) == p]].mean((1, 2))
+    ok = ~np.isnan(v0 + v7)
+    rows.append({"plant": p, "intake": r,
+                 "corr(storage change in the week, share ON)": np.corrcoef(v7[ok] - v0[ok], on[ok])[0, 1]})
+pd.DataFrame(rows).set_index("plant").round(2)
+""")
+
+md("""
+### 1.4 Individual features
+
+The target is balanced overall (52 % ON) but differs a lot by unit and by year. Prices changed regime over the period:
+very low in 2020, very high in 2022. Any model must work across these regimes.
+""")
+
+code("""
+fig, axes = plt.subplots(1, 2, figsize=(14, 4.6), gridspec_kw={"width_ratios": [1.2, 1]})
 on = pd.DataFrame({y: Y[year == y].mean((0, 2)) for y in np.unique(year)}, index=UNITS)
 im = axes[0].imshow(on.values, cmap="viridis", vmin=0, vmax=1, aspect="auto")
 axes[0].set_xticks(range(on.shape[1]), on.columns)
@@ -197,172 +180,195 @@ for i in range(14):
                      color="w" if on.values[i, j] < 0.5 else "k")
 axes[0].set_title("Share of hours ON, per unit and year")
 fig.colorbar(im, ax=axes[0], fraction=0.03)
-
-bins = np.linspace(-40, 40, 33)
-for u in ["Byrte_G1", "Songa_G1", "Tokke_G1", "Hogga_G1", "Vinje_G1", "Haukeli_G1"]:
-    k = UNITS.index(u)
-    m = (P - WV_END[:, [WV_COL[INTAKE[plant(u)]]]]).ravel()
-    y = Y[:, k].ravel()
-    idx = np.digitize(m, bins)
-    rate = [y[idx == b].mean() if (idx == b).sum() > 200 else np.nan for b in range(1, len(bins))]
-    axes[1].plot((bins[1:] + bins[:-1]) / 2, rate, label=f"{u} (AUC {roc_auc_score(y, m):.3f})")
-axes[1].axvline(0, color="k", lw=0.8)
-axes[1].set_xlabel("price - end water value of the unit's intake reservoir (EUR/MWh)")
-axes[1].set_ylabel("share ON")
-axes[1].set_title("The basic rule: run when price > water value")
+axes[1].plot(price["2015":"2022"].resample("MS").mean(), lw=1.6, color="k", label="price")
+for r in ["Vinjevatn", "Bandak"]:
+    axes[1].plot(wv.loc["2015":"2022", r].resample("MS").mean(), lw=1.0, label=f"water value {r}")
+axes[1].set_ylabel("EUR/MWh (monthly mean)")
+axes[1].set_title("Price and water values over time")
 axes[1].legend(fontsize=7.5)
 fig.tight_layout()
 plt.show()
 """)
 
 md("""
-**What we see.** The ON share varies strongly between units (Vinje G3 0.26, Lio 0.75) and years (2022 is the lowest).
-For most units the share ON jumps from about 0 to about 1 where the price crosses the intake water value, which is
-the rule SHOP follows. For **Vinje** and **Haukeli** (and partly Tokke) the curve is much flatter: their decision depends on more than
-their own reservoir. Both discharge into Vinjevatn, a small buffer lake (9 Mm3) above Tokke. This is the observation
-that drove most of our feature engineering, ending with the system optimisation model in section 4.
+### 1.5 Pairs and groups of features
 
-The year matters too. Haukeli's ON share fell from 0.87 (2015) to 0.14 (2022), when its own water became much more
-valuable than the water in the lake below it. Any model has to work across such regime changes, which is why we
-validate on whole years (next section).
+**Which water value does each unit follow?** Single-feature AUC of price minus the end water value of each reservoir
+group (bold = the unit's own intake; Vinje's intake Vaamarvatn has the Totak water value). Most units follow their own intake, but Vinje follows the lake *below* it
+(Vinjevatn) better than its own intake, and Tokke and Haukeli sit between two reservoirs. This led to the "mixed
+threshold" features in section 2.
 """)
 
 code("""
-k = UNITS.index("Haukeli_G1")
-yrs = np.unique(year)
-diff = WV_END[:, WV_COL["Vatjern"]] - WV_END[:, WV_COL["Vinjevatn"]]
-fig, ax = plt.subplots(figsize=(7, 3.2))
-ax.bar(yrs, [Y[year == y, k].mean() for y in yrs], color="tab:blue", alpha=0.7, label="Haukeli share ON")
-ax.set_ylabel("share ON")
-ax2 = ax.twinx()
-ax2.plot(yrs, [np.median(diff[year == y]) for y in yrs], "o-", color="tab:red",
-         label="water value Vatjern - Vinjevatn (median)")
-ax2.set_ylabel("EUR/MWh", color="tab:red")
-ax2.grid(False)
-fig.legend(fontsize=8, loc="upper right", bbox_to_anchor=(0.88, 0.88))
-ax.set_title("Regime change for Haukeli")
-fig.tight_layout()
+GROUPS = ["Kjelavatn", "Foersvatn", "Totak", "Botnedalsvatn", "Songavatn", "Vatjern", "Vinjevatn", "Bandak", "Byrtevatn"]
+sub = np.random.default_rng(0).choice(len(uc), 800, replace=False)
+A = pd.DataFrame({r: [roc_auc_score(Y[sub, k].ravel(), (P[sub] - WV_END[r].to_numpy()[sub, None]).ravel())
+                      for k in range(14)] for r in GROUPS}, index=UNITS)
+fig, ax = plt.subplots(figsize=(9, 5.5))
+im = ax.imshow(A.values, cmap="RdYlGn", vmin=0.5, vmax=1.0, aspect="auto")
+ax.set_xticks(range(len(GROUPS)), GROUPS, rotation=40, ha="right")
+ax.set_yticks(range(14), UNITS)
+ax.grid(False)
+for i in range(14):
+    for j in range(len(GROUPS)):
+        ax.text(j, i, f"{A.values[i, j]:.2f}", ha="center", va="center", fontsize=6.5,
+                fontweight="bold" if GROUPS[j] == {"Vaamarvatn": "Totak"}.get(INTAKE[plant(UNITS[i])], INTAKE[plant(UNITS[i])])
+                else "normal")
+ax.set_title("AUC of (price - water value of reservoir), per unit (800 random cases)")
+fig.colorbar(im, ax=ax, fraction=0.03)
+plt.tight_layout()
 plt.show()
 """)
 
 md("""
-## 3. Validation design
+**Units of the same plant.** The units of a plant start in a fixed order: the on/off pattern of Tokke's four units is
+almost always "the first k units on". So "how many units of the plant run" (the weekly level) is a useful target for a
+first-stage model (section 3).
+""")
 
-* Consecutive cases overlap in 144 of 168 hours, so a random split would leak. We use **purged year folds**: train on
-  every other year, validate on 2019, 2020 and 2021 in turn, with 7 days removed around each validation year.
-  **2022 is a holdout**, looked at only for experiments that already passed on 2019-2021, and every look was logged.
-* **Acceptance rule** for every experiment (decided before we started): the dev CV gain must be at least
-  max(0.0002, 2 x seed standard deviation) over 3 seeds and positive in at least 2 of 3 years; the 2022 holdout must
-  not drop (otherwise the gain counts as overfit); a run with labels shuffled within each year must give AUC about
-  0.5 (leakage audit); and the model must be reproducible by a self-contained notebook.
-* The public leaderboard was **never** used to choose between models.
+code("""
+rows = []
+for p, order in [("Tokke", ["Tokke_G1", "Tokke_G3", "Tokke_G4", "Tokke_G2"]), ("Vinje", ["Vinje_G1", "Vinje_G2", "Vinje_G3"])]:
+    S = Y[:, [UNITS.index(u) for u in order]].transpose(0, 2, 1).reshape(-1, len(order))
+    pat = pd.Series(["".join(map(str, r)) for r in S]).value_counts(normalize=True).head(5)
+    rows += [{"plant": p, "unit order": " > ".join(u[-2:] for u in order), "on/off pattern": k, "share of hours": v}
+             for k, v in pat.items()]
+pd.DataFrame(rows).round(3)
 """)
 
 md("""
-## 4. Feature engineering
+### 1.6 Cleaning
 
-Rows are (case, unit, hour): 2,922 cases x 14 units x 168 hours = 6.9 million training rows. Every feature is built
-from the inputs of the case week only (prices, inflows, start storage, start and end water values, constraints and
-the topology file). Features came in groups, selected greedily by dev CV (one group per round):
+* Prices are hourly until 30 Sep 2025 and quarter-hourly after; we resample to hourly means.
+* The 17 water value series form only **9 distinct groups** (identical columns), matching the hydraulic sub-systems;
+  we keep one series per group.
+* Storage of Hyljelihyl and Vatjern is a constant placeholder; excluded from storage features.
+* `total_calculation_time` exists only for training cases (SHOP's runtime, a by-product of the label); dropped.
+""")
 
-| group | features | idea | dev gain when added |
+code("""
+dup = wv.T.drop_duplicates().index
+print(f"{wv.shape[1]} water value columns -> {len(dup)} distinct series:")
+for k in dup:
+    print("   " + " = ".join(c for c in wv.columns if (wv[c] == wv[k]).all()))
+print("constant storage columns:", [c for c in vol.columns if vol[c].nunique() == 1])
+print("missing values in the training period:", int(uc.isna().sum().sum()), "in labels,",
+      int(price["2015":"2022"].isna().sum()), "in prices,", int(wv.loc[:"2022"].isna().sum().sum()), "in water values")
+""")
+
+# ---------------------------------------------------------------- 2 FE
+md("""
+## 2. Feature engineering
+
+One row per (case, unit, hour): 2,922 cases x 14 units x 168 hours = 6.9 M training rows. All features use only the
+inputs of the case week. Features were built in groups from the EDA findings and **selected greedily by
+cross-validation**: each round adds the group that raises validation AUC most, and a group is kept only if the gain is
+above the seed noise and positive in at least two of the three validation years.
+
+| group | # | what it contains | from EDA |
 |---|---|---|---|
-| `base` | 18 | unit, time, price level and shape, intake water value, price minus water value | baseline 0.916 |
-| `wv_all` | 27 | price minus the water value of all 9 water value groups | +0.056 |
-| `econ` | 29 | runs of hours above the threshold: length, margin sum x capacity / start cost, rolling and daily margins | +0.005 |
-| `constraints` | 14 | minimum flow and minimum volume constraints, headroom | +0.002 |
-| `mix`, `sys` (+ econ) | 34 | thresholds between two water values (Totak-Vinjevatn, Vatjern-Vinjevatn) | +0.003 |
-| storage, inflow, price shape | 43 | small gains that only passed together | +0.002 |
-| **`lpm`** | 16 | **effective margin from a linear program of the whole system** | **+0.004** |
+| `base` | 18 | unit, hour, day, price level / rank / z-score, intake water value, price - water value | 1.2 |
+| `wv_all` | 27 | price - water value for all 9 water value groups | 1.5 |
+| `econ` | 29 | runs of consecutive hours above the threshold: length, margin sum x capacity / start cost; rolling and daily margins | 1.1 (start costs) |
+| `constraints` | 14 | minimum flows and volumes, headroom above the minimum volume | 1.1 |
+| `mix`, `sys` (+ econ) | 34 | thresholds between two water values, e.g. 0.35 Totak + 0.65 Vinjevatn | 1.2, 1.5 |
+| storage, inflow, price shape | 43 | storage of all reservoirs, inflows, intra-week price shape | 1.3, 1.4 |
+| **`lpm`** | 16 | **effective margin from a linear program of the whole river system** (below) | 1.1, 1.2 |
+""")
 
-**The effective margin (the step that mattered most).** SHOP itself solves an optimisation problem. We wrote a small
-version of it (`shop_milp` code in the short notebooks): per case one linear program over 168 hours with all 17
-reservoir balances, rivers, tunnels, the 14 units with their capacities and start costs, minimum flows and volumes and
-the week's inflows; each MWh produced is charged the end water value of the plant's intake. The solver also returns
-the *shadow price* of water in every reservoir and hour, i.e. what one more cubic metre would be worth there. From it,
+code("""
+steps = pd.DataFrame([("base (18 features)", 0.9159), ("+ wv_all", 0.9720), ("+ econ", 0.9767), ("+ constraints", 0.9786),
+                      ("+ mix / sys thresholds", 0.9811), ("+ storage, inflow,\\nprice shape", 0.9830),
+                      ("+ lpm (LP effective\\nmargin)", 0.9874)], columns=["step", "dev AUC"])
+fig, ax = plt.subplots(figsize=(9, 3.6))
+ax.plot(steps["step"], steps["dev AUC"], "o-")
+for x, y in zip(steps["step"], steps["dev AUC"]):
+    ax.annotate(f"{y:.4f}", (x, y), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=8)
+ax.set_ylim(0.91, 0.995)
+ax.set_ylabel("validation AUC (2019-2021)")
+ax.set_title("Greedy feature group selection (LightGBM)")
+plt.xticks(fontsize=8)
+plt.tight_layout()
+plt.show()
+""")
+
+md("""
+**The LP effective margin.** The mixed thresholds approximate what really happens: SHOP optimises all reservoirs
+together. We therefore wrote a small version of SHOP's problem (included in the short notebooks): for each case a
+linear program over 168 hours with all reservoir balances, rivers, tunnels, unit capacities, start costs, minimum flows
+and volumes, where each MWh is charged the end water value of its plant's intake. The solver also returns the
+**shadow price** of water in every reservoir and hour (what one more cubic metre is worth there). From it,
 
   `effective margin = price - intake water value - (shadow price at intake - shadow price at outlet) per MWh`,
 
-which is the threshold SHOP effectively faces when the network binds (Vinjevatn full or empty, spill, minimum flow).
-Solving all 3,647 cases takes about two minutes, so the short notebooks compute it from the raw data. The figure shows
-why it works: as a single feature it ranks hours better than the plain intake margin for exactly the units that
-depend on the rest of the system.
+the threshold SHOP effectively faces when the network binds (Vinjevatn full or empty, spill, minimum flows). All cases
+solve in about two minutes. As a single number it ranks hours better than the plain margin, most for the units that
+depend on the rest of the system:
 """)
 
 code("""
 z = np.load("cache/lpm_v1.npz")
 pos = {k: i for i, k in enumerate(z["key"])}
-rows_lp = np.array([pos[k] for k in start.asi8])
-LPM = z["m"][rows_lp]
-res = []
-for k, u in enumerate(UNITS):
-    y = Y[:, k].ravel()
-    res.append({"unit": u, "price - intake water value": roc_auc_score(y, (P - WV_END[:, [WV_COL[INTAKE[plant(u)]]]]).ravel()),
-                "LP effective margin": roc_auc_score(y, LPM[:, k].ravel())})
-res = pd.DataFrame(res).set_index("unit")
+LPM = z["m"][[pos[k] for k in start.asi8]]
+res = pd.DataFrame({"price - intake water value": [roc_auc_score(Y[:, k].ravel(), margin(u).ravel()) for k, u in enumerate(UNITS)],
+                    "LP effective margin": [roc_auc_score(Y[:, k].ravel(), LPM[:, k].ravel()) for k in range(14)]},
+                   index=UNITS)
 ax = res.plot.barh(figsize=(9.5, 5), color=["lightgray", "tab:green"], width=0.75)
 ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize=8)
 ax.set_xlim(0.7, 1.0)
 ax.set_xlabel("single-feature AUC over all training cases (no model)")
-ax.set_title("One number per unit and hour: plain margin vs LP effective margin")
+ax.set_title("Plain margin vs LP effective margin, per unit")
 ax.invert_yaxis()
 plt.tight_layout()
 plt.show()
-res.round(3).T
 """)
 
+# ---------------------------------------------------------------- 3 models
 md("""
-We also tried the full mixed-integer version (exact on/off decisions). Its schedule improved dev CV by +0.0026 but
-*lowered* the 2022 holdout, so by our rule it was overfit and dropped; the LP relaxation's prices turned out to be the
-robust part. Further variants (shadow prices of key reservoirs, the LP re-solved at other water values, head-loss
-corrections, single-unit and plant-level commitment dynamic programs) did not pass the rule (section 9).
-""")
+## 3. Models (predictor types)
 
-md("""
-## 5. Models
-
-We tried six predictor types on the same folds. Gradient boosted trees on the engineered rows were clearly best; the
-two-stage "level" model was the most useful structural change.
-
-* **Two-stage level model.** An error analysis showed that most remaining error is the *weekly level* (how many hours a
-  unit runs), not the timing: with the true weekly ON count and our hourly ranking the AUC would be 0.994. Stage 1
-  predicts each unit's weekly ON share from weekly aggregates (fitted out-of-fold inside the training years); stage 2
-  is the hourly model with the stage-1 predictions **of all 14 units** as features, so each unit sees how busy the rest
-  of the system is expected to be.
-* **Sequence neural network** (dilated 1D CNN + BiGRU over the 168 hours, all 14 units jointly) and CatBoost were
-  weaker and never helped in a blend.
+All models were evaluated on the same folds (validation years 2019, 2020, 2021; 3 seeds). Best result per type:
 """)
 
 code("""
-fam = {"prior": "unit x hour prior", "unit_logit": "logistic regression (per unit)", "seqnn": "sequence NN (CNN + BiGRU)",
-       "catboost": "CatBoost", "xgb": "XGBoost", "lgbm": "LightGBM", "lgbm_level": "two-stage level model (LightGBM)",
-       "lgbm_per_plant": "LightGBM per plant", "blend": "blend of two models"}
-t = (REG[REG.model_family.isin(fam)].dropna(subset=["cv_mean"]).sort_values("cv_mean").groupby("model_family").tail(1)
-     .assign(family=lambda x: x.model_family.map(fam)).sort_values("cv_mean"))
-t[["family", "exp_id", "cv_2019", "cv_2020", "cv_2021", "cv_mean"]].rename(columns={"exp_id": "best experiment"}).round(4)
+REG = pd.read_csv("experiments/registry.csv", dtype=str).fillna("")
+for c in ["cv_2019", "cv_2020", "cv_2021", "cv_mean"]:
+    REG[c] = pd.to_numeric(REG[c], errors="coerce")
+fam = {"prior": "unit x hour prior (baseline)", "unit_logit": "logistic regression per unit",
+       "seqnn": "neural network (1D CNN + BiGRU over 168 h)", "catboost": "CatBoost", "xgb": "XGBoost",
+       "lgbm": "LightGBM", "lgbm_level": "two-stage LightGBM (weekly level -> hourly)"}
+t = (REG[REG.model_family.isin(fam) & ~REG.status.str.contains("overfit")].dropna(subset=["cv_mean"])
+     .sort_values("cv_mean").groupby("model_family").tail(1))
+t.assign(model=t.model_family.map(fam)).set_index("model")[["cv_2019", "cv_2020", "cv_2021", "cv_mean"]] \\
+    .rename(columns={"cv_2019": "2019", "cv_2020": "2020", "cv_2021": "2021", "cv_mean": "mean"}).sort_values("mean").round(4)
 """)
 
 md("""
-*(The best XGBoost level model, E0150, is listed under its blend E0151; the best LightGBM level model is E0141.)*
+* Gradient boosted trees on the engineered rows were clearly best; LightGBM and XGBoost are close.
+* **Two-stage model.** Most of the remaining error is *how many hours* a unit runs in the week, not *which* hours
+  (with the true weekly count and our hourly ranking the AUC would be 0.994). Stage 1 predicts each unit's weekly ON
+  share; stage 2 is the hourly model with the stage-1 predictions of all 14 units as extra features.
+* The neural network sees the whole week at once but was weaker, especially in the low-price year 2020.
+""")
 
-## 6. Hyperparameters (how the hard-coded values were found)
+# ---------------------------------------------------------------- 4 hyperparameters
+md("""
+## 4. Hyperparameters
 
-* Features mattered far more than parameters: an Optuna search (TPE with pruning, 2 studies, about 30 trials each)
-  found at most +0.0007, and its best parameters did not pass the acceptance rule on the final features.
-* The values in the notebooks come from single changes that passed the rule: learning rate 0.1 -> 0.05 with 900 rounds,
-  `min_data_in_leaf` 500 -> 2000 and `lambda_l2` 1 -> 10 (stronger regularisation, +0.0004 in every year). Lower
-  learning rates, other leaf counts, feature/bagging fractions, more bins, path smoothing and recency weights were
-  tried and gave nothing.
+* An Optuna search (TPE sampler with pruning, objective = validation AUC) gained at most +0.0007 and did not pass our
+  noise rule on the final features, so we kept simple values and changed them one at a time.
+* Changes that passed: learning rate 0.1 -> 0.05 with 900 rounds; `min_data_in_leaf` 500 -> 2000 and `lambda_l2`
+  1 -> 10 (stronger regularisation, better in every validation year).
 * Final LightGBM: lr 0.05, 900 rounds, 127 leaves, min_data_in_leaf 2000, feature_fraction 0.8, bagging 0.7,
-  lambda_l2 10, 3 seeds. XGBoost mirrors it (eta 0.05, 800 rounds, lossguide with 127 leaves). The mixed-threshold
-  weights were chosen on 2015-2018 only (inside every fold's training data), not fitted per fold.
+  lambda_l2 10, 3 seeds. XGBoost uses the matching values (eta 0.05, 800 rounds, 127 leaves).
 """)
 
+# ---------------------------------------------------------------- 5 interpretation
 md("""
-## 7. Model interpretation
+## 5. Model interpretation
 
-SHAP values (LightGBM's exact tree contributions) and partial dependence for **E0140**, the LightGBM member of the
-final blend, trained on the 2021 fold's training years and explained on 300,000 validation rows of 2021.
+SHAP values (LightGBM's exact tree contributions) for the LightGBM model of the final submission, trained on the
+years except 2021 and explained on 300,000 rows of 2021.
 """)
 
 code("""
@@ -377,137 +383,111 @@ axes[0].set_title("Top 20 features (green = LP effective margin group)")
 g = groups.sort_values()
 axes[1].barh(g.index, 100 * g.values, color=["tab:green" if i == "lpm" else "tab:gray" for i in g.index])
 axes[1].set_xlabel("share of total |SHAP| (%)")
-axes[1].set_title("Share per feature group")
+axes[1].set_title("Importance per feature group")
 fig.tight_layout()
 plt.show()
 """)
 
+md("""
+The LP group carries about a third of all importance, more than the basic features. `unit_id` is first because the
+base ON rate differs per unit. Per unit (most important features after `unit_id`):
+""")
+
 code("""
-pdp = pd.read_csv(I / "pdp.csv")
+per_unit = pd.read_csv(I / "shap_unit.csv", index_col=0).drop(index="unit_id")
+pd.DataFrame({u: per_unit[u].sort_values(ascending=False).index[:3] for u in per_unit.columns},
+             index=["1st", "2nd", "3rd"]).T
+""")
+
+md("""
+`lpm_pf` is the LP's planned output and `lpm_shadow` the part of the margin that comes from the rest of the network.
+**Vinje and Haukeli rely most on `lpm_shadow`**: exactly the units whose behaviour the plain water value could not
+explain in the EDA (1.2, 1.5).
+
+**Partial dependence.** A PDP of one margin feature alone is almost flat, because about 15 features carry the same
+information and the model can use any of them. We therefore use a what-if version: add a constant to every hourly
+price, rebuild **all** features, and average the predicted ON probability per unit (150 cases of 2021).
+""")
+
+code("""
 shift = pd.read_csv(I / "price_shift.csv")
-fig, axes = plt.subplots(1, 2, figsize=(14, 4.4))
-for u, d in pdp[pdp.feature == "lpm_m"].groupby("unit"):
-    axes[0].plot(d.value, d.p_on, label=u)
-axes[0].axvline(0, color="k", lw=0.8)
-axes[0].set_xlabel("LP effective margin (EUR/MWh), all other features fixed")
-axes[0].set_ylabel("mean predicted P(ON)")
-axes[0].set_title("Partial dependence on the effective margin")
-axes[0].legend(fontsize=7.5)
-for u, d in shift.groupby("unit", sort=False):
-    axes[1].plot(d["shift"], d.p_on, label=u, ls="--" if u.endswith(("G2", "G3", "G4")) else "-")
-axes[1].set_xlabel("constant added to every hourly price (EUR/MWh), all features rebuilt")
-axes[1].set_ylabel("mean predicted P(ON)")
-axes[1].set_title("What-if: response to a price shift")
-axes[1].legend(fontsize=6, ncol=2)
-fig.tight_layout()
+pdp = pd.read_csv(I / "pdp.csv")
+print("single-feature PDP of lpm_m, range of mean P(ON) per unit:",
+      pdp[pdp.feature == "lpm_m"].groupby("unit").p_on.agg(lambda s: round(s.max() - s.min(), 3)).to_dict())
+fig, ax = plt.subplots(figsize=(9, 4.6))
+for k, (u, d) in enumerate(shift.groupby("unit", sort=False)):
+    ax.plot(d["shift"], d.p_on, label=u, color=plt.cm.tab20(k / 14), ls="--" if u.endswith(("G2", "G3", "G4")) else "-")
+ax.set_xlabel("constant added to every hourly price (EUR/MWh), all features rebuilt")
+ax.set_ylabel("mean predicted P(ON)")
+ax.set_title("What-if partial dependence on the price level")
+ax.legend(fontsize=7, loc="center left", bbox_to_anchor=(1.0, 0.5))
+plt.tight_layout()
 plt.show()
 """)
 
 md("""
-**Reading.** (Filled in from the saved outputs above; see `experiments/REPORT_NOTES.md`, section 5.)
-The partial dependence shows the expected physics: the predicted ON probability rises steeply around an effective
-margin of zero. A single-feature PDP understates the effect because many features carry the same information, so we
-also shift *all prices* and rebuild every feature: every unit responds smoothly and monotonically, and the order in
-which units switch on reproduces SHOP's start order (Tokke G1 > G3 > G4 > G2, Vinje G1 > G2 > G3).
+From -35 EUR/MWh upwards every unit responds monotonically: higher prices, more hours ON, as the domain rule says
+(at -40 a few curves turn up again; such low prices are outside what the model saw in training). The model has also learned
+SHOP's start order without being told: at +40 EUR/MWh Tokke G1 > G3 > G4 > G2 and Vinje G1 > G2 > G3, the same order
+as in the label patterns (1.5).
 """)
 
+# ---------------------------------------------------------------- 6 final
 md("""
-## 8. Ensembling and final selection
+## 6. Final models and selection
 
-* Each model is averaged over 3 seeds. The final models average two structurally different members in logit space
-  with **equal weights**; fitted blend weights were never better on held-out years.
-* **Selection 1 (E0147)**: LightGBM + two-stage LightGBM level model, both with the effective margin. Best dev CV and
-  best 2022 holdout of all valid models.
-* **Selection 2 (E0151)**: the same design in XGBoost (a different library and tree growth), nearly as good, as a
+* Each final model averages two structurally different members (plain hourly model + two-stage model), each over 3
+  seeds, with equal weights in logit space. Fitted weights were never better on held-out years.
+* We chose on validation and the 2022 holdout, never on the public leaderboard. Selection 2 uses another library as a
   hedge against model-specific errors on the private (2024) data.
-* Both pass the leakage audit (label shuffle AUC 0.48-0.54) and are reproduced by the short notebooks offline on
-  4 CPU cores and 32 GB RAM in under 2 hours.
+* Leakage check: with labels shuffled within each year the models score 0.48-0.54 AUC (chance level).
+* Both short notebooks start from the raw data, run offline and reproduce the submissions on 4 CPU cores / 32 GB RAM
+  (103 and 87 minutes).
 """)
 
 code("""
-sel = {"E0147": "Selection 1", "E0151": "Selection 2", "E0133": "previous best", "E0070": "earlier best (E0070)"}
-plain = {"E0147": [0.99022, 0.98488, 0.99020], "E0151": [0.98980, 0.98536, 0.98990]}   # plain-average blends
-rows = []
-for e, name in sel.items():
-    r = REG[REG.exp_id == e].iloc[0]
-    f = plain.get(e, [r.cv_2019, r.cv_2020, r.cv_2021])
-    rows.append({"model": f"{name} ({e})", "2019": f[0], "2020": f[1], "2021": f[2], "dev mean": np.mean(f),
-                 "holdout 2022": r.holdout_2022, "public LB": r.public_lb})
-pd.DataFrame(rows).set_index("model").round(4)
+pd.DataFrame({
+    "Selection 1 (Short_notebook_1)": ["LightGBM + two-stage LightGBM", 0.99022, 0.98488, 0.99020, 0.98843, 0.98979, 0.99278],
+    "Selection 2 (Short_notebook_2)": ["XGBoost + two-stage XGBoost", 0.98980, 0.98536, 0.98990, 0.98835, 0.98938, 0.99243]},
+    index=["model", "validation 2019", "validation 2020", "validation 2021", "validation mean", "holdout 2022", "public LB"])
 """)
 
+# ---------------------------------------------------------------- 7 what did not work
 md("""
-## 9. Everything we tried, grouped by idea
+## 7. What did not work
 
-Each row is one family of ideas; *passed* counts experiments that met the acceptance rule (as a step, a blend member
-or a final candidate). The complete list with every number is in the appendix and in `experiments/registry.csv`.
+We recorded 176 experiments; each changed one thing and was judged by the same rule. Each dot is one experiment, the
+line is the best model so far. Most ideas did not help:
 """)
 
 code("""
-def family(r):
-    c, m = r.change.lower(), r.model_family
-    if m in ("prior", "unit_logit"):
-        return "1 simple references (prior, logistic regression)"
-    if m == "seqnn":
-        return "8 sequence neural network"
-    if m in ("catboost", "xgb"):
-        return "7 other tree libraries (XGBoost, CatBoost)"
-    if m in ("blend", "stack", "postproc"):
-        return "9 blends, stacking, post-processing"
-    if m in ("lgbm_level", "lgbm_per_plant"):
-        return "6 model structure (level model, per plant)"
-    if m in ("optuna", "lgbm_linthr"):
-        return "5 hyperparameter search / learned thresholds"
-    if any(k in c for k in ("milp", "lpm", "lp ", "lp_", "lpsys", "lpmf", "lpmx", "lpmw", "ucdp", "pdp", " hl ")):
-        return "4 system optimisation features (LP / MILP / DP)"
-    if any(k in c for k in ("learning_rate", "leaves", "min_data", "lambda", "bagging", "feature_fraction", "max_bin",
-                            "path_smooth", "extra_trees", "params", "recency", "rounds", "monotone", "seeds")):
-        return "5 hyperparameter search / learned thresholds"
-    if any(k in c for k in ("mix", "sys", "haukeli", "hogga")):
-        return "3 physics thresholds (mixed water values)"
-    return "2 feature groups and selection"
-
-REG["family"] = REG.apply(family, axis=1)
-passed = REG.outcome.isin(["kept / final candidate", "kept as step / member / measurement"]) & ~REG.status.str.contains("measurement|study|reference|screen")
-fam_t = REG.assign(passed=passed).groupby("family").agg(experiments=("exp_id", "size"), passed=("passed", "sum"),
-                                                          best_dev_cv=("cv_mean", "max"),
-                                                          ids=("exp_id", lambda s: f"{s.iloc[0]}-{s.iloc[-1]}"))
-fam_t.index = fam_t.index.str[2:]
-fam_t.round(4)
+REG["n"] = REG.exp_id.str[1:].astype(int)
+d = REG.dropna(subset=["cv_mean"])
+best = d[d.status.str.contains("candidate|kept|member of|superseded") & (d.model_family != "seqnn")].set_index("n").cv_mean.cummax()
+fig, ax = plt.subplots(figsize=(9, 3.6))
+over = d.status.str.contains("overfit")
+ax.scatter(d.n[~over], d.cv_mean[~over], s=10, c="tab:gray", label="experiment")
+ax.scatter(d.n[over], d.cv_mean[over], s=14, c="tab:red", label="overfit (2022 holdout dropped)")
+ax.step(best.index, best.values, where="post", color="tab:green", label="best model so far")
+ax.set_ylim(0.95, 0.99)
+ax.set_xlabel("experiment number")
+ax.set_ylabel("validation AUC")
+ax.legend(fontsize=8)
+plt.tight_layout()
+plt.show()
 """)
 
 md("""
-**What did not work, and why we think so.**
-* *Stacking* a second-level model on out-of-fold predictions: dev up, holdout down (overfit).
-* *The exact MILP schedule as features*: dev up, holdout down for Haukeli (overfit); its LP relaxation was robust.
-* *Blending more model families* (XGBoost, CatBoost, NN, per-plant): gains only in the low-price year 2020, never
-  above the noise threshold.
-* *Within-week realised storage* ("future volume", allowed by the course): strong alone, but adds nothing once the
-  economic features are in (ablation -0.00003), so the final models do not use it.
-* *Hyperparameter tuning* beyond regularisation: within noise.
+| idea | result |
+|---|---|
+| stacking a second model on out-of-fold predictions | validation up, 2022 holdout down: overfit |
+| exact on/off schedule from a mixed-integer version of the system model | validation up, holdout down: overfit |
+| blends with XGBoost / CatBoost / neural network / per-plant models | small gains in 2020 only, below noise |
+| realised storage inside the week ("future volume") | strong alone, adds nothing on top of the other features |
+| hyperparameter tuning beyond regularisation | within noise |
+| more physics on top of the LP (other water values, head losses, commitment DP) | within noise |
 
-## 10. Leakage, reproducibility and limitations
-
-* Leakage audit: with labels shuffled within each year the models score 0.48-0.54 (chance), so no label information
-  leaks through features or folds. No feature uses labels of other cases or `total_calculation_time`.
-* Reproducibility: each short notebook contains all code, starts from the raw files, runs offline and was executed in
-  a fresh environment on 4 CPU cores / 32 GB RAM; its predictions match our submission (Spearman 0.99999999).
-* Limitations: the weakest units are Haukeli (AUC about 0.96 in every year) and Vinje G3 in 2020 (0.94). Both depend on
-  water values that changed regime over the years, and the private test years (2023-2024) may shift further.
-""")
-
-md("""
-## Appendix: all 176 experiments
-
-`dev` = mean dev CV (blends: leave-one-year-out weighted), `hold` = 2022 holdout (only computed after a dev pass).
-""")
-
-code("""
-pd.set_option("display.max_rows", 300)
-app = REG[["exp_id", "family", "change", "cv_mean", "holdout_2022", "status"]].copy()
-app["family"] = app.family.str[2:]
-app.columns = ["id", "family", "change versus parent", "dev", "hold", "status"]
-app.style.format({"dev": "{:.4f}", "hold": "{:.4f}"}, na_rep="").hide(axis="index").set_properties(**{"font-size": "8pt"})
+The full list with all numbers is in `experiments/registry.csv` and `experiments/FINAL_REPORT.md`.
 """)
 
 
@@ -523,8 +503,8 @@ def main():
     print("wrote", out)
     if not a.no_exec:
         subprocess.run([sys.executable, "-m", "jupyter", "nbconvert", "--to", "notebook", "--execute", "--inplace",
-                        "--ExecutePreprocessor.timeout=1800", "--ExecutePreprocessor.kernel_name=ucml", str(out)], cwd=ROOT,
-                       check=True, env={**os.environ, "JUPYTER_PATH": str(ROOT / ".venv/share/jupyter")})
+                        "--ExecutePreprocessor.timeout=1800", "--ExecutePreprocessor.kernel_name=ucml", str(out)],
+                       cwd=ROOT, check=True, env={**os.environ, "JUPYTER_PATH": str(ROOT / ".venv/share/jupyter")})
         nb = nbf.read(out, as_version=4)       # executed with the repo venv kernel; keep a generic kernelspec
         nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
         nbf.write(nb, out)

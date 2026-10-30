@@ -1,0 +1,131 @@
+{
+ "year": 2021,
+ "rows": 300000,
+ "group_share": {
+  "lpm": 0.3239,
+  "base": 0.2305,
+  "sys_econ": 0.1125,
+  "wv_all": 0.0805,
+  "econ": 0.0755,
+  "mix_econ": 0.0331,
+  "sys": 0.0316,
+  "price_shape": 0.0311,
+  "vol_all": 0.0201,
+  "sys_econ_hv": 0.0171,
+  "inflow_all": 0.0154,
+  "constraints": 0.0153,
+  "mix": 0.0135
+ },
+ "top10": {
+  "unit_id": 1.623,
+  "lpm_pf": 1.2369,
+  "lpm_shadow": 0.8574,
+  "lpm_run_value": 0.7335,
+  "sys_run_value": 0.4291,
+  "lpm_m_z": 0.3818,
+  "p_z_wk": 0.3349,
+  "lpm_m": 0.2841,
+  "lpm_frac_above_wk": 0.2246,
+  "lpm_roll13": 0.2228
+ },
+ "top5_per_unit": {
+  "Hogga_G1": [
+   "lpm_pf",
+   "lpm_run_value",
+   "unit_id",
+   "lpm_shadow",
+   "sys_run_value"
+  ],
+  "Tokke_G1": [
+   "unit_id",
+   "lpm_pf",
+   "lpm_shadow",
+   "lpm_run_value",
+   "sys_run_value"
+  ],
+  "Tokke_G2": [
+   "unit_id",
+   "lpm_pf",
+   "lpm_shadow",
+   "lpm_run_value",
+   "sys_run_value"
+  ],
+  "Tokke_G3": [
+   "lpm_pf",
+   "lpm_shadow",
+   "unit_id",
+   "lpm_run_value",
+   "sys_run_value"
+  ],
+  "Tokke_G4": [
+   "unit_id",
+   "lpm_pf",
+   "lpm_shadow",
+   "lpm_run_value",
+   "sys_run_value"
+  ],
+  "Lio_G1": [
+   "unit_id",
+   "lpm_pf",
+   "lpm_run_value",
+   "rvest_deficit",
+   "inflow_in"
+  ],
+  "Byrte_G1": [
+   "lpm_pf",
+   "unit_id",
+   "lpm_run_value",
+   "lpm_m_z",
+   "lpm_roll13"
+  ],
+  "Vinje_G1": [
+   "lpm_shadow",
+   "lpm_pf",
+   "lpm_run_value",
+   "unit_id",
+   "sys_run_value"
+  ],
+  "Vinje_G2": [
+   "unit_id",
+   "lpm_shadow",
+   "lpm_pf",
+   "lpm_run_value",
+   "sys_run_value"
+  ],
+  "Vinje_G3": [
+   "unit_id",
+   "lpm_shadow",
+   "lpm_pf",
+   "lpm_run_value",
+   "sys_run_value"
+  ],
+  "Haukeli_G1": [
+   "lpm_shadow",
+   "lpm_pf",
+   "unit_id",
+   "lpm_run_value",
+   "lpm_m_z"
+  ],
+  "Songa_G1": [
+   "lpm_pf",
+   "lpm_run_value",
+   "unit_id",
+   "sys_run_value",
+   "lpm_m_z"
+  ],
+  "Kjela_G1": [
+   "lpm_pf",
+   "unit_id",
+   "lpm_run_value",
+   "sys_run_value",
+   "lpm_m_z"
+  ],
+  "Vesle Kjela_G1": [
+   "lpm_pf",
+   "lpm_run_value",
+   "unit_id",
+   "lpm_m_z",
+   "lpm_shadow"
+  ]
+ }
+}
