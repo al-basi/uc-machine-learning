@@ -87,19 +87,65 @@ leaving 2015-2016 out of training (E0062, -0.0027).
 Rejected physics hypotheses (EDA section): energy-equivalent conversion of water values; realised storage as SHOP's
 trajectory (the within-week volume group is only the 3rd-5th group and never passes in later rounds).
 
+### The step that mattered most: an optimisation model of the whole system as a feature generator (29 Oct)
+- Idea: SHOP solves an optimisation problem; the per-row margins (price - one water value) only approximate it. We
+  wrote our own simplified version of that problem (src/shop_milp.py) and use its solution as features.
+- Model: per case one linear program over 168 h with all 17 reservoirs (balances, min / max volume), rivers, tunnels,
+  9 plants, 14 units (p_min / p_max, start / stop costs), min-flow and min-volume constraints (soft), inflows of the
+  week. Objective: income from the price minus, for each MWh, the end water value of the plant's intake reservoir
+  ("production" valuation; valuing stored water with energy equivalents matched SHOP much worse, threshold AUC on
+  2015-2018 e.g. Byrte 0.891 vs 0.984).
+- MILP (binary unit states) vs LP relaxation: the MILP schedule itself (group `milp`, 5 features) gave +0.0026 dev but
+  lowered the 2022 holdout (Haukeli), so it was recorded as overfit (E0144). The LP relaxation is the useful part:
+  the duals (shadow prices) of the reservoir balances say what one more m3 of water is worth in each reservoir and
+  hour. Effective margin of a unit: lpm_m = price - intake water value - (shadow(intake) - shadow(outlet)) per MWh.
+  It is the threshold SHOP "sees" when the network binds (Vinjevatn full or empty, spill, min flow).
+- Group `lpm` (16): lpm_m, the LP power fraction, the shadow part alone, and the econ block (runs, rolling and daily
+  statistics) over lpm_m. Pooled single-feature train AUC: lpm_m 0.895 vs price - intake water value 0.868.
+- Gain: E0103 + lpm = E0140 +0.0040, E0132 + lpm = E0141 +0.0039, positive in all 3 years, largest in 2020 (the low
+  price year where the network constraints bind most). Holdout up, label shuffle 0.54 / 0.48.
+- 2,922 + 725 cases solve in about 2 min on 16 cores (HiGHS via scipy), so the notebooks compute it from the raw
+  data (no precomputed file).
+- Variants that did not add anything on top (all noise): shadow values of 6 key reservoirs (lpsys), LP with unit
+  states fixed to the MILP schedule (lpmf), head-loss scaled thresholds per unit (hl), cross-unit LP power fractions
+  (lpmx), LP re-solved at 0.9x / 1.1x water values (lpmw), plant commitment DP in start order (pdp). A single-unit
+  commitment DP with real start / stop costs on lpm_m (ucdp) helped the plain LightGBM member (+0.0004, E0171) but
+  the blend gain (+0.0002, only 2020) stayed below the noise rule.
+
 ## 3. Models (at least two predictor types)
 - Unit x hour prior (E0002, 0.593), per-unit logistic regression (E0003, 0.898), LightGBM (E0001 0.916 -> E0018 0.979),
   XGBoost on the E0018 features (E0029, 0.979, equal), LightGBM per plant (E0038), two-level stack (E0028, overfit on
   holdout), sequence NN: dilated residual 1D CNN + BiGRU over 168 h with joint 14 x 168 output (E0030 0.960, with
   scale-free margin channels E0036 0.965; much weaker in 2020, the low-price year).
 - Seed averaging (3 seeds) adds about +0.001 AUC per fold for LightGBM: the model has high variance at lr 0.1.
+- Two-stage "level" model (E0087 -> E0106 -> E0132, model type lgbm_level): the oracle analysis showed the error is the
+  weekly ON level, not the timing. Stage 1 predicts each unit's weekly ON fraction from weekly aggregates (fitted
+  out-of-fold inside the training data); stage 2 is the hourly LightGBM with the stage-1 logit as a feature. E0132
+  (level_cross) gives stage 2 the stage-1 logits of all 14 units, so each unit sees how much the rest of the system is
+  expected to run: +0.0007 vs E0106, mostly 2020.
+- XGBoost (lossguide, same features): E0072 / E0081, a little below LightGBM; with the level model and lpm it is the
+  second candidate family (E0149 / E0150 -> E0151).
+- CatBoost (E0071 / E0082 0.979): weaker, gets weight 0-0.1 in blends. Per-plant LightGBM (E0124): weaker alone.
+- Sequence NN line: E0053 0.970 -> with per-unit LP margin channels E0169 0.976; still weak in 2020 (0.964) and adds
+  nothing in a blend (E0170).
+- Best model per family (dev CV): logistic regression 0.898, NN 0.976, CatBoost 0.979, LightGBM + lpm 0.987 (E0140),
+  XGBoost level model + lpm 0.988 (E0150), LightGBM level model + lpm 0.988 (E0141); blends E0147 0.9884 / E0151
+  0.9884 (plain average).
 
 ## 4. Hyperparameter search
 - E0031: Optuna TPE + MedianPruner on the dev folds (objective mean dev AUC, seed 0, E0018 features), SQLite storage.
   32 trials (15 complete, 17 pruned). Reference 0.97920, best 0.97992 (+0.0007): higher feature_fraction (~0.95),
   bagging ~0.84, min_data_in_leaf ~850, small L2, 120-300 leaves, lr 0.04-0.08. Parameters matter much less than
   features (one feature group was worth +0.0026, E0046).
-- E0054: same search on the E0046 features (running); E0055: E0031's best parameters on the E0046 features, 3 seeds.
+- E0054: same search on the E0046 features; its best parameters on the E0070 features (E0078-E0080) gave at most
+  +0.00018, below the noise rule, so the hand-set parameters stayed.
+- Single changes with full dev CV that did pass: lr 0.1 -> 0.05 with 900 rounds (E0049), min_data_in_leaf 500 -> 2000
+  and lambda_l2 1 -> 10 (E0103, +0.0004 in all years). Tried and dropped: lr 0.025 (E0085 / E0107 / E0160: equal),
+  63 / 255 leaves (E0104 / E0161), feature_fraction 0.5, bagging 0.5, max_bin 1023, path_smooth 10, extra_trees,
+  min_data 5000 (E0110 / E0137), recency weights (E0120).
+- Final LightGBM parameters (E0140 / E0141): lr 0.05, 900 rounds, 127 leaves, min_data_in_leaf 2000, feature_fraction
+  0.8, bagging 0.7 every iteration, lambda_l2 10, max_bin 255, 3 seeds. XGBoost (E0149 / E0150): eta 0.05, 800 rounds,
+  lossguide with 127 leaves, min_child_weight 50, subsample 0.7, colsample 0.8.
 
 ## 5. Model interpretation
 (tools/interpret.py E0046: LightGBM trained on the 2021 fold's training rows, SHAP = LightGBM pred_contrib on 300k
@@ -119,6 +165,8 @@ validation rows of 2021; outputs in experiments/E0046_lgbm_mix_sys_econ/interpre
 - Oracle decomposition (E0046 OOF): with the true weekly ON count per unit and the model's hour ranking AUC would be
   0.9936; with the model's weekly level and perfect timing 0.9603. The remaining error is mainly the weekly level.
 
+- Final model E0140 (LightGBM + lpm): see experiments/E0140_lgbm103_lpm/interpret/ (summary below).
+
 ## 6. Ensembling and final selection
 - Seed averaging: 3 seeds per model (about +0.001 AUC per fold at lr 0.1; at lr 0.05 the seeds agree closely, 6-seed
   std 0.0001 for E0070).
@@ -126,8 +174,15 @@ validation rows of 2021; outputs in experiments/E0046_lgbm_mix_sys_econ/interpre
   E0039 (+NN), E0056 (E0046+XGB), E0065 (E0060+XGB), E0077 (E0070+XGB). LOFO-fitted weights were never better than
   the plain average; blends gain only in 2020 (the low-price year) and lose slightly in 2019/2021, never above the
   noise threshold. Stacking (E0028) overfit (holdout down). So the final picks are single-family models.
-- Final selection (FINAL_REPORT.md): #1 E0070 LightGBM (best dev CV and holdout), #2 E0072 XGBoost on the same
-  features (most different valid model, close on dev and holdout). Public LB was not used to choose.
+- History of the best candidate: E0070 (0.9834) -> E0088 (+ level model, 0.9842) -> E0108 (0.9844) -> E0133
+  (+ level_cross, 0.9848) -> E0147 (+ LP margin in both members, 0.9884).
+- What finally worked in blending: two members that differ in structure (plain hourly LightGBM and the two-stage
+  level model), each with 3 seeds, averaged in logit space with equal weights. Fitted weights never beat the plain
+  average; adding XGBoost, CatBoost, per-plant or NN members never passed the noise rule.
+- Final selection (FINAL_REPORT.md, chosen on dev CV and the 2022 holdout, not on public LB):
+  #1 E0147 = E0140 (LightGBM + lpm) + E0141 (level model + lpm): dev 0.98843, holdout 0.98979, public 0.99278.
+  #2 E0151 = E0149 (XGBoost + lpm) + E0150 (XGBoost level model + lpm): dev 0.98835, holdout 0.98938, public 0.99243.
+  The second pick is a different library and tree growth with the same features, as a hedge.
 
 ## 7. Validation design
 - Leakage audits: label shuffle within year, cell level: E0012 0.508, E0018 0.523 (about 0.5). Case-block level keeps
@@ -137,6 +192,11 @@ validation rows of 2021; outputs in experiments/E0046_lgbm_mix_sys_econ/interpre
   (dev up, holdout down) and was dropped as overfit.
 - Purged year folds (dev 2019, 2020, 2021; holdout 2022; 7 day purge) because consecutive cases share 144
   of 168 hours.
+- Acceptance rule for every experiment: dev CV gain >= max(0.0002, 2 x seed std) over 3 seeds and positive in >= 2 of
+  3 years; then the 2022 holdout must not drop (else "overfit": E0028 stack, E0144 MILP blend); then a label-shuffle
+  run must give about 0.5 (E0140 0.544, E0141 0.477, E0149 0.529, E0150 0.487); then the notebook must reproduce the
+  submission offline on 4 CPU / 32 GB (E0147 103 min, peak 20.7 GB; E0151 87 min, 21.9 GB).
+- 176 experiments in total; 26 in a row without a dev gain after E0147 ended the search (stop rule).
 
 ### Error analysis of E0108 (28 Oct 17:20)
 Oracle per unit (replace one unit's OOF predictions by the truth, gain in micro AUC), mean over 2019-2021:
