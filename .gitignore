@@ -6,3 +6,4 @@ experiments/optuna.db
 cache/
 *.nbconvert.ipynb
 GIT_COMMIT
+experiments/*/interpret/feature_sample.parquet
