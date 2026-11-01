@@ -1,0 +1,986 @@
+"""Write Short_notebook_1.ipynb (LightGBM, E0147) and Short_notebook_2.ipynb (XGBoost, E0151) at the repo root.
+
+    python tools/build_short_notebooks.py
+
+Both notebooks contain only the code their two models use, copied from src/ (data.py, shop_milp.py with lp=True,
+features.py, models.py) with the unused options removed. Run tools/verify_notebook.py on them to check that they still
+reproduce the submitted predictions.
+"""
+from pathlib import Path
+
+import nbformat as nbf
+
+ROOT = Path(__file__).resolve().parent.parent
+
+HEADER = """
+# Short notebook {k}: {title}
+
+- Names: TODO
+- Student IDs: TODO
+- Kaggle team name: TODO `[<group nr>] <team name>`
+
+This notebook reproduces our selected Kaggle submission {k}. It starts from the raw competition data and writes
+`submission.csv`.
+
+The prediction is the average (in logit space) of two models trained on the same 193 features:
+
+1. {lib} on one row per (case, unit, hour).
+2. A two-stage model. Stage 1 (LightGBM) predicts the share of hours each unit is ON in the week. Stage 2 ({lib}) is
+   the hourly model with the 14 weekly predictions of the case added as features.
+
+Most features are margins, the price minus the value of the water a unit uses. The strongest ones come from a linear
+program (LP) of the whole river system, solved for every case (section 3). The report explains how the features,
+models and hyperparameters were chosen.
+
+Scores: validation (2019-2021) {cv}, held-out year 2022 {holdout}, public leaderboard {public}.
+
+**How to run.** Install the packages in `requirements.txt`, put the competition data in a folder `data/` next to this
+notebook (or set the environment variable `UC_DATA_DIR`) and run all cells. CPU only. On 4 cores and 32 GB RAM it takes
+about {minutes} minutes and uses at most {ram} GB of memory.
+"""
+
+SETUP = """
+import os
+os.environ["OMP_NUM_THREADS"] = "4"
+os.environ["MKL_NUM_THREADS"] = "4"
+os.environ["OPENBLAS_NUM_THREADS"] = "4"
+
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+import lightgbm as lgb
+{xgb_import}from joblib import Parallel, delayed
+from scipy.optimize import linprog
+from scipy.sparse import coo_matrix, vstack
+
+DATA_DIR = Path(os.environ.get("UC_DATA_DIR", "data"))   # folder with kernel/, extended/, prediction_mapping.csv
+OUT_FILE = Path("submission.csv")
+N_THREADS = 4
+T0 = time.time()
+"""
+
+LGBM_PARAMS = """
+FEATURE_GROUPS = ["base", "wv_all", "econ", "constraints", "mix", "mix_econ", "sys", "sys_econ", "sys_econ_hv",
+                  "vol_all", "inflow_all", "price_shape", "lpm"]
+
+LGBM_PARAMS = {"learning_rate": 0.05, "num_leaves": 127, "min_data_in_leaf": 2000, "feature_fraction": 0.8,
+               "bagging_fraction": 0.7, "bagging_freq": 1, "lambda_l2": 10.0, "max_bin": 255, "num_threads": N_THREADS}
+
+MODELS = [
+    {"name": "LightGBM", "type": "lgbm", "num_boost_round": 900, "categorical": ["unit_id"], "params": LGBM_PARAMS},
+    {"name": "two-stage LightGBM", "type": "level", "level_base": "lgbm", "num_boost_round": 900,
+     "categorical": ["unit_id"], "params": LGBM_PARAMS},
+]
+SEEDS = [0, 1, 2]       # every model is trained once per seed and the predictions are averaged
+"""
+
+XGB_PARAMS = """
+FEATURE_GROUPS = ["base", "wv_all", "econ", "constraints", "mix", "mix_econ", "sys", "sys_econ", "sys_econ_hv",
+                  "vol_all", "inflow_all", "price_shape", "lpm"]
+
+XGB_PARAMS = {"eta": 0.05, "grow_policy": "lossguide", "max_leaves": 127, "max_depth": 0, "min_child_weight": 50,
+              "subsample": 0.7, "colsample_bytree": 0.8, "lambda": 1.0, "max_bin": 256, "nthread": N_THREADS,
+              "eval_metric": "auc"}
+
+MODELS = [
+    {"name": "XGBoost", "type": "xgb", "num_boost_round": 800, "params": XGB_PARAMS},
+    {"name": "two-stage XGBoost", "type": "level", "level_base": "xgb", "num_boost_round": 800, "params": XGB_PARAMS},
+]
+SEEDS = [0, 1, 2]       # every model is trained once per seed and the predictions are averaged
+"""
+
+DATA = '''
+UNITS = ["Hogga_G1", "Tokke_G1", "Tokke_G2", "Tokke_G3", "Tokke_G4", "Lio_G1", "Byrte_G1",
+         "Vinje_G1", "Vinje_G2", "Vinje_G3", "Haukeli_G1", "Songa_G1", "Kjela_G1", "Vesle Kjela_G1"]
+NU = len(UNITS)
+H = 168                 # hours in one case
+RES = ["Kjelavatn", "Staavatn", "Langesae", "Foersvatn", "Venemo", "Botnedalsvatn", "Bitdalsvatn",
+       "Vaamarvatn", "Langeidvatn", "Totak", "Songavatn", "Vinjevatn", "Bandak", "Bordalsvatn",
+       "Byrtevatn", "Hyljelihyl", "Vatjern"]
+INFLOW_COLS = RES + ["r_Vest_Vassdraget"]
+MINF_COLS = ["b_Kjelavatn", "b_Hyljelihyl", "b_Vinjevatn", "b_Byrtevatn", "b_Bandak", "r_Vest_Vassdraget"]
+MINV_COLS = ["Totak", "Byrtevatn", "Staavatn"]
+
+# intake and outlet reservoir of each plant, from the topology file.
+# Lio discharges into the river r_Vest_Vassdraget, which flows into Bandak; Hogga discharges to the sea.
+INTAKE = {"Hogga": "Bandak", "Tokke": "Vinjevatn", "Lio": "Byrtevatn", "Byrte": "Botnedalsvatn",
+          "Vinje": "Vaamarvatn", "Haukeli": "Vatjern", "Songa": "Songavatn", "Kjela": "Foersvatn",
+          "Vesle Kjela": "Kjelavatn"}
+OUTLET = {"Hogga": None, "Tokke": "Bandak", "Lio": "Bandak", "Byrte": "Byrtevatn", "Vinje": "Vinjevatn",
+          "Haukeli": "Vinjevatn", "Songa": "Totak", "Kjela": "Hyljelihyl", "Vesle Kjela": "Foersvatn"}
+
+
+def plant_of(unit):
+    return unit.rsplit("_", 1)[0]          # "Tokke_G3" -> "Tokke"
+
+
+def load_raw(data_dir):
+    d = Path(data_dir)
+
+    def read(path):
+        df = pd.read_csv(d / path)
+        df["date"] = pd.to_datetime(df["date"], utc=True)
+        return df.set_index("date")
+
+    raw = {
+        "price": read("kernel/Historical_day_ahead_price_2015_2025.csv").iloc[:, 0].resample("h").mean(),
+        "inflow": read("kernel/Historical_inflow_1958_2025.csv").loc["2014-12-01":],
+        "volume": read("kernel/Historical_volume_2015_2024.csv"),
+        "wv": read("kernel/Synthetic_water_value_2015_2024.csv"),
+        "min_flow": read("extended/Constraint_min_flow.csv"),
+        "min_vol": read("extended/Constraint_min_volume.csv"),
+        "topology": yaml.safe_load((d / "extended/Tokke_Vinje_topology.yaml").read_text()),
+    }
+    labels = pd.read_csv(d / "kernel/Unit_commitment_decisions.csv")
+    labels["starttime"] = pd.to_datetime(labels["starttime"], utc=True)
+    test = pd.read_csv(d / "prediction_mapping.csv")
+    test["starttime"] = pd.to_datetime(test["starttime"], utc=True)
+    label_cols = [c for c in labels.columns if c.startswith("result_committed_")]
+    raw["train_cases"] = labels[["Run No", "starttime"]].reset_index(drop=True)
+    raw["test_cases"] = test[["Run No", "starttime"]].reset_index(drop=True)
+    raw["Y"] = labels[label_cols].to_numpy(np.int8).reshape(len(labels), NU, H)
+    raw["sample_cols"] = list(pd.read_csv(d / "sample_submission.csv", nrows=1).columns)
+    assert raw["sample_cols"][1:] == label_cols
+    return raw
+
+
+def _hourly(series_or_df, starts):
+    idx = starts.repeat(H) + pd.to_timedelta(np.tile(np.arange(H), len(starts)), unit="h")
+    return series_or_df.reindex(idx).to_numpy()
+
+
+def _daily(df, starts, ndays=8):
+    idx = starts.repeat(ndays) + pd.to_timedelta(np.tile(np.arange(ndays), len(starts)), unit="D")
+    return df.reindex(idx).to_numpy()
+
+
+def case_tensors(raw, starts):
+    """The inputs of every case as arrays. A case starts at 00:00 UTC and covers 168 hours.
+        P     (n, 168)       hourly price
+        INF   (n, 168, 18)   hourly inflow per reservoir and river
+        VOL   (n, 8, 17)     storage at the start of day 0..7 (only day 0 is used)
+        WV    (n, 8, 17)     water value at the start of day 0..7 (day 0 = start, day 7 = end of the week)
+        MINF  (n, 168, 6)    minimum flow constraints
+        MINV  (n, 168, 3)    minimum volume constraints
+    """
+    starts = pd.DatetimeIndex(starts)
+    n = len(starts)
+    T = {
+        "P": _hourly(raw["price"], starts).reshape(n, H),
+        "INF": _hourly(raw["inflow"][INFLOW_COLS], starts).reshape(n, H, len(INFLOW_COLS)),
+        "VOL": _daily(raw["volume"][RES], starts).reshape(n, 8, len(RES)),
+        "WV": _daily(raw["wv"][RES], starts).reshape(n, 8, len(RES)),
+        "MINF": _hourly(raw["min_flow"][MINF_COLS], starts).reshape(n, H, len(MINF_COLS)),
+        "MINV": _hourly(raw["min_vol"][MINV_COLS], starts).reshape(n, H, len(MINV_COLS)),
+    }
+    for k, v in T.items():
+        assert not np.isnan(v).any(), f"missing values in {k}"
+        T[k] = v.astype(np.float32)
+    T["start"] = pd.Series(starts)
+    return T
+'''
+
+LP = '''
+TUN_MAX = 300.0          # m3/s, bound on free tunnel flow
+PEN_VOL = 1e6            # EUR per Mm3 of soft volume violation
+PEN_FLOW = 1e4           # EUR per (m3/s x h) of minimum flow shortfall
+M3S_H = 0.0036           # Mm3 per (m3/s x h)
+# units of the same plant start in this order in the labels (Tokke G1 >= G3 >= G4 >= G2, Vinje G1 >= G2 >= G3)
+START_ORDER = [("Tokke_G1", "Tokke_G3"), ("Tokke_G3", "Tokke_G4"), ("Tokke_G4", "Tokke_G2"),
+               ("Vinje_G1", "Vinje_G2"), ("Vinje_G2", "Vinje_G3")]
+
+
+class RiverSystem:
+    """The network from the topology file: reservoirs, rivers, tunnels, plants and units."""
+
+    def __init__(self, topo):
+        m = topo["model"]
+        self.res = m["reservoir"]
+        self.riv = m["river"]
+        self.gen = m["generator"]
+        self.plant = m["plant"]
+        self.tun = m["tunnel"]
+        conns = topo["connections"]
+        kind = {}
+        for c in conns:
+            kind[c["from"]] = c["from_type"]
+            kind[c["to"]] = c["to_type"]
+        self.kind = kind
+        self.down = {}                                   # object -> objects directly below it (not generators)
+        self.up = {}
+        for c in conns:
+            if c["from_type"] == "generator":
+                continue
+            self.down.setdefault(c["from"], []).append(c["to"])
+            self.up.setdefault(c["to"], []).append(c["from"])
+        self.rivers = [o for o, k in kind.items() if k == "river"]
+        self.tunnels = list(self.tun)
+        self.plants = list(self.plant)
+        # rivers whose flow is the sum of upstream rivers / plants (no reservoir source)
+        self.agg = [r for r in self.rivers if any(kind[u] in ("river", "plant") for u in self.up.get(r, []))]
+        self.free_tun = [t for t in self.tunnels if all(kind[d] == "reservoir" for d in self.down.get(t, []))]
+        self.plant_src = {p: self.up.get(p, []) for p in self.plants}                  # reservoirs or tunnels
+        self.plant_dst = {p: (self.down.get(p, [None]) or [None])[0] for p in self.plants}
+
+    def level(self, r, v):
+        c = self.res[r]["vol_head"]
+        return float(np.interp(v, c["x"], c["y"]))
+
+    def conversions(self, V0):
+        """MW per m3/s for every unit: 9.81e-3 x head x best turbine efficiency x best generator efficiency, with the
+        head from the start levels of the intake and outlet (V0: reservoir -> storage in Mm3)."""
+        cg = {}
+        for p in self.plants:
+            src = self.plant_src[p][0]
+            r_in = src if self.kind[src] == "reservoir" else self.up[src][0]
+            h_in = self.level(r_in, V0[r_in])
+            dst = self.plant_dst[p]
+            h_out = self.plant[p]["outlet_line"]
+            if dst is not None and self.kind[dst] == "reservoir":
+                h_out = max(h_out, self.level(dst, V0[dst]))
+            head = max(h_in - h_out, 1.0)
+            for g in UNITS:
+                if plant_of(g) != p:
+                    continue
+                curves = self.gen[g]["turb_eff_curves"]
+                cur = min(curves, key=lambda c: abs(c["ref"] - head))
+                eta = max(cur["y"]) / 100 * max(self.gen[g]["gen_eff_curve"]["y"]) / 100
+                cg[g] = 9.81e-3 * head * eta
+        return cg
+
+
+def _river_cost(rv):
+    if "flow_cost_const" in rv:
+        return float(rv["flow_cost_const"])
+    if "flow_cost_curve" in rv:
+        c = rv["flow_cost_curve"]
+        return float(c["y"][1] / max(c["x"][1], 1e-6))
+    return 0.0
+
+
+def solve_case_lp(system, T, i):
+    """Solves the LP of case i. Returns the effective margin (14, 168) in EUR/MWh and the power of each unit as a
+    fraction of its maximum (14, 168)."""
+    G, R = len(UNITS), len(RES)
+    rivers, ftun = system.rivers, system.free_tun
+    ptun = [t for t in system.tunnels if t not in ftun]
+    nR, nT, nP = len(rivers), len(ftun), len(ptun)
+    # variables of one hour: on u | power p | start su | stop sd | river flow | free tunnel | plant tunnel | storage V |
+    #                        above max volume | below zero | min flow shortfall | min volume shortfall
+    off = {}
+    k = 0
+    for name, n in (("u", G), ("p", G), ("su", G), ("sd", G), ("f", nR), ("t", nT), ("pt", nP), ("V", R),
+                    ("over", R), ("under", R), ("mf", len(MINF_COLS)), ("mv", len(MINV_COLS))):
+        off[name] = (k, n)
+        k += n
+    nv = k
+    N = nv * H
+
+    def ix(name, j, h):
+        return h * nv + off[name][0] + j
+
+    V0 = {r: float(T["VOL"][i, 0, RES.index(r)]) for r in RES}
+    cg = system.conversions(V0)
+    P = T["P"][i].astype(np.float64)
+    wv_end = T["WV"][i, 7]
+    INF = T["INF"][i]
+    MINF, MINV = T["MINF"][i], T["MINV"][i]
+
+    c = np.zeros(N)                 # cost of each variable (the LP minimises)
+    lb = np.zeros(N)
+    ub = np.full(N, np.inf)
+    rows, cols, vals, lo, hi = [], [], [], [], []
+    nrow = [0]
+
+    def add(entries, l, u):
+        """Adds the constraint l <= sum(coef x variable) <= u."""
+        r = nrow[0]
+        for j, v in entries:
+            rows.append(r)
+            cols.append(j)
+            vals.append(v)
+        lo.append(l)
+        hi.append(u)
+        nrow[0] += 1
+
+    gi = {g: j for j, g in enumerate(UNITS)}
+    ri = {r: j for j, r in enumerate(RES)}
+    bal = np.zeros((R, H), np.int64)                     # row index of each reservoir balance
+    rvi = {r: j for j, r in enumerate(rivers)}
+    for h in range(H):
+        for j, g in enumerate(UNITS):
+            gd = system.gen[g]
+            q = [cc["x"] for cc in gd["turb_eff_curves"]]
+            pmax = min(gd["p_max"], cg[g] * max(x[-1] for x in q))
+            pmin = min(gd["p_min"], pmax)
+            ub[ix("u", j, h)] = 1
+            ub[ix("su", j, h)] = 1
+            ub[ix("sd", j, h)] = 1
+            # every MWh earns the price and costs the end water value of the plant's intake reservoir
+            c[ix("p", j, h)] = -P[h] + float(wv_end[RES.index(INTAKE[plant_of(g)])])
+            c[ix("su", j, h)] = gd["startcost_const"]
+            c[ix("sd", j, h)] = gd.get("stopcost_const", 0)
+            add([(ix("p", j, h), 1), (ix("u", j, h), -pmax)], -np.inf, 0)
+            add([(ix("p", j, h), 1), (ix("u", j, h), -pmin)], 0, np.inf)
+            if h > 0:
+                add([(ix("su", j, h), 1), (ix("u", j, h), -1), (ix("u", j, h - 1), 1)], 0, np.inf)
+                add([(ix("sd", j, h), 1), (ix("u", j, h - 1), -1), (ix("u", j, h), 1)], 0, np.inf)
+        for a, b in START_ORDER:
+            add([(ix("u", gi[a], h), 1), (ix("u", gi[b], h), -1)], 0, np.inf)
+        for j, rname in enumerate(rivers):
+            rv = system.riv.get(rname, {})
+            c[ix("f", j, h)] = _river_cost(rv)
+            ub[ix("f", j, h)] = float(rv.get("max_flow_const", 1e4))
+        for j in range(nT):
+            lb[ix("t", j, h)] = -TUN_MAX
+            ub[ix("t", j, h)] = TUN_MAX
+        for j in range(nP):
+            ub[ix("pt", j, h)] = TUN_MAX
+        for j, r in enumerate(RES):
+            c[ix("over", j, h)] = PEN_VOL
+            c[ix("under", j, h)] = PEN_VOL
+            mx = float(system.res[r]["max_vol"])
+            add([(ix("V", j, h), 1), (ix("over", j, h), -1)], -np.inf, mx)
+            add([(ix("V", j, h), 1), (ix("under", j, h), 1)], 0, np.inf)
+        for j, col in enumerate(MINF_COLS):
+            c[ix("mf", j, h)] = PEN_FLOW
+            add([(ix("f", rvi[col], h), 1), (ix("mf", j, h), 1)], float(MINF[h, j]), np.inf)
+        for j, col in enumerate(MINV_COLS):
+            c[ix("mv", j, h)] = PEN_VOL
+            add([(ix("V", ri[col], h), 1), (ix("mv", j, h), 1)], float(MINV[h, j]), np.inf)
+
+    def plant_q(p, h):
+        """Discharge of plant p in m3/s as (variable, coefficient) terms."""
+        return [(ix("p", gi[g], h), 1.0 / cg[g]) for g in UNITS if plant_of(g) == p]
+
+    def inflow_terms(obj, h):
+        """Water arriving at obj from rivers, plants and tunnels above it, m3/s, as (variable, coefficient) terms."""
+        out = []
+        for u in system.up.get(obj, []):
+            k_ = system.kind[u]
+            if k_ == "river":
+                out.append((ix("f", rvi[u], h), 1.0))
+            elif k_ == "plant":
+                out += plant_q(u, h)
+            elif k_ == "tunnel" and u in ftun:
+                out.append((ix("t", ftun.index(u), h), 1.0))
+        return out
+
+    for h in range(H):
+        # rivers fed by other rivers or plants: flow = sum of inputs + own inflow
+        for rname in system.agg:
+            terms = [(ix("f", rvi[rname], h), 1.0)] + [(j, -v) for j, v in inflow_terms(rname, h)]
+            own = float(INF[h, INFLOW_COLS.index(rname)]) if rname in INFLOW_COLS else 0.0
+            add(terms, own, own)
+        # plants fed by tunnels: discharge = sum of the tunnel flows
+        for p in system.plants:
+            tsrc = [s for s in system.plant_src[p] if s in ptun]
+            if tsrc:
+                add(plant_q(p, h) + [(ix("pt", ptun.index(s), h), -1.0) for s in tsrc], 0, 0)
+        # reservoir balances: V_h - V_{h-1} - 0.0036 (in - out) = 0.0036 inflow
+        for r in RES:
+            j = ri[r]
+            terms = [(ix("V", j, h), 1.0)]
+            if h > 0:
+                terms.append((ix("V", j, h - 1), -1.0))
+            ins = inflow_terms(r, h)
+            outs = []
+            for d in system.down.get(r, []):
+                k_ = system.kind[d]
+                if k_ == "river":
+                    outs.append((ix("f", rvi[d], h), 1.0))
+                elif k_ == "plant":
+                    outs += plant_q(d, h)
+                elif k_ == "tunnel":
+                    outs.append((ix("t", ftun.index(d), h), 1.0) if d in ftun else (ix("pt", ptun.index(d), h), 1.0))
+            terms += [(jj, -M3S_H * v) for jj, v in ins] + [(jj, M3S_H * v) for jj, v in outs]
+            rhs = M3S_H * float(INF[h, INFLOW_COLS.index(r)]) + (V0[r] if h == 0 else 0.0)
+            bal[j, h] = nrow[0]
+            add(terms, rhs, rhs)
+
+    # solve with HiGHS; equality rows are kept apart so that their duals (shadow prices) can be read back
+    A = coo_matrix((vals, (rows, cols)), shape=(nrow[0], N)).tocsr()
+    lo, hi = np.array(lo), np.array(hi)
+    eq = lo == hi
+    up = ~eq & np.isfinite(hi)
+    dn = ~eq & np.isfinite(lo)
+    A_ub = vstack([A[up], -A[dn]]).tocsr()
+    b_ub = np.concatenate([hi[up], -lo[dn]])
+    eq_idx = np.cumsum(eq) - 1                           # row -> position among the equality rows
+    res = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A[eq], b_eq=lo[eq], bounds=np.c_[lb, ub], method="highs")
+
+    marg = np.full((G, H), np.nan, np.float32)
+    pf = np.full((G, H), np.nan, np.float32)
+    if res.status == 0:
+        v = -res.eqlin.marginals[eq_idx[bal]]            # (R, H) value of one more Mm3 of water, EUR
+        x = res.x.reshape(H, nv)
+        pm = np.array([system.gen[g]["p_max"] for g in UNITS])[:, None]
+        pf = (x[:, off["p"][0]:off["p"][0] + G].T / pm).astype(np.float32)
+        for j, g in enumerate(UNITS):
+            p = plant_of(g)
+            src = system.plant_src[p][0]
+            r_in = src if system.kind[src] == "reservoir" else system.up[src][0]
+            dst = system.plant_dst[p]
+            while dst is not None and system.kind[dst] == "river":          # Lio -> r_Vest_Vassdraget -> Bandak
+                d = system.down.get(dst, [])
+                dst = d[0] if d else None
+            v_out = v[RES.index(dst)] if dst is not None else 0.0
+            w = (v[RES.index(r_in)] - v_out) * M3S_H / cg[g]                # EUR per MWh
+            marg[j] = (P - float(wv_end[RES.index(INTAKE[p])]) - w).astype(np.float32)
+    return marg, pf
+
+
+def lp_all_cases(topo, T):
+    """Solves the LP of every case in parallel. Returns margin and power fraction, both (n, 14, 168)."""
+
+    def run(chunk):
+        system = RiverSystem(topo)
+        return [solve_case_lp(system, T, i) for i in chunk]
+
+    n = len(T["P"])
+    chunks = np.array_split(np.arange(n), max(1, min(n, 64)))
+    parts = Parallel(n_jobs=-1)(delayed(run)(ch) for ch in chunks if len(ch))
+    flat = [r for part in parts for r in part]
+    return np.stack([r[0] for r in flat]), np.stack([r[1] for r in flat])
+'''
+
+FEATURES = '''
+MAX_VOL = {}            # reservoir -> max volume (Mm3), filled by unit_static
+
+
+def unit_static(topology):
+    """Fixed data per unit from the topology."""
+    gen = topology["model"]["generator"]
+    res = topology["model"]["reservoir"]
+    MAX_VOL.update({r: float(res[r]["max_vol"]) for r in RES})
+    S = pd.DataFrame(index=UNITS)
+    S["unit_id"] = np.arange(NU)
+    S["in_idx"] = [RES.index(INTAKE[plant_of(u)]) for u in UNITS]
+    S["out_idx"] = [RES.index(OUTLET[plant_of(u)]) if OUTLET[plant_of(u)] else -1 for u in UNITS]
+    S["p_max"] = [gen[u]["p_max"] for u in UNITS]
+    S["start_cost"] = [gen[u]["startcost_const"] for u in UNITS]
+    S["in_max_vol"] = [res[INTAKE[plant_of(u)]]["max_vol"] for u in UNITS]
+    return S
+
+
+# shape helpers: every feature is broadcast to (cases, units, hours)
+def _u(x):
+    """(n, U) -> (n, U, 1)"""
+    return x[:, :, None]
+
+
+def _c(x):
+    """(n,) -> (n, 1, 1)"""
+    return x[:, None, None]
+
+
+def _h(x):
+    """(n, 168) -> (n, 1, 168)"""
+    return x[:, None, :]
+
+
+def _rank_last(x):
+    return x.argsort(-1).argsort(-1).astype(np.float32) / (x.shape[-1] - 1)
+
+
+def g_base(T, S):
+    """Unit, time, price and the water value of the unit's intake reservoir."""
+    n = len(T["P"])
+    P = T["P"]
+    in_idx = S["in_idx"].to_numpy()
+    wv_s, wv_e = T["WV"][:, 0, :], T["WV"][:, 7, :]
+    wve_in = wv_e[:, in_idx]
+    wvs_in = wv_s[:, in_idx]
+    vol_in = T["VOL"][:, 0, in_idx] / S["in_max_vol"].to_numpy()[None, :]
+    inf_in = T["INF"][:, :, [INFLOW_COLS.index(RES[i]) for i in in_idx]]  # (n, 168, U)
+    start = pd.DatetimeIndex(T["start"])
+    hours = np.arange(H)
+    pmean, pstd = P.mean(1), P.std(1) + 1e-3
+    return [
+        ("unit_id", np.broadcast_to(S["unit_id"].to_numpy()[None, :, None], (n, NU, H))),
+        ("t", np.broadcast_to(hours[None, None, :], (n, 1, H))),
+        ("hod", np.broadcast_to((hours % 24)[None, None, :], (n, 1, H))),
+        ("dow", _h(((start.dayofweek.to_numpy()[:, None] * 24 + hours[None, :]) // 24) % 7)),
+        ("doy", _c(start.dayofyear.to_numpy())),
+        ("price", _h(P)),
+        ("wve_in", _u(wve_in)),
+        ("wvs_in", _u(wvs_in)),
+        ("p_minus_wve", _h(P) - _u(wve_in)),
+        ("p_div_wve", _h(P) / np.maximum(_u(wve_in), 0.5)),
+        ("p_minus_wvs", _h(P) - _u(wvs_in)),
+        ("p_rank_wk", _h(_rank_last(P))),
+        ("p_z_wk", _h((P - pmean[:, None]) / pstd[:, None])),
+        ("p_mean_wk", _c(pmean)),
+        ("p_std_wk", _c(pstd)),
+        ("vol_in_frac", _u(vol_in)),
+        ("inflow_in", inf_in.transpose(0, 2, 1)),
+        ("inflow_in_wk", _u(inf_in.mean(1))),
+    ]
+
+
+# the 17 water value series are only 9 different ones; one reservoir of each
+WV_GROUPS = ["Kjelavatn", "Foersvatn", "Totak", "Botnedalsvatn", "Songavatn", "Vatjern", "Vinjevatn", "Bandak",
+             "Byrtevatn"]
+# reservoirs with real storage data (Hyljelihyl and Vatjern are constant)
+VOL_RES = [r for r in RES if r not in ("Hyljelihyl", "Vatjern")]
+
+
+def g_wv_all(T, S):
+    """Price minus the end water value of all 9 water value groups, the end value and its change over the week."""
+    P = T["P"]
+    out = []
+    for r in WV_GROUPS:
+        i = RES.index(r)
+        we, ws = T["WV"][:, 7, i], T["WV"][:, 0, i]
+        out += [(f"pmwv_{r}", _h(P - we[:, None])), (f"wve_{r}", _c(we)), (f"wvtrend_{r}", _c(ws - we))]
+    return out
+
+
+def g_vol_all(T, S):
+    """Start storage of every reservoir as a fraction of its max volume."""
+    return [(f"vol0_{r}", _c(T["VOL"][:, 0, RES.index(r)] / MAX_VOL[r])) for r in VOL_RES]
+
+
+def g_inflow_all(T, S):
+    """Mean inflow over the week for every reservoir and the river."""
+    return [(f"infwk_{c}", _c(T["INF"][:, :, j].mean(1))) for j, c in enumerate(INFLOW_COLS)]
+
+
+def _runs(A, M):
+    """A: bool (R, H) state, M: float (R, H) margin. For every hour: the length of the run of equal state it belongs
+    to, the sum of M over that run, and the position inside the run (0..1)."""
+    R = A.shape[0]
+    change = np.ones_like(A, dtype=bool)
+    change[:, 1:] = A[:, 1:] != A[:, :-1]
+    rid = np.cumsum(change, axis=1) - 1 + (np.arange(R) * H)[:, None]
+    rid = rid.ravel()
+    cnt = np.bincount(rid, minlength=R * H)
+    msum = np.bincount(rid, weights=M.ravel().astype(np.float64), minlength=R * H)
+    first = np.full(R * H, H, dtype=np.int64)
+    tt = np.tile(np.arange(H), R)
+    np.minimum.at(first, rid, tt)
+    length = cnt[rid].reshape(R, H)
+    pos = (tt - first[rid]).reshape(R, H) / np.maximum(length - 1, 1)
+    return length.astype(np.float32), msum[rid].reshape(R, H).astype(np.float32), pos.astype(np.float32)
+
+
+def _roll_sum(M, w):
+    """Centred rolling sum over w hours along the last axis (cut at the edges of the week)."""
+    c = np.concatenate([np.zeros(M.shape[:-1] + (1,), M.dtype), np.cumsum(M, -1)], -1)
+    lo = np.clip(np.arange(H) - w // 2, 0, H)
+    hi = np.clip(np.arange(H) + (w - w // 2), 0, H)
+    return c[..., hi] - c[..., lo]
+
+
+def _econ_for(P, wv, S, tag):
+    """Econ features of the margin price - wv, for thresholds wv (n, U)."""
+    return _econ_from_margin(P, P[:, None, :] - wv[:, :, None], S, tag)
+
+
+def _econ_from_margin(P, M, S, tag):
+    """Run, rolling and daily features of an hourly margin M (n, U, H). A run is a block of hours with the margin
+    on the same side of 0; run_value compares the margin earned in the run with the start cost of the unit."""
+    n, U = M.shape[:2]
+    A = M > 0
+    length, msum, pos = _runs(A.reshape(n * U, H), M.reshape(n * U, H))
+    pmax = S["p_max"].to_numpy()[None, :, None]
+    sc = S["start_cost"].to_numpy()[None, :, None]
+    out = [
+        (f"{tag}_frac_above_wk", A.mean(-1, keepdims=True)),
+        (f"{tag}_run_len", length.reshape(n, U, H)),
+        (f"{tag}_run_msum", msum.reshape(n, U, H)),
+        (f"{tag}_run_pos", pos.reshape(n, U, H)),
+        (f"{tag}_run_value", msum.reshape(n, U, H) * pmax / sc),
+        (f"{tag}_m_z", M / (P.std(1)[:, None, None] + 1e-3)),
+    ]
+    for w in (3, 7, 13, 25):
+        out.append((f"{tag}_roll{w}", _roll_sum(M, w) / w))
+    day = M.reshape(n, U, 7, 24)
+    out.append((f"{tag}_day_mean", np.repeat(day.mean(-1), 24, axis=-1)))
+    out.append((f"{tag}_day_max", np.repeat(day.max(-1), 24, axis=-1)))
+    out.append((f"{tag}_day_frac_above", np.repeat((day > 0).mean(-1), 24, axis=-1)))
+    return out
+
+
+def g_econ(T, S):
+    """Econ features against the end water value of the unit's intake and of its outlet."""
+    in_idx, out_idx = S["in_idx"].to_numpy(), S["out_idx"].to_numpy()
+    wve = T["WV"][:, 7, :]
+    wv_in = wve[:, in_idx]
+    wv_out = np.where(out_idx[None, :] >= 0, wve[:, np.maximum(out_idx, 0)], 0.0).astype(np.float32)
+    return _econ_for(T["P"], wv_in, S, "in") + _econ_for(T["P"], wv_out, S, "out") + [
+        ("wve_out", _u(wv_out)), ("p_minus_wve_out", _h(T["P"]) - _u(wv_out)), ("wv_in_minus_out", _u(wv_in - wv_out))]
+
+
+def g_constraints(T, S):
+    """Hourly min flow and min volume constraints, the min flow deficit of r_Vest_Vassdraget against its own inflow,
+    and the start storage above the min volume (fraction of max volume)."""
+    out = []
+    for j, c in enumerate(MINF_COLS):
+        out.append((f"minf_{c}", _h(T["MINF"][:, :, j])))
+    rv = T["MINF"][:, :, MINF_COLS.index("r_Vest_Vassdraget")] - T["INF"][:, :, INFLOW_COLS.index("r_Vest_Vassdraget")]
+    out.append(("rvest_deficit", _h(rv)))
+    out.append(("rvest_deficit_wk", _c(rv.mean(1))))
+    for j, c in enumerate(MINV_COLS):
+        mv = T["MINV"][:, :, j]
+        out.append((f"minv_{c}", _h(mv / MAX_VOL[c])))
+        out.append((f"minv_headroom_{c}", _h((T["VOL"][:, 0, RES.index(c)][:, None] - mv) / MAX_VOL[c])))
+    return out
+
+
+def g_price_shape(T, S):
+    """Shape of the price curve in the week: ranks, z-scores and differences."""
+    P = T["P"]
+    n = len(P)
+    day = P.reshape(n, 7, 24)
+    sd = P.std(1, keepdims=True) + 1e-3
+    out = [("p_rank_day", _h(_rank_last(day).reshape(n, H))),
+           ("p_z_day", _h(((day - day.mean(-1, keepdims=True)) / (day.std(-1, keepdims=True) + 1e-3)).reshape(n, H))),
+           ("p_day_mean_rel", _h(np.repeat((day.mean(-1) - P.mean(1, keepdims=True)) / sd, 24, -1))),
+           ("p_diff_prev", _h(np.diff(P, axis=1, prepend=P[:, :1]) / sd)),
+           ("p_diff_next", _h(np.diff(P, axis=1, append=P[:, -1:]) / sd))]
+    for w in (5, 11, 25):
+        out.append((f"p_roll{w}_rel", _h((_roll_sum(P, w) / w - P) / sd)))
+    # rank of the hour among the remaining hours of the week
+    rem = np.array([(P[:, t:] < P[:, t:t + 1]).mean(1) for t in range(H)]).T
+    out.append(("p_rank_remaining", _h(rem.astype(np.float32))))
+    return out
+
+
+def _wv_in_out(T, S):
+    """End water values of each unit's intake and outlet (outlet = intake for Hogga, which discharges to the sea)."""
+    in_idx, out_idx = S["in_idx"].to_numpy(), S["out_idx"].to_numpy()
+    wve = T["WV"][:, 7, :]
+    wv_in = wve[:, in_idx]
+    wv_out = np.where(out_idx[None, :] >= 0, wve[:, np.maximum(out_idx, 0)], wv_in).astype(np.float32)
+    return wv_in, wv_out
+
+
+def g_mix(T, S):
+    """Margins over thresholds between the intake and outlet water value, (1 - a) wv_in + a wv_out."""
+    wv_in, wv_out = _wv_in_out(T, S)
+    return [(f"mix{int(a * 100)}_m", T["P"][:, None, :] - ((1 - a) * wv_in + a * wv_out)[:, :, None])
+            for a in (0.2, 0.4, 0.6, 0.8)]
+
+
+def g_mix_econ(T, S):
+    """Econ features over the threshold 0.4 wv_in + 0.6 wv_out."""
+    wv_in, wv_out = _wv_in_out(T, S)
+    return _econ_for(T["P"], 0.4 * wv_in + 0.6 * wv_out, S, "mix60")
+
+
+def _wv_end(T, r):
+    return T["WV"][:, 7, RES.index(r)]
+
+
+def g_sys(T, S):
+    """Margins over mixed thresholds of the Tokke-Vinje system, the same for every unit. Vinjevatn is small, so Tokke
+    and Vinje follow a mix of the Totak and Vinjevatn water values, and Haukeli a mix of Vatjern and Vinjevatn."""
+    to, vi, va = _wv_end(T, "Totak"), _wv_end(T, "Vinjevatn"), _wv_end(T, "Vatjern")
+    P = T["P"]
+    out = [(f"sys_tv{int(a * 100)}_m", _h(P - ((1 - a) * to + a * vi)[:, None])) for a in (0.5, 0.65, 0.8)]
+    out.append(("sys_hv50_m", _h(P - (0.5 * va + 0.5 * vi)[:, None])))
+    return out
+
+
+def g_sys_econ(T, S):
+    """Econ features over 0.35 Totak + 0.65 Vinjevatn, for every unit."""
+    thr = 0.35 * _wv_end(T, "Totak") + 0.65 * _wv_end(T, "Vinjevatn")
+    return _econ_for(T["P"], np.repeat(thr[:, None], NU, 1), S, "sys")
+
+
+def g_sys_econ_hv(T, S):
+    """Econ features over 0.5 Vatjern + 0.5 Vinjevatn (Haukeli's threshold), for every unit."""
+    thr = 0.5 * _wv_end(T, "Vatjern") + 0.5 * _wv_end(T, "Vinjevatn")
+    return _econ_for(T["P"], np.repeat(thr[:, None], NU, 1), S, "syshv")
+
+
+def g_lpm(T, S):
+    """The LP effective margin, the LP power fraction, the part of the margin that comes from the shadow prices, and
+    econ features over the LP margin. Needs T["LPM"] and T["LPPF"] from lp_all_cases."""
+    m, pf = T["LPM"], T["LPPF"]
+    P = T["P"]
+    out = [("lpm_m", m), ("lpm_pf", pf), ("lpm_shadow", m - (P[:, None, :] - _wv_in_out(T, S)[0][:, :, None]))]
+    return out + _econ_from_margin(P, m, S, "lpm")
+
+
+GROUPS = {"base": g_base, "wv_all": g_wv_all, "econ": g_econ, "constraints": g_constraints, "mix": g_mix,
+          "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv,
+          "vol_all": g_vol_all, "inflow_all": g_inflow_all, "price_shape": g_price_shape, "lpm": g_lpm}
+
+
+def build_matrix(T, S, groups):
+    """One row per (case, unit, hour), ordered case, unit, hour (the column order of the submission).
+    Returns X (float32, rows x features) and the feature names."""
+    n = len(T["P"])
+    features = [(name, arr) for g in groups for name, arr in GROUPS[g](T, S)]
+    X = np.empty((n * NU * H, len(features)), dtype=np.float32)
+    for j, (name, arr) in enumerate(features):
+        X[:, j] = np.broadcast_to(np.asarray(arr, dtype=np.float32), (n, NU, H)).reshape(-1)
+    return X, [name for name, arr in features]
+'''
+
+LGBM_CLASS = '''
+class LGBM:
+    def __init__(self, cfg, names):
+        self.params = dict(cfg["params"])
+        self.rounds = int(cfg["num_boost_round"])
+        self.cat = [c for c in cfg.get("categorical", ["unit_id"]) if c in names]
+        self.names = names
+
+    def dataset(self, X, y):
+        ds = lgb.Dataset(X, label=y, weight=None, feature_name=self.names, categorical_feature=self.cat,
+                         params={"max_bin": self.params.get("max_bin", 255), "verbose": -1,
+                                 "num_threads": self.params.get("num_threads", 0)},
+                         free_raw_data=True)
+        ds.construct()
+        return ds
+
+    def fit(self, ds, seed):
+        p = dict(self.params, objective="binary", bagging_seed=seed, feature_fraction_seed=seed,
+                 extra_seed=seed, verbose=-1)
+        return lgb.train(p, ds, num_boost_round=self.rounds)
+
+    def predict(self, m, X):
+        return m.predict(X, num_threads=self.params.get("num_threads", 0))
+
+
+MODEL_CLASSES = {"lgbm": LGBM}
+'''
+
+XGB_CLASS = '''
+class XGB:
+    def __init__(self, cfg, names):
+        self.params = dict(cfg["params"])
+        self.rounds = int(cfg["num_boost_round"])
+        self.names = names
+
+    def dataset(self, X, y):
+        return xgb.QuantileDMatrix(X, label=y, feature_names=self.names, max_bin=self.params.get("max_bin", 256))
+
+    def fit(self, ds, seed):
+        p = dict(self.params, objective="binary:logistic", seed=seed, tree_method="hist")
+        return xgb.train(p, ds, num_boost_round=self.rounds)
+
+    def predict(self, m, X):
+        return m.predict(xgb.DMatrix(X, feature_names=self.names))
+
+
+MODEL_CLASSES = {"xgb": XGB}
+'''
+
+LEVEL_CLASS = '''
+class LevelModel:
+    """Two-stage model.
+    Stage 1: for every (case, unit) a LightGBM regression predicts the share of hours ON in the week from the weekly
+    means of the hourly features. The training cases are split into 5 blocks in time; each block gets its stage-1
+    predictions from a model trained on the other 4 blocks, so stage 2 never sees predictions on data the model was
+    trained on. New cases get the average of the 5 block models.
+    Stage 2: the hourly model with the stage-1 logit of the unit (level_z) and of all 14 units (level_u0..13) added."""
+
+    def __init__(self, cfg, names):
+        self.n_blocks = 5
+        self.level_params = {"learning_rate": 0.03, "num_leaves": 31, "min_data_in_leaf": 50, "feature_fraction": 0.7,
+                             "bagging_fraction": 0.8, "bagging_freq": 1, "lambda_l2": 1.0}
+        self.level_rounds = 600
+        self.n_threads = cfg["params"].get("num_threads", cfg["params"].get("nthread", 0))
+        stage2 = MODEL_CLASSES[cfg["level_base"]]
+        self.base = stage2(cfg, names + ["level_z"] + [f"level_u{u}" for u in range(NU)])
+        self.level_models = None
+
+    def _weekly_means(self, X):
+        n = len(X) // (NU * H)
+        return X.reshape(n, NU, H, -1).mean(2).reshape(n * NU, -1)
+
+    def _fit_level(self, A, t):
+        p = dict(self.level_params, objective="cross_entropy", verbose=-1, seed=0, num_threads=self.n_threads)
+        return lgb.train(p, lgb.Dataset(A, label=t), num_boost_round=self.level_rounds)
+
+    def _with_level(self, X, z):
+        z_unit = np.repeat(z.astype(np.float32), H)[:, None]                         # logit of the row's unit
+        z_all = np.repeat(z.reshape(-1, NU).astype(np.float32), NU * H, 0)           # logits of all 14 units
+        return np.hstack([X, z_unit, z_all])
+
+    def dataset(self, X, y):
+        A = self._weekly_means(X)
+        t = y.reshape(-1, H).mean(1)                                                 # weekly ON share
+        n = len(A) // NU
+        blocks = np.array_split(np.arange(n), self.n_blocks)
+        z = np.zeros(len(A))
+        self.level_models = []
+        for b in blocks:
+            rows = (b[:, None] * NU + np.arange(NU)).ravel()
+            train = np.setdiff1d(np.arange(len(A)), rows)
+            m = self._fit_level(A[train], t[train])
+            z[rows] = m.predict(A[rows], raw_score=True, num_threads=self.n_threads)
+            self.level_models.append(m)
+        return self.base.dataset(self._with_level(X, z), y)
+
+    def fit(self, ds, seed):
+        return self.base.fit(ds, seed)
+
+    def predict(self, m, X):
+        A = self._weekly_means(X)
+        z = np.mean([lm.predict(A, raw_score=True, num_threads=self.n_threads) for lm in self.level_models], 0)
+        return self.base.predict(m, self._with_level(X, z))
+
+
+def make_model(cfg, names):
+    if cfg["type"] == "level":
+        return LevelModel(cfg, names)
+    return MODEL_CLASSES[cfg["type"]](cfg, names)
+'''
+
+RUN = """
+raw = load_raw(DATA_DIR)
+n_train, n_test = len(raw["train_cases"]), len(raw["test_cases"])
+starts = pd.concat([raw["train_cases"]["starttime"], raw["test_cases"]["starttime"]], ignore_index=True)
+T = case_tensors(raw, starts)            # training cases first, then test cases
+print(f"{n_train} training and {n_test} test cases")
+"""
+
+RUN_LP = """
+T["LPM"], T["LPPF"] = lp_all_cases(raw["topology"], T)
+print(f"LP solved for {len(T['LPM'])} cases, {time.time() - T0:.0f} s")
+"""
+
+RUN_FEATURES = """
+S = unit_static(raw["topology"])
+X, names = build_matrix(T, S, FEATURE_GROUPS)
+n_train_rows = n_train * NU * H
+X_train, X_test = X[:n_train_rows], X[n_train_rows:]
+y_train = raw["Y"].reshape(-1).astype(np.float32)
+print(f"feature matrix {X.shape}, {time.time() - T0:.0f} s")
+"""
+
+TRAIN = """
+def train_and_predict(cfg):
+    \"\"\"Trains one model on all training cases once per seed; returns the mean test probability (cases, 14, 168).\"\"\"
+    model = make_model(cfg, names)
+    ds = model.dataset(X_train, y_train)
+    preds = []
+    for seed in SEEDS:
+        m = model.fit(ds, seed)
+        preds.append(model.predict(m, X_test))
+        print(f"  {cfg['name']}, seed {seed} done, {time.time() - T0:.0f} s")
+    return np.mean(preds, 0).reshape(n_test, NU, H)
+
+
+def logit(p):
+    p = np.clip(p, 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))
+
+
+L = 0.0
+for cfg in MODELS:
+    L = L + 0.5 * logit(train_and_predict(cfg))      # equal weights in logit space
+prob = (1 / (1 + np.exp(-L))).reshape(n_test, -1)
+"""
+
+WRITE = """
+sub = pd.DataFrame(prob, columns=raw["sample_cols"][1:])
+sub.insert(0, "Run No", raw["test_cases"]["Run No"].to_numpy())
+assert list(sub.columns) == raw["sample_cols"] and len(sub) == 725
+sub.to_csv(OUT_FILE, index=False, float_format="%.6f")
+print("wrote", OUT_FILE, sub.shape, f"total {time.time() - T0:.0f} s")
+"""
+
+NOTEBOOKS = {
+    1: dict(title="LightGBM", lib="LightGBM", cls="LGBM", cv="0.9884", holdout="0.9898", public="0.9928", minutes=100, ram=21,
+            params=LGBM_PARAMS, classes=LGBM_CLASS),
+    2: dict(title="XGBoost", lib="XGBoost", cls="XGB", cv="0.9884", holdout="0.9894", public="0.9924", minutes=90, ram=22,
+            params=XGB_PARAMS, classes=XGB_CLASS),
+}
+
+
+def build(k, spec):
+    cells = []
+
+    def md(s):
+        cells.append(nbf.v4.new_markdown_cell(s.strip("\n")))
+
+    def code(s):
+        cells.append(nbf.v4.new_code_cell(s.strip("\n")))
+
+    md(HEADER.format(k=k, **spec))
+    md("## 1. Setup and settings")
+    code(SETUP.format(xgb_import="import xgboost as xgb\n" if k == 2 else ""))
+    md("Features and model hyperparameters. How we chose them is described in sections 2 and 4 of the report.")
+    code(spec["params"])
+
+    md("""
+## 2. Data
+
+The labels and inputs of all cases. One case is one week (168 hours) starting at 00:00 UTC. `case_tensors` collects
+the inputs of every case into arrays.
+""")
+    code(DATA)
+    code(RUN)
+
+    md("""
+## 3. LP model of the river system
+
+SHOP decides when the units run by optimising the whole river system. We wrote a simpler version of that problem as a
+linear program (LP) for each case: all 17 reservoirs with their water balance, rivers, tunnels, the 14 units with
+min / max power and start costs, and the minimum flow and volume constraints. Each MWh earns the price and costs the end
+water value of the plant's intake reservoir.
+
+From the solution we use the shadow price of water in each reservoir and hour (what one more cubic metre is worth
+there). The effective margin of a unit is
+
+    price - intake water value - (shadow price at the intake - shadow price at the outlet) per MWh
+
+It is the threshold the unit really faces when the system is constrained, for example when Vinjevatn is full.
+The LPs are solved with HiGHS (scipy), in parallel. This takes a few minutes.
+""")
+    code(LP)
+    code(RUN_LP)
+
+    md("""
+## 4. Features
+
+One row per (case, unit, hour). The features come in groups (`FEATURE_GROUPS` in section 1):
+
+- `base`: unit, hour, day, price level and rank, the intake water value, price minus water value
+- `wv_all`: price minus the water value of each of the 9 water value groups
+- `econ`: features of the margin over the intake and outlet water value: how long the current run of hours with a
+  positive (or negative) margin is, the margin summed over the run compared to the start cost, rolling and daily means
+- `constraints`: minimum flows and volumes
+- `mix`, `mix_econ`, `sys`, `sys_econ`, `sys_econ_hv`: margins over thresholds that mix two water values
+- `vol_all`, `inflow_all`, `price_shape`: start storage, weekly inflow, shape of the price curve
+- `lpm`: the LP effective margin from section 3, and econ features over it
+""")
+    code(FEATURES)
+    code(RUN_FEATURES)
+
+    md(f"""
+## 5. Models
+
+`{spec['cls']}` is a small wrapper around the {spec['lib']} library. `LevelModel` is the two-stage model: it first predicts how many hours each unit runs
+in the week and then adds these predictions as features to the hourly model.
+""")
+    code(spec["classes"] + LEVEL_CLASS)
+
+    md("""
+## 6. Train and predict
+
+Both models are trained on all 2,922 training cases with 3 seeds each. The final prediction averages the two models in
+logit space with equal weights.
+""")
+    code(TRAIN)
+    code(WRITE)
+
+    nb = nbf.v4.new_notebook()
+    nb.cells = cells
+    nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+    out = ROOT / f"Short_notebook_{k}.ipynb"
+    nbf.write(nb, out)
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    for k, spec in NOTEBOOKS.items():
+        build(k, spec)

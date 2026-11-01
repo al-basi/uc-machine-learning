@@ -32,28 +32,35 @@ def code(s):
 md("""
 # Predicting SHOP unit commitment in the Tokke-Vinje system
 
-**TDT4173 Modern Machine Learning, course project report.**
-Team: `[<group nr>] <team name>`, `<full names>`, `<student IDs>` *(TODO: fill in)*
+TDT4173 Modern Machine Learning in Practice, course project report
 
-**Task.** For every one-week case (168 hours) predict, for each of the 14 generating units, the probability that the
-hydropower scheduling tool SHOP switches the unit on. Metric: ROC AUC over all case x unit x hour cells.
+- Names: TODO
+- Student IDs: TODO
+- Kaggle team name: TODO `[<group nr>] <team name>`
 
-**Result.** Validation years 2019-2021: AUC 0.988. Untouched year 2022: 0.990. Public leaderboard: 0.993.
-The two selected submissions are reproduced by `Short_notebook_1.ipynb` and `Short_notebook_2.ipynb`.
+The task is to predict, for every one-week case, which of the 14 generating units in the Tokke-Vinje river system the
+scheduling tool SHOP switches on in each of the 168 hours. We predict a probability per unit and hour, and the score is
+the ROC AUC over all of them.
 
-**Contents**
-1. Exploratory data analysis (1.1 domain knowledge, 1.2 is the data intuitive, 1.3 how the data was generated,
-   1.4 individual features, 1.5 pairs and groups of features, 1.6 clean up features)
-2. Feature engineering (all features, features vs target, correlation, selection, the LP effective margin)
+Our final models reach an AUC of 0.988 on the validation years 2019-2021, 0.990 on 2022 (which we kept aside until the
+end) and 0.993 on the public leaderboard. `Short_notebook_1.ipynb` and `Short_notebook_2.ipynb` reproduce the two
+selected submissions.
+
+Contents
+1. Exploratory data analysis: 1.1 domain knowledge, 1.2 is the data intuitive, 1.3 how the data was generated,
+   1.4 individual features, 1.5 pairs and groups of features, 1.6 clean up features
+2. Feature engineering: all features, features vs target, correlation, feature selection, the LP effective margin
 3. Models (predictor types)
 4. Hyperparameters
-5. Model interpretation (SHAP, partial dependence)
+5. Model interpretation: SHAP and partial dependence
 6. Final models and selection
 7. What did not work
 """)
 
 md("""
-### Setup: libraries, constants and data
+### Setup
+
+Libraries, a few constants and the raw data. The helper `heatmap` draws the coloured tables used below.
 """)
 
 code("""
@@ -142,23 +149,25 @@ def heatmap(ax, table, title, cmap="viridis", vmin=0, vmax=1, fmt="{:.2f}", bold
 md("""
 ## 1. Exploratory data analysis
 
-The six subsections follow the six EDA items of the course's grading guide.
+The subsections follow the six EDA items in the course's grading guide.
 
 ### 1.1 Search domain knowledge
 
-* The labels are planned on/off decisions from **SHOP**, SINTEF's short-term hydropower scheduling tool, for the
-  Tokke-Vinje watercourse (17 reservoirs, 9 plants, 14 units).
-* SHOP maximises income from selling power minus the value of the water used. Water left in a reservoir at the end of
-  the week is valued by its **water value** (EUR/MWh). So a unit should run when the price is above the water value of
-  the water it uses, adjusted for start/stop costs and for what happens downstream.
-* SHOP decides unit commitment in "full" iterations, either with binary variables (MIP) or with relaxed variables
-  plus a heuristic (`gen_turn_off_limit`: a unit counts as ON if it uses at least half of its minimum discharge).
-  The course introduction describes the ML task as predicting these binary decisions; SINTEF has published neural
-  networks for the same problem (Barjaktarevic, Kong, Yang and Naversen, 2026).
-* Sources: SHOP documentation (docs.shop.sintef.energy: generator object, `set code`, `set universal_mip`), the course
-  introduction slides and the dataset description.
+The labels are planned on/off decisions from SHOP, the short-term hydropower scheduling tool made by SINTEF. They are
+for the Tokke-Vinje river system in Telemark, which has 17 reservoirs, 9 power plants and 14 units.
 
-The river system (intake -> plant -> outlet), from the topology file:
+SHOP maximises the income from selling power minus the value of the water it uses. Water left in a reservoir at the end
+of the week is worth its water value (EUR/MWh). A unit should therefore run when the price is above the water value of
+the water it uses. Start costs and what happens further down the river change this a bit.
+
+SHOP first decides which units are on (unit commitment) and then how much they produce. The commitment is either solved
+with binary variables or with relaxed variables and a rule: a unit counts as ON if it uses at least half of its minimum
+discharge. The course introduction describes our task as predicting these binary decisions. SINTEF has also published
+work on predicting them with neural networks (Barjaktarevic, Kong, Yang and Naversen, 2026).
+
+Sources: the SHOP documentation (docs.shop.sintef.energy), the course introduction slides and the dataset description.
+
+The river system as seen from each plant, from the topology file:
 """)
 
 code("""
@@ -170,9 +179,9 @@ pd.DataFrame({"units": [sum(plant_of(u) == p for u in UNITS) for p in INTAKE],
 md("""
 ### 1.2 Check if the data is intuitive
 
-If the domain rule holds, the share of hours ON should jump from 0 to 1 where the price crosses the water value of
-the unit's intake reservoir. It does for most units. For **Vinje** and **Haukeli** (and partly Tokke) the curve is
-much flatter: their decision depends on more than their own reservoir. Both discharge into Vinjevatn, a small lake
+If the rule above holds, the share of hours ON should jump from 0 to 1 where the price passes the water value of the
+unit's intake reservoir. For most units it does. For Vinje and Haukeli, and partly Tokke, the curve is much flatter, so
+their decision depends on more than their own reservoir. Both Vinje and Haukeli run into Vinjevatn, a small lake
 (9 Mm3) right above Tokke.
 """)
 
@@ -199,13 +208,15 @@ plt.show()
 md("""
 ### 1.3 Understand how the data was generated
 
-* Each case is one SHOP run of 168 hours; a new case starts every day, so **consecutive cases share 144 of 168 hours**.
-  A random train/validation split would leak, so we validate on whole years with a 7-day gap (purged year folds:
-  validation 2019, 2020, 2021; 2022 kept as a final holdout).
-* Inputs per case: hourly prices, hourly inflows, storage at the start, water values at the start and end of the week,
-  minimum flow and volume constraints.
-* The storage file is the **realised** history, not SHOP's plan (reality differs from the plan), so the change of a
-  plant's intake storage during the week only partly reflects how much the plant was planned to run:
+Each case is one SHOP run over 168 hours, and a new case starts every day. Two cases in a row therefore share 144 of
+their 168 hours. A random train/validation split would leak, so we validate on whole years with a 7-day gap
+(validation years 2019, 2020 and 2021, and 2022 kept as a final holdout).
+
+The inputs of a case are the hourly prices and inflows, the storage at the start, the water values at the start and end
+of the week, and minimum flow and volume constraints.
+
+The storage file is the real history, not SHOP's plan, and reality does not follow the plan. The change in a plant's
+intake storage over the week is therefore only partly related to how much the plant was planned to run:
 """)
 
 code("""
@@ -224,8 +235,8 @@ pd.DataFrame(rows).set_index("plant").round(2)
 md("""
 ### 1.4 Explore individual features
 
-The target is balanced overall (52 % ON) but differs a lot by unit and by year. Prices changed regime over the period:
-very low in 2020, very high in 2022, and the water values follow them. Any model must work across these regimes.
+Overall the target is balanced (52 % ON), but it differs a lot between units and years. Prices were very low in 2020
+and very high in 2022, and the water values follow them. The model has to work in all of these price levels.
 """)
 
 code("""
@@ -247,9 +258,9 @@ plt.show()
 md("""
 ### 1.5 Explore pairs and groups of features
 
-**Price and water values move together.** The water values follow the price level (daily Spearman correlation
-0.6-0.8), so neither the price nor a water value alone decides whether a unit runs; their *difference* does. This is
-why almost all our features are margins (price minus a threshold).
+Price and water values move together. Their daily Spearman correlation is 0.6-0.8, so neither of them alone says
+whether a unit runs. The difference between them does, which is why most of our features are margins (price minus a
+threshold).
 """)
 
 code("""
@@ -264,10 +275,10 @@ plt.show()
 """)
 
 md("""
-**Which water value does each unit follow?** Single-feature AUC of price minus the end water value of each reservoir
-group (bold = the unit's own intake; Vinje's intake Vaamarvatn has the Totak water value). Most units follow their own
-intake, but Vinje follows the lake *below* it (Vinjevatn) better than its own intake, and Tokke and Haukeli sit between
-two reservoirs. This led to the "mixed threshold" features in section 2.
+Which water value does each unit follow? The table shows the AUC of price minus the end water value of each reservoir
+group, for each unit. Bold is the unit's own intake (Vinje's intake Vaamarvatn has the same water value as Totak). Most
+units follow their own intake. Vinje follows Vinjevatn, the lake below it, better than its own intake, and Tokke and
+Haukeli are somewhere between two reservoirs. This is where the mixed thresholds in section 2 come from.
 """)
 
 code("""
@@ -287,9 +298,9 @@ plt.show()
 """)
 
 md("""
-**Units of the same plant.** The units of a plant start in a fixed order: the on/off pattern of Tokke's four units is
-almost always "the first k units on". So "how many units of the plant run" (the weekly level) is a useful target for a
-first-stage model (section 3).
+Units in the same plant start in a fixed order. For Tokke's four units the on/off pattern is nearly always "the first
+k units are on". So the number of units a plant runs in a week is a useful thing to predict on its own, which we use in
+the two-stage model (section 3).
 """)
 
 code("""
@@ -308,11 +319,11 @@ pd.DataFrame(rows)
 md("""
 ### 1.6 Clean up features
 
-* Prices are hourly until 30 Sep 2025 and quarter-hourly after; we resample to hourly means (setup cell).
-* The 17 water value series form only **9 distinct groups** (identical columns), matching the hydraulic sub-systems;
-  we keep one series per group.
-* Storage of Hyljelihyl and Vatjern is a constant placeholder; excluded from storage features.
-* `total_calculation_time` exists only for training cases (SHOP's runtime, a by-product of the label); dropped.
+- Prices are hourly until 30 Sep 2025 and every 15 minutes after that. We take hourly means (setup cell).
+- The 17 water value series are only 9 different series. We keep one per group.
+- The storage of Hyljelihyl and Vatjern never changes, so we leave them out of the storage features.
+- `total_calculation_time` (SHOP's run time) exists only for the training cases and comes from the same run as the
+  label, so we drop it.
 """)
 
 code("""
@@ -333,31 +344,33 @@ print("missing values 2015-2022:", int(labels.isna().sum().sum()), "in labels,",
 md("""
 ## 2. Feature engineering
 
-One row per (case, unit, hour): 2,922 cases x 14 units x 168 hours = 6.9 million training rows. All features use only
-the inputs of the case week. Features were built in groups from the EDA findings:
+We use one row per (case, unit, hour), which gives 2,922 x 14 x 168 = 6.9 million training rows. All features are
+computed from the inputs of the case's own week. We built them in groups, each based on something from the EDA:
 
-| group | # | what it contains | from EDA |
+| group | features | content | from |
 |---|---|---|---|
-| `base` | 18 | unit, hour, day, price level / rank / z-score, intake water value, price - water value | 1.2 |
-| `wv_all` | 27 | price - water value for all 9 water value groups | 1.5 |
-| `econ` | 29 | runs of consecutive hours above the threshold: length, margin sum x capacity / start cost; rolling and daily margins | 1.1 (start costs) |
-| `constraints` | 14 | minimum flows and volumes, headroom above the minimum volume | 1.1 |
-| `mix`, `sys` (+ econ) | 34 | thresholds between two water values, e.g. 0.35 Totak + 0.65 Vinjevatn | 1.2, 1.5 |
-| storage, inflow, price shape | 43 | storage of all reservoirs, inflows, intra-week price shape | 1.3, 1.4 |
-| **`lpm`** | 16 | **effective margin from a linear program of the whole river system** (2.5) | 1.1, 1.2 |
+| `base` | 18 | unit, hour, day, price level, rank and z-score, intake water value, price minus water value | 1.2 |
+| `wv_all` | 27 | price minus the water value of each of the 9 water value groups | 1.5 |
+| `econ` | 29 | runs of hours above the threshold (length, margin sum compared to the start cost), rolling and daily margins | 1.1 |
+| `constraints` | 14 | minimum flows and volumes, storage above the minimum volume | 1.1 |
+| `mix`, `sys` and their econ versions | 34 | thresholds between two water values, e.g. 0.35 Totak + 0.65 Vinjevatn | 1.2, 1.5 |
+| storage, inflow, price shape | 43 | start storage of all reservoirs, weekly inflows, shape of the price curve | 1.3, 1.4 |
+| `lpm` | 16 | margin from a linear program of the whole river system (2.5) | 1.1, 1.2 |
 
 ### 2.1 All features
 
-The final LightGBM model uses 193 features. How to read the names: `pmwv_X` = price minus the end water value of
-reservoir X; `wve` / `wvs` = end / start water value; `in_` / `out_` = margin over the intake / outlet water value;
-`*_run_len`, `*_run_msum`, `*_run_value` = length and margin sum of the current run of hours above the threshold
-(value = margin sum x capacity / start cost); `*_roll k` = rolling mean over k hours; `mix`, `sys`, `syshv` = mixed
-thresholds; `vol0` = storage at the start; `infwk` = weekly inflow; `minf` / `minv` = minimum flow / volume;
-`lpm` = LP effective margin. The feature code itself is in the short notebooks.
+The final LightGBM model uses 193 features, listed below by group. Reading the names: `pmwv_X` is price minus the end
+water value of reservoir X; `wve` and `wvs` are the end and start water value; `in_` and `out_` mean the margin over the
+intake or outlet water value; `run_len`, `run_msum` and `run_value` describe the current run of hours above the
+threshold (`run_value` is the margin sum times capacity divided by the start cost); `roll k` is a rolling mean over k
+hours; `mix`, `sys` and `syshv` are mixed thresholds; `vol0` is start storage; `infwk` weekly inflow; `minf` and `minv`
+minimum flow and volume; `lpm` the LP margin. The code for all of them is in the short notebooks.
 """)
 
 code("""
-INTERPRET = Path("experiments/E0140_lgbm103_lpm/interpret")          # outputs of the final LightGBM model
+# Saved results for the LightGBM model of the final submission (feature list, a row sample, SHAP and PDP values).
+# They were computed once with the same feature code as in the short notebooks, since that takes about 20 minutes.
+INTERPRET = Path("experiments/E0140_lgbm103_lpm/interpret")
 group_of = pd.read_csv(INTERPRET / "feature_groups.csv", index_col=0)["group"]
 GROUP_ORDER = ["base", "wv_all", "econ", "constraints", "mix", "mix_econ", "sys", "sys_econ", "sys_econ_hv",
                "vol_all", "inflow_all", "price_shape", "lpm"]
@@ -374,9 +387,9 @@ with pd.option_context("display.max_colwidth", None):
 md("""
 ### 2.2 Features versus the target
 
-Single-feature AUC of every feature on a random sample of 200,000 training rows (an AUC below 0.5 is flipped, so
-0.5 = useless and 1 = perfect). The best single features are margins, with the LP margin group on top; raw levels
-(price, water value, storage) are weak on their own.
+The AUC of each feature on its own, on a random sample of 200,000 training rows. An AUC below 0.5 is flipped, so 0.5
+means useless and 1 means perfect. The best single features are margins, with the LP margins at the top. Raw levels
+such as price, water value or storage are weak on their own.
 """)
 
 code("""
@@ -408,16 +421,16 @@ plt.show()
 md("""
 ### 2.3 Correlation between features
 
-Spearman correlation between key features on the 200,000 sampled rows. Two things stand out:
+Spearman correlation between some key features, on the same sample.
 
-* The price itself is almost uncorrelated with the margin `p_minus_wve` (-0.08) and correlated with the water value
-  (0.67): across weeks the price level mostly moves the threshold, not the decision. This is why we model margins.
-* The margins are strongly correlated with each other: intake and LP margins and their run / rolling versions
-  0.8-0.98, the mixed and system thresholds 0.5-0.7. They describe the same economic signal with different thresholds.
+The price itself hardly correlates with the margin `p_minus_wve` (-0.08) but does with the water value (0.67). Across
+weeks the price level mostly moves the threshold, not the decision. The margins over different thresholds are strongly
+correlated with each other: 0.8-0.98 for the intake and LP margins and their run and rolling versions, and 0.5-0.7 for
+the mixed and system thresholds. They carry the same signal with slightly different thresholds.
 
-Tree models handle this well (they pick the best split among correlated features), so we did not remove correlated
-features one by one; whole groups were kept or dropped by cross-validation (2.4). The redundancy also explains why a partial dependence
-plot of a single margin is almost flat (section 5).
+Tree models cope well with correlated features, since they just split on whichever works best. We therefore did not
+remove correlated features one by one, but kept or dropped whole groups by cross-validation (2.4). The correlation is
+also the reason the partial dependence plot of a single margin in section 5 is almost flat.
 """)
 
 code("""
@@ -434,9 +447,9 @@ plt.show()
 md("""
 ### 2.4 Feature selection
 
-Groups were **selected greedily by cross-validation**: each round adds the group that raises the validation AUC most,
-and a group is kept only if the gain is larger than the seed noise and positive in at least two of the three
-validation years. Validation AUC after each accepted step (LightGBM, same parameters):
+We selected groups greedily. In each round we added the group that raised the validation AUC most. A group was kept
+only if the gain was larger than the noise between seeds and positive in at least two of the three validation years.
+The validation AUC after each kept step (LightGBM, same parameters):
 """)
 
 code("""
@@ -458,21 +471,23 @@ plt.show()
 md("""
 ### 2.5 The LP effective margin
 
-The mixed thresholds approximate what really happens: SHOP optimises all reservoirs together. We therefore wrote a
-small version of SHOP's problem (included in the short notebooks): for each case a linear program over 168 hours with
-all reservoir balances, rivers, tunnels, unit capacities, start costs, minimum flows and volumes, where each MWh is
-charged the end water value of its plant's intake. The solver also returns the **shadow price** of water in every
-reservoir and hour (what one more cubic metre is worth there). From it,
+The mixed thresholds are only an approximation, since SHOP optimises all reservoirs together. So we wrote a small
+version of SHOP's problem as a linear program (LP) for each case. It has all reservoir balances, rivers, tunnels, unit
+capacities, start costs and the minimum flows and volumes, and every MWh is charged the end water value of its plant's
+intake. The code is in the short notebooks.
 
-  `effective margin = price - intake water value - (shadow price at intake - shadow price at outlet) per MWh`,
+The solver also gives the shadow price of water in each reservoir and hour, which is what one more cubic metre is worth
+there. We use it to define
 
-the threshold SHOP effectively faces when the network binds (Vinjevatn full or empty, spill, minimum flows). All cases
-solve in about two minutes. As a single number it ranks hours better than the plain margin, most for the units that
-depend on the rest of the system:
+  `effective margin = price - intake water value - (shadow price at intake - shadow price at outlet) per MWh`
+
+This is the threshold a unit really faces when the system is constrained, for example when Vinjevatn is full or empty.
+All 3,647 cases solve in about two minutes on 16 cores. On its own it ranks the hours better than the plain margin, especially for the
+units that depend on the rest of the system:
 """)
 
 code("""
-lp = np.load("cache/lpm_v1.npz")                       # LP margins of all cases, computed by the LP code
+lp = np.load("cache/lpm_v1.npz")                       # saved LP results of all cases (same LP code as the short notebooks)
 row_of_case = {key: i for i, key in enumerate(lp["key"])}
 lp_margin = lp["m"][[row_of_case[k] for k in start.asi8]]      # (cases, units, hours), training cases only
 
@@ -494,7 +509,8 @@ plt.show()
 md("""
 ## 3. Models (predictor types)
 
-All models were evaluated on the same folds (validation years 2019, 2020, 2021; 3 seeds). Best result per type:
+We tried the model types below, all on the same validation years and with 3 seeds. The table shows the best result of
+each type:
 """)
 
 code("""
@@ -504,7 +520,7 @@ for col in ["cv_2019", "cv_2020", "cv_2021", "cv_mean"]:
 
 MODEL_TYPES = {"prior": "unit x hour prior (baseline)", "unit_logit": "logistic regression per unit",
                "seqnn": "neural network (1D CNN + BiGRU over 168 h)", "catboost": "CatBoost", "xgb": "XGBoost",
-               "lgbm": "LightGBM", "lgbm_level": "two-stage LightGBM (weekly level -> hourly)"}
+               "lgbm": "LightGBM", "lgbm_level": "two-stage model (weekly level, then hourly)"}
 
 valid = registry[registry.model_family.isin(MODEL_TYPES) & ~registry.status.str.contains("overfit")]
 valid = valid.dropna(subset=["cv_mean"])
@@ -516,23 +532,44 @@ best.round(4)
 """)
 
 md("""
-* Gradient boosted trees on the engineered rows were clearly best; LightGBM and XGBoost are close.
-* **Two-stage model.** Most of the remaining error is *how many hours* a unit runs in the week, not *which* hours
-  (with the true weekly count and our hourly ranking the AUC would be 0.994). Stage 1 predicts each unit's weekly ON
-  share; stage 2 is the hourly model with the stage-1 predictions of all 14 units as extra features.
-* The neural network sees the whole week at once but was weaker, especially in the low-price year 2020.
+Gradient boosted trees on the feature rows were clearly best, with LightGBM and XGBoost close to each other.
+
+Most of the error that was left came from how many hours a unit runs in a week, not from which hours. If we gave the
+model the true weekly number of ON hours, the AUC with our hourly ranking would be 0.994. This led to the two-stage
+model. Stage 1 predicts each unit's share of ON hours in the week, and stage 2 is the hourly model with the stage-1
+predictions of all 14 units as extra features. To avoid leakage, stage 1 is trained on 5 time blocks so that every
+training case gets a prediction from a model that did not see it.
+
+The neural network (1D convolutions and a GRU over the 168 hours) sees the whole week at once, but it was weaker,
+especially in the low-price year 2020.
 """)
 
 # ================================================================ 4 hyperparameters
 md("""
 ## 4. Hyperparameters
 
-* An Optuna search (TPE sampler with pruning, objective = validation AUC) gained at most +0.0007 and did not pass our
-  noise rule on the final features, so we kept simple values and changed them one at a time.
-* Changes that passed: learning rate 0.1 -> 0.05 with 900 rounds; `min_data_in_leaf` 500 -> 2000 and `lambda_l2`
-  1 -> 10 (stronger regularisation, better in every validation year).
-* Final LightGBM: lr 0.05, 900 rounds, 127 leaves, min_data_in_leaf 2000, feature_fraction 0.8, bagging 0.7,
-  lambda_l2 10, 3 seeds. XGBoost uses the matching values (eta 0.05, 800 rounds, 127 leaves).
+We first ran an Optuna search (TPE sampler with pruning) for LightGBM with the validation AUC as objective. The best
+trials were at most 0.0007 better than our hand-set values, about the size of the seed noise, and did not pass our rule
+for keeping a change. After that we changed one parameter at a time and used the same rule as for features (2.4).
+
+LightGBM changes that passed: learning rate 0.1 to 0.05 with 900 rounds, and stronger regularisation with
+`min_data_in_leaf` 500 to 2000 and `lambda_l2` 1 to 10 (better in all three validation years). Tried and dropped:
+learning rate 0.025, 63 or 255 leaves, `feature_fraction` 0.5, bagging 0.5, `max_bin` 1023, extra trees and giving
+recent years a higher weight.
+
+XGBoost got the same tree size as LightGBM (lossguide with 127 leaves) and the same row and column sampling. Only the
+learning rate was tested on its own (0.1 to 0.05 with 800 rounds instead of 400, +0.0007).
+
+Stage 1 of the two-stage model is a small LightGBM. Its settings were chosen once by hand and not tuned.
+
+The values used in the short notebooks:
+
+| model | hyperparameters |
+|---|---|
+| LightGBM | learning rate 0.05, 900 rounds, 127 leaves, min_data_in_leaf 2000, feature_fraction 0.8, bagging 0.7, lambda_l2 10, max_bin 255 |
+| XGBoost | eta 0.05, 800 rounds, lossguide with 127 leaves, min_child_weight 50, subsample 0.7, colsample_bytree 0.8, lambda 1, max_bin 256 |
+| stage 1 of the two-stage model (LightGBM) | learning rate 0.03, 600 rounds, 31 leaves, min_data_in_leaf 50, feature_fraction 0.7, bagging 0.8, lambda_l2 1, 5 time blocks |
+| all | 3 seeds per model, two models averaged in logit space with equal weights |
 """)
 
 # ================================================================ 5 interpretation
@@ -541,8 +578,8 @@ md("""
 
 ### 5.1 SHAP
 
-SHAP values (LightGBM's exact tree contributions) for the LightGBM model of the final submission, trained on the
-years except 2021 and explained on 300,000 rows of 2021.
+SHAP values for the LightGBM model in our final submission, using LightGBM's built-in tree SHAP. The model was trained
+on all years except 2021 and explained on 300,000 rows from 2021.
 """)
 
 code("""
@@ -563,8 +600,8 @@ plt.show()
 """)
 
 md("""
-The LP group carries about a third of all importance, more than the basic features. `unit_id` is first because the
-base ON rate differs per unit. The three most important features per unit (after `unit_id`):
+The LP features carry about a third of the total importance, more than the base features. `unit_id` is at the top
+because the ON rate differs a lot between units. The three most important features for each unit (without `unit_id`):
 """)
 
 code("""
@@ -574,15 +611,15 @@ pd.DataFrame({unit: shap_per_unit[unit].nlargest(3).index for unit in shap_per_u
 """)
 
 md("""
-`lpm_pf` is the LP's planned output and `lpm_shadow` the part of the margin that comes from the rest of the network.
-**Vinje and Haukeli rely most on `lpm_shadow`**: exactly the units whose behaviour the plain water value could not
-explain in the EDA (1.2, 1.5).
+`lpm_pf` is the power the LP plans for the unit, and `lpm_shadow` is the part of the margin that comes from the rest
+of the network. Vinje and Haukeli rely most on `lpm_shadow`. These are the same units whose behaviour the plain water
+value could not explain in the EDA (1.2 and 1.5).
 
 ### 5.2 Partial dependence
 
-A PDP of one margin feature alone is almost flat, because about 15 features carry the same information (2.3) and the
-model can use any of them. We therefore use a what-if version: add a constant to every hourly price, rebuild **all**
-features, and average the predicted ON probability per unit (150 cases of 2021).
+A partial dependence plot of one margin feature is almost flat, because around 15 features carry the same information
+(2.3) and the model can use any of them. We therefore made a "what-if" version instead: add a constant to every hourly
+price, rebuild all the features, and average the predicted ON probability for each unit (150 cases from 2021).
 """)
 
 code("""
@@ -604,23 +641,24 @@ plt.show()
 """)
 
 md("""
-From -35 EUR/MWh upwards every unit responds monotonically: higher prices, more hours ON, as the domain rule says
-(at -40 a few curves turn up again; such low prices are outside what the model saw in training). The model has also
-learned SHOP's start order without being told: at +40 EUR/MWh Tokke G1 > G3 > G4 > G2 and Vinje G1 > G2 > G3, the same
-order as in the label patterns (1.5).
+From -35 EUR/MWh and up, every unit runs more when the price goes up, as expected. At -40 a few curves go up again,
+but prices that low are outside what the model saw in training. The order of the curves also matches how SHOP starts
+the units: at +40 EUR/MWh Tokke G1 > G3 > G4 > G2 and Vinje G1 > G2 > G3, the same order as in the labels (1.5).
 """)
 
 # ================================================================ 6 final
 md("""
 ## 6. Final models and selection
 
-* Each final model averages two structurally different members (plain hourly model + two-stage model), each over 3
-  seeds, with equal weights in logit space. Fitted weights were never better on held-out years.
-* We chose on validation and the 2022 holdout, never on the public leaderboard. Selection 2 uses another library as a
-  hedge against model-specific errors on the private (2024) data.
-* Leakage check: with labels shuffled within each year the models score 0.48-0.54 AUC (chance level).
-* Both short notebooks start from the raw data, run offline and reproduce the submissions on 4 CPU cores / 32 GB RAM
-  (103 and 87 minutes).
+Each final model is the average of two different models, the plain hourly model and the two-stage model, each trained
+with 3 seeds. They are averaged in logit space with equal weights, since fitted weights were never better on years the
+weights had not seen.
+
+We chose the two submissions using the validation years and the 2022 holdout, not the public leaderboard. The second
+one uses XGBoost instead of LightGBM, in case one of the libraries does worse on the test data (2023-2024).
+
+As a leakage check, we shuffled the labels within each year and retrained. The models then scored 0.48-0.54, which is
+chance level. Both short notebooks start from the raw data and run offline on 4 CPU cores and 32 GB RAM.
 """)
 
 code("""
@@ -634,8 +672,8 @@ pd.DataFrame({
 md("""
 ## 7. What did not work
 
-We recorded 176 experiments; each changed one thing and was judged by the same rule. Each dot is one experiment, the
-line is the best model so far. Most ideas did not help:
+We logged 176 experiments. Each changed one thing and was judged by the same rule. Each dot below is one experiment and
+the line is the best model so far. Most ideas did not help:
 """)
 
 code("""
@@ -660,14 +698,14 @@ plt.show()
 md("""
 | idea | result |
 |---|---|
-| stacking a second model on out-of-fold predictions | validation up, 2022 holdout down: overfit |
-| exact on/off schedule from a mixed-integer version of the system model | validation up, holdout down: overfit |
-| blends with XGBoost / CatBoost / neural network / per-plant models | small gains in 2020 only, below noise |
-| realised storage inside the week ("future volume") | strong alone, adds nothing on top of the other features |
-| hyperparameter tuning beyond regularisation | within noise |
-| more physics on top of the LP (other water values, head losses, commitment DP) | within noise |
+| stacking a second model on out-of-fold predictions | better on validation, worse on 2022 (overfit) |
+| on/off schedule from a mixed-integer version of the LP | better on validation, worse on 2022 (overfit) |
+| adding XGBoost, CatBoost, neural network or per-plant models to the blend | small gains in 2020 only, below the noise |
+| storage during the week ("future volume") | strong on its own, adds nothing on top of the other features |
+| more hyperparameter tuning | within the noise |
+| more physics on top of the LP (other water values, head losses, a commitment DP) | within the noise |
 
-The full list with all numbers is in `experiments/registry.csv` and `experiments/FINAL_REPORT.md`.
+All experiments with their scores are listed in `experiments/registry.csv` in our repository.
 """)
 
 

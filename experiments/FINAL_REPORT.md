@@ -38,6 +38,14 @@ rule, Haukeli again) and adds nothing on top of the LP margin (E0148, noise). Ot
 Root copies, re-verified on IDUN (4 cpu / 32 GB, network blocked): `Short_notebook_1.ipynb` = E0147 (102.8 min, peak
 20.7 GB, Spearman 0.99999999, `verify_Short_notebook_1.json`), `Short_notebook_2.ipynb` = E0151 (86.5 min, 21.9 GB,
 Spearman 0.99999996, `verify_Short_notebook_2.json`).
+1 Nov: the root notebooks were rewritten for readability by `tools/build_short_notebooks.py` (only the code the two
+members use; same arithmetic, constraint order, feature order, parameters and seeds; features built once instead of
+once per member). On 40 cases (30 train over all years + 10 test) the new code gives bit-identical tensors, LP margins,
+193-column feature matrix and predictions for all four model paths (LightGBM, XGBoost, both two-stage variants). The
+full-size re-verification on IDUN is still to do (IDUN unreachable off the NTNU network); the verify json files above
+belong to the previous notebook version (git 1f6e930). Command once on VPN: `bash tools/idun/sync.sh push`, copy the two
+notebooks to the IDUN repo, then `sbatch --cpus-per-task=4 --mem=32G -J vfy1 tools/idun/job.sbatch python
+tools/verify_notebook.py E0147 --notebook Short_notebook_1.ipynb` (and E0151 / Short_notebook_2).
 
 ## 2. Where we stand versus the Virtual Teams (public LB, 27 Oct)
 E0147 public 0.99278 is above every VT: VT1 0.99040 (+0.0024), VT2 0.99022 (+0.0026), VT3 0.97816, ..., VT10 0.50000.
