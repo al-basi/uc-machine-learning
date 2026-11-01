@@ -15,9 +15,13 @@ ROOT = Path(__file__).resolve().parent.parent
 HEADER = """
 # Short notebook {k}: {title}
 
-- Names: TODO
-- Student IDs: TODO
-- Kaggle team name: TODO `[<group nr>] <team name>`
+Kaggle team name: [52] The Kirks
+
+| Name | Student ID |
+|---|---|
+| Alper Yarenbasi | 132483 |
+| Larry Cheng | TODO |
+| Magnus Weedon-fekjaer | TODO |
 
 This notebook reproduces our selected Kaggle submission {k}. It starts from the raw competition data and writes
 `submission.csv`.

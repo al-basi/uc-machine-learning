@@ -34,9 +34,13 @@ md("""
 
 TDT4173 Modern Machine Learning in Practice, course project report
 
-- Names: TODO
-- Student IDs: TODO
-- Kaggle team name: TODO `[<group nr>] <team name>`
+Kaggle team name: [52] The Kirks
+
+| Name | Student ID |
+|---|---|
+| Alper Yarenbasi | 132483 |
+| Larry Cheng | TODO |
+| Magnus Weedon-fekjaer | TODO |
 
 The task is to predict, for every one-week case, which of the 14 generating units in the Tokke-Vinje river system the
 scheduling tool SHOP switches on in each of the 168 hours. We predict a probability per unit and hour, and the score is
