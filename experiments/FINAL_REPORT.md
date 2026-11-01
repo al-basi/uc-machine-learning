@@ -43,7 +43,8 @@ members use; same arithmetic, constraint order, feature order, parameters and se
 once per member). On 40 cases (30 train over all years + 10 test) the new code gives bit-identical tensors, LP margins,
 193-column feature matrix and predictions for all four model paths (LightGBM, XGBoost, both two-stage variants). Full-size
 re-verification on IDUN: Short_notebook_2 passed (job 25858089, 87.9 min, peak 16.5 GB, max abs diff 1e-6 to the
-submission, the same as the old notebook); Short_notebook_1 (job 25858088) result still to be fetched. Command once on VPN: `bash tools/idun/sync.sh push`, copy the two
+submission, the same as the old notebook); Short_notebook_1 passed (job 25858088, 100.4 min, peak 15.4 GB, Spearman 0.99999999,
+max abs diff 0.0022, the same as the old notebook). Both verify_Short_notebook_*.json files now belong to the rewritten notebooks. Command once on VPN: `bash tools/idun/sync.sh push`, copy the two
 notebooks to the IDUN repo, then `sbatch --cpus-per-task=4 --mem=32G -J vfy1 tools/idun/job.sbatch python
 tools/verify_notebook.py E0147 --notebook Short_notebook_1.ipynb` (and E0151 / Short_notebook_2).
 

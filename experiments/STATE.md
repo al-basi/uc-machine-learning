@@ -5,8 +5,8 @@ E0151 #2; root Short_notebook_1/2 verified), 26 experiments without a dev gain s
 If the run is resumed: continue from the ucdp line (FINAL_REPORT section 6).
 
 2026-11-01: root Short_notebook_1/2 rewritten for readability (tools/build_short_notebooks.py), same picks (E0147, E0151).
-Bit-identical to the old code on a 40-case test. Full-size re-verification on IDUN pending (IDUN unreachable today; a
-local old-vs-new run was stopped for low memory). Command in FINAL_REPORT section 1. Report.ipynb text rewritten.
+Bit-identical to the old code on a 40-case test. Both re-verified on IDUN (4 cpu / 32 GB, network blocked): notebook 1 100.4 min,
+15.4 GB; notebook 2 87.9 min, 16.5 GB; outputs match the submissions as before. Report.ipynb text rewritten.
 
 ## Current best
 - **E0147 (valid, verified) = new recommended #1**. Notebook 93.7 min, 20.7 GB, Spearman 0.99999999. Root Short_notebook_1 =

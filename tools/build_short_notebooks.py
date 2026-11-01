@@ -889,9 +889,9 @@ print("wrote", OUT_FILE, sub.shape, f"total {time.time() - T0:.0f} s")
 """
 
 NOTEBOOKS = {
-    1: dict(title="LightGBM", lib="LightGBM", cls="LGBM", cv="0.9884", holdout="0.9898", public="0.9928", minutes=100, ram=21,
+    1: dict(title="LightGBM", lib="LightGBM", cls="LGBM", cv="0.9884", holdout="0.9898", public="0.9928", minutes=100, ram=16,
             params=LGBM_PARAMS, classes=LGBM_CLASS),
-    2: dict(title="XGBoost", lib="XGBoost", cls="XGB", cv="0.9884", holdout="0.9894", public="0.9924", minutes=90, ram=22,
+    2: dict(title="XGBoost", lib="XGBoost", cls="XGB", cv="0.9884", holdout="0.9894", public="0.9924", minutes=90, ram=17,
             params=XGB_PARAMS, classes=XGB_CLASS),
 }
 
