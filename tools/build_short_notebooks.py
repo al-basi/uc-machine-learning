@@ -21,7 +21,7 @@ Kaggle team name: [52] The Kirks
 |---|---|
 | Alper Yarenbasi | 132483 |
 | Larry Cheng | TODO |
-| Magnus Weedon-fekjaer | TODO |
+| Magnus Weedon-fekjaer | 159534 |
 
 This notebook reproduces our selected Kaggle submission {k}. It starts from the raw competition data and writes
 `submission.csv`.

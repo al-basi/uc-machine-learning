@@ -40,7 +40,7 @@ Kaggle team name: [52] The Kirks
 |---|---|
 | Alper Yarenbasi | 132483 |
 | Larry Cheng | TODO |
-| Magnus Weedon-fekjaer | TODO |
+| Magnus Weedon-fekjaer | 159534 |
 
 The task is to predict, for every one-week case, which of the 14 generating units in the Tokke-Vinje river system the
 scheduling tool SHOP switches on in each of the 168 hours. We predict a probability per unit and hour, and the score is
