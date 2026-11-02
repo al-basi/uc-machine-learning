@@ -120,6 +120,75 @@ def register(exp_dir):
     })
 
 
+def run_one_fold(a, exp_dir, model, X, yrow, Y, folds, dev_idx, hold_idx, seeds, names, t0):
+    """--fold: one CV fold (or the 2022 holdout) with all seeds; writes fold_<year>.json and artifacts/fold_<year>.npz."""
+    if a.fold == 2022:
+        tr, va = dev_idx, hold_idx
+    else:
+        tr, va = next((f[0], f[1]) for f in folds if f[2] == a.fold)
+    ds = model.dataset(("fold", a.fold), X[case_rows(tr)], yrow[case_rows(tr)], tr)
+    preds, out = [], {"year": a.fold, "per_seed": {}}
+    for s in seeds:
+        p = model.predict(model.fit(ds, s), X[case_rows(va)], va).reshape(len(va), NU * H)
+        preds.append(p.astype(np.float32))
+        out["per_seed"][str(s)] = micro_auc(Y[va], p)
+        print(f"  fold {a.fold} seed {s}: auc={out['per_seed'][str(s)]:.5f} ({time.time() - t0:.0f}s)", flush=True)
+    out["auc_seed_avg_pred"] = micro_auc(Y[va], np.mean(preds, 0))
+    out.update({"runtime_min": (time.time() - t0) / 60, "hardware": hardware(), "git_commit": git_hash(),
+                "n_features": len(names), "features": names, "seeds": seeds})
+    np.savez_compressed(exp_dir / "artifacts" / f"fold_{a.fold}.npz", va=va, pred=np.stack(preds))
+    (exp_dir / f"fold_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))
+
+
+def merge_folds(exp_id):
+    """--merge: build metrics.json, oof.parquet, holdout_pred.parquet and the registry row from the --fold outputs."""
+    exp_dir = find_exp(exp_id)
+    D = load_data(ROOT / "data")
+    Y, runs, cols = D["Y"], D["train_cases"]["Run No"].to_numpy(), D["sample_cols"][1:]
+    parts = {int(p.stem.split("_")[1]): json.loads(p.read_text()) for p in exp_dir.glob("fold_*.json")}
+    years = sorted(y for y in parts if y != 2022)
+    seeds = parts[years[0]]["seeds"]
+    res = {"folds": {}, "per_seed": {}}
+    for y in years:
+        for s in seeds:
+            res["per_seed"][f"{y}_s{s}"] = parts[y]["per_seed"][str(s)]
+        res["folds"][str(y)] = {"auc_seed_mean": float(np.mean([parts[y]["per_seed"][str(s)] for s in seeds])),
+                                "auc_seed_avg_pred": parts[y]["auc_seed_avg_pred"]}
+    seed_cv = [np.mean([res["per_seed"][f"{y}_s{s}"] for y in years]) for s in seeds]
+    res["cv_mean"] = float(np.mean(seed_cv))
+    res["seed_std"] = float(np.std(seed_cv, ddof=1)) if len(seeds) > 1 else None
+    art = exp_dir / "artifacts"
+    npz = {y: np.load(art / f"fold_{y}.npz") for y in parts}
+    va_all = np.concatenate([npz[y]["va"] for y in years])
+    oof = np.concatenate([npz[y]["pred"].mean(0) for y in years])
+    res["per_unit_auc"] = per_unit_auc(Y[va_all], oof)
+    df = pd.DataFrame(oof, columns=cols)
+    df.insert(0, "Run No", runs[va_all])
+    df.to_parquet(art / "oof.parquet")
+    np.save(art / "oof_seeds.npy", np.concatenate([npz[y]["pred"] for y in years], axis=1).astype(np.float16))
+    if 2022 in parts:
+        hp, hv = npz[2022]["pred"].mean(0), npz[2022]["va"]
+        res["holdout_2022"] = micro_auc(Y[hv], hp)
+        res["holdout_per_unit"] = per_unit_auc(Y[hv], hp)
+        hdf = pd.DataFrame(hp, columns=cols)
+        hdf.insert(0, "Run No", runs[hv])
+        hdf.to_parquet(art / "holdout_pred.parquet")
+    first = parts[years[0]]
+    res.update({"runtime_min": sum(p["runtime_min"] for p in parts.values()), "seeds": seeds, "screen": False,
+                "n_features": first["n_features"], "features": first["features"],
+                "hardware": first["hardware"] + f" | {len(parts)} parallel fold jobs",
+                "git_commit": first["git_commit"], "date": f"{dt.datetime.now():%Y-%m-%d %H:%M}"})
+    (exp_dir / "metrics.json").write_text(json.dumps(res, indent=1, default=str))
+    register(exp_dir)
+    if "holdout_2022" in res:
+        with open(EXP / "HOLDOUT_LOG.md", "a", encoding="utf-8") as f:
+            f.write(f"| {res['date']} | {exp_id} | {res['git_commit']} | cv={res['cv_mean']:.5f} | "
+                    f"holdout={res['holdout_2022']:.5f} |\n")
+    print(f"{exp_id}: CV {res['cv_mean']:.5f} (std {res['seed_std']}) "
+          + " ".join(f"{y}:{res['folds'][str(y)]['auc_seed_mean']:.5f}" for y in years)
+          + (f" holdout {res['holdout_2022']:.5f}" if "holdout_2022" in res else ""), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("exp_id")
@@ -138,7 +207,15 @@ def main():
                     help="skip CV (metrics.json exists); run --holdout if given and the full fit unless --no-full")
     ap.add_argument("--register-only", action="store_true",
                     help="only (re)build the registry row from metrics.json, e.g. after pulling from IDUN")
+    ap.add_argument("--fold", type=int, choices=[2019, 2020, 2021, 2022],
+                    help="run one CV fold (2022 = train on dev, score the holdout) as its own job; then --merge")
+    ap.add_argument("--merge", action="store_true",
+                    help="combine the --fold outputs into metrics.json, oof.parquet and the registry row")
+    ap.add_argument("--threads", type=int, help="override num_threads in the model params")
     a = ap.parse_args()
+    if a.merge:
+        merge_folds(a.exp_id)
+        return
     if a.register_only:
         exp_dir = find_exp(a.exp_id)
         register(exp_dir)
@@ -194,12 +271,17 @@ def main():
     if a.screen:
         folds = [f for f in folds if f[2] == 2021]
 
+    if a.threads:
+        cfg["model"].setdefault("params", {})["num_threads"] = a.threads
     model = make_model(cfg["model"], names)
     alpha = cfg["model"].get("calc_time_weight")
     if alpha:  # case weight (t / median t) ** -alpha, t = SHOP's run time (training cases only, never a feature)
         t = pd.read_csv(ROOT / "data/kernel/Unit_commitment_decisions.csv",
                         usecols=["total_calculation_time"])["total_calculation_time"].to_numpy(float)
         model.case_w = np.clip((t / np.median(t)) ** -float(alpha), 0.2, 5.0)
+    if a.fold:
+        run_one_fold(a, exp_dir, model, X, yrow, Y, folds, dev_idx, hold_idx, seeds, names, t0)
+        return
     if a.holdout_only or a.after_cv:
         res = json.loads((exp_dir / "metrics.json").read_text())
         folds = []
