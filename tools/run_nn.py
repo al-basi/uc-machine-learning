@@ -35,6 +35,8 @@ def main():
     ap.add_argument("--holdout", action="store_true")
     ap.add_argument("--no-full", action="store_true")
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--full-only", action="store_true",
+                    help="skip CV: train on all training cases and write the test predictions only")
     ap.add_argument("--fold", type=int, choices=[2019, 2020, 2021, 2022],
                     help="run one CV fold (2022 = holdout) as its own job; combine with run_exp.py --merge")
     a = ap.parse_args()
@@ -84,6 +86,16 @@ def main():
                     "git_commit": git_hash(), "n_features": len(names), "features": names, "seeds": seeds})
         np.savez_compressed(art / f"fold_{a.fold}.npz", va=va, pred=np.stack(preds))
         (exp_dir / f"fold_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))
+        return
+    if a.full_only:
+        cols = D["sample_cols"][1:]
+        te = np.arange(n_tr, len(X))
+        tp = np.mean([fit(X[:n_tr], Y, X[te], mcfg, s, a.device, log) for s in seeds], 0)
+        sub = pd.DataFrame(np.clip(tp.reshape(len(te), -1), 0, 1), columns=cols)
+        sub.insert(0, "Run No", D["test_cases"]["Run No"].to_numpy())
+        sub.to_parquet(art / "test_pred.parquet")
+        sub.to_csv(art / "submission.csv", index=False, float_format="%.6f")
+        print("wrote submission", sub.shape, f"{(time.time() - t0) / 60:.1f} min", flush=True)
         return
     res = {"folds": {}, "per_seed": {}}
     oof = {s: np.full((n_tr, NU, H), np.nan, np.float32) for s in seeds}
