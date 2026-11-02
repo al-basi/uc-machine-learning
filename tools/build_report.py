@@ -39,7 +39,7 @@ Kaggle team name: [52] The Kirks
 | Name | Student ID |
 |---|---|
 | Alper Yarenbasi | 132483 |
-| Larry Cheng | TODO |
+| Larry Cheng | 139284 |
 | Magnus Weedon-fekjaer | 159534 |
 
 The task is to predict, for every one-week case, which of the 14 generating units in the Tokke-Vinje river system the
