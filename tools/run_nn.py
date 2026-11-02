@@ -36,6 +36,7 @@ def main():
     ap.add_argument("--no-full", action="store_true")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--seeds", type=int, nargs="*", help="override the seeds of the config")
+    ap.add_argument("--shuffle-seed", type=int, default=12345, help="seed of the label permutation of --shuffle-labels")
     ap.add_argument("--full-only", action="store_true",
                     help="skip CV: train on all training cases and write the test predictions only")
     ap.add_argument("--fold", type=int, choices=[2019, 2020, 2021, 2022],
@@ -83,7 +84,7 @@ def main():
         tr, va = (dev_idx, hold_idx) if a.fold == 2022 else next((f[0], f[1]) for f in folds if f[2] == a.fold)
         Ytr = Y[tr]
         if a.shuffle_labels:   # same permutation scheme as run_exp.py --shuffle-labels cell
-            rng = np.random.default_rng(12345)
+            rng = np.random.default_rng(a.shuffle_seed)
             yr = pd.DatetimeIndex(D["train_cases"]["starttime"]).year.to_numpy()
             Ys = Y.copy()
             groups = [np.arange(len(Y))] if a.shuffle_labels == "cell_all" else [np.flatnonzero(yr == y_) for y_ in np.unique(yr)]
@@ -100,7 +101,7 @@ def main():
         out.update({"runtime_min": (time.time() - t0) / 60, "hardware": hardware() + f" | device {a.device}",
                     "git_commit": git_hash(), "n_features": len(names), "features": names, "seeds": seeds})
         if a.shuffle_labels:
-            (exp_dir / f"fold_{a.fold}_shuffle_{a.shuffle_labels}.json").write_text(json.dumps(out, indent=1, default=str))
+            (exp_dir / f"fold_{a.fold}_shuffle_{a.shuffle_labels}_p{a.shuffle_seed}.json").write_text(json.dumps(out, indent=1, default=str))
             return
         np.savez_compressed(art / f"fold_{a.fold}.npz", va=va, pred=np.stack(preds))
         (exp_dir / f"fold_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))

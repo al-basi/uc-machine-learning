@@ -487,6 +487,77 @@ def g_lpm(T, S):
     return out + econ
 
 
+# LP objective variants: group name -> arguments of solve_cases. Each gets its own cache and the same features as lpm.
+LP_VARIANTS = {"lpv": dict(dump="value"), "lpl": dict(dump="value", loss=True)}
+
+
+def lp_variant(T, tag):
+    """Effective margin and power fraction (n, U, H) of an LP objective variant, cached like lp_margin."""
+    import os
+    from src.shop_milp import solve_cases
+    key = pd.DatetimeIndex(T["start"]).asi8
+    path = f"cache/{tag}_v1.npz"
+    if os.path.exists(path):
+        z = np.load(path)
+        if len(z["key"]) == len(key) and (z["key"] == key).all():
+            return z["m"], z["pf"]
+    m, pf, st = solve_cases(TOPO, T, np.arange(len(key)), lp=True, **LP_VARIANTS[tag])
+    os.makedirs("cache", exist_ok=True)
+    tmp = path + f".{os.getpid()}.tmp.npz"
+    np.savez_compressed(tmp, key=key, m=m, pf=pf, status=st)
+    os.replace(tmp, path)
+    return m, pf
+
+
+def _g_lp_variant(tag):
+    def g(T, S):
+        """The lpm features (margin, power fraction, shadow part, econ block) over an LP objective variant."""
+        m, pf = lp_variant(T, tag)
+        P = T["P"]
+        return ([(f"{tag}_m", m), (f"{tag}_pf", pf), (f"{tag}_shadow", m - (P[:, None, :] - _wv_in_out(T, S)[0][:, :, None]))]
+                + _econ_from_margin(P, m, S, tag))
+    return g
+
+
+# MILP objective variants, same idea: group name -> arguments of solve_cases
+MILP_VARIANTS = {"milpv": dict(dump="value"), "milpl": dict(dump="value", loss=True)}
+
+
+def milp_variant(T, tag):
+    """u, pfrac (n, U, H) of a MILP objective variant, cached like milp_schedule."""
+    import os
+    from src.shop_milp import solve_cases
+    key = pd.DatetimeIndex(T["start"]).asi8
+    path = f"cache/{tag}_v1.npz"
+    if os.path.exists(path):
+        z = np.load(path)
+        if len(z["key"]) == len(key) and (z["key"] == key).all():
+            return z["u"], z["pf"]
+    u, pf, st = solve_cases(TOPO, T, np.arange(len(key)), **MILP_VARIANTS[tag])
+    os.makedirs("cache", exist_ok=True)
+    tmp = path + f".{os.getpid()}.tmp.npz"
+    np.savez_compressed(tmp, key=key, u=u, pf=pf, status=st)
+    os.replace(tmp, path)
+    return u, pf
+
+
+def _g_milp_variant(tag):
+    def g(T, S):
+        """The milp features (unit on / off, power fraction, share of the plant's units on, weekly on fraction, centred
+        5 h mean of on / off) over a MILP objective variant."""
+        u, pf = milp_variant(T, tag)
+        u = np.nan_to_num(u, nan=0.0)
+        pf = np.nan_to_num(pf, nan=0.0)
+        plant = S["plant"].to_numpy()
+        pfrac = np.empty_like(u)
+        for p in np.unique(plant):
+            m = plant == p
+            pfrac[:, m] = u[:, m].mean(1, keepdims=True)
+        return [(f"{tag}_u", u), (f"{tag}_pf", pf), (f"{tag}_plant_frac", pfrac), (f"{tag}_u_wk", u.mean(-1, keepdims=True)),
+                (f"{tag}_u_roll5", _roll_sum(u, 5) / 5)]
+    return g
+
+
 def g_lpmwk(T, S):
     """Weekly view of the LP: the LP's weekly ON share per unit and for the whole system, the share of hours with a
     positive (and a near-zero, |m| < 5 EUR/MWh) LP margin, the weekly mean / std of the margin, and the hour's margin
@@ -739,7 +810,7 @@ def g_hl(T, S):
     return out + _econ_from_margin(P, m_hl, S, "hl")
 
 
-GROUPS = {"lpmwk": g_lpmwk, "pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+GROUPS = {**{t: _g_lp_variant(t) for t in LP_VARIANTS}, **{t: _g_milp_variant(t) for t in MILP_VARIANTS}, "lpmwk": g_lpmwk, "pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 

@@ -34,6 +34,7 @@ SHADOW_RES = [("Vinjevatn", "Tokke_G1"), ("Vaamarvatn", "Vinje_G1"), ("Bandak", 
               ("Vatjern", "Haukeli_G1"), ("Foersvatn", "Kjela_G1")]
 ORDER = [("Tokke_G1", "Tokke_G3"), ("Tokke_G3", "Tokke_G4"), ("Tokke_G4", "Tokke_G2"),
          ("Vinje_G1", "Vinje_G2"), ("Vinje_G2", "Vinje_G3")]
+START_ORDER = {"Tokke": ["Tokke_G1", "Tokke_G3", "Tokke_G4", "Tokke_G2"], "Vinje": ["Vinje_G1", "Vinje_G2", "Vinje_G3"]}
 
 
 def _interp_curve(c, x):
@@ -75,8 +76,10 @@ class System:
     def level(self, r, v):
         return _interp_curve(self.res[r]["vol_head"], v)
 
-    def conversions(self, V0):
-        """c_g (MW per m3/s) per unit and e_p (MWh per Mm3) per plant, from the start levels V0 (dict r -> Mm3)."""
+    def conversions(self, V0, loss=False):
+        """c_g (MW per m3/s) per unit and e_p (MWh per Mm3) per plant, from the start levels V0 (dict r -> Mm3). With
+        loss=True c_g includes the head losses of the tunnel and penstocks at the best efficiency discharge: units start
+        in START_ORDER and each gets the power it adds to the plant, so a later unit gets less out of the same water."""
         cg, ep = {}, {}
         for p in self.plants:
             src = self.plant_src[p][0]
@@ -88,13 +91,23 @@ class System:
                 h_out = max(h_out, self.level(dst, V0[dst]))
             head = max(h_in - h_out, 1.0)
             best = 0.0
-            for g in UNITS:
-                if plant_of(g) != p:
-                    continue
+            main = float(self.plant[p].get("main_loss", [0])[0])       # YAML reads 6e-06 as text
+            pens = [float(x) for x in self.plant[p].get("penstock_loss", [0])]
+            started, Qp, before = [], {}, 0.0
+            for g in START_ORDER.get(p, [g for g in UNITS if plant_of(g) == p]):
                 curves = self.gen[g]["turb_eff_curves"]
                 cur = min(curves, key=lambda c: abs(c["ref"] - head))
                 eta = max(cur["y"]) / 100 * max(self.gen[g]["gen_eff_curve"]["y"]) / 100
                 cg[g] = 9.81e-3 * head * eta
+                if loss:
+                    q = float(cur["x"][int(np.argmax(cur["y"]))])
+                    pen = self.gen[g].get("penstock", 1) - 1
+                    Qp[pen] = Qp.get(pen, 0.0) + q
+                    started.append((pen, q, eta))
+                    Q = sum(Qp.values())
+                    now = sum(9.81e-3 * (head - main * Q ** 2 - pens[pj] * Qp[pj] ** 2) * ej * qj for pj, qj, ej in started)
+                    cg[g] = (now - before) / q
+                    before = now
                 best = max(best, cg[g])
             ep[p] = best / M3S_H
         return cg, ep
@@ -146,6 +159,52 @@ class System:
 
         return {r: ee(r) for r in RES}
 
+    def water_potential(self, ep, wv_end):
+        """g[obj]: EUR per Mm3 charged to water on its main route from obj to the sea when every plant passed costs its
+        own intake water value per MWh, so g[intake] - g[outlet] = e_plant x wv_intake. Bypassing a plant then loses the
+        same amount as producing there without the revenue."""
+        memo = {}
+
+        def fed_plant(r):
+            for p in self.plants:
+                for s_ in self.plant_src[p]:
+                    if s_ == r or (self.kind[s_] == "tunnel" and self.up[s_][0] == r):
+                        return p
+            return None
+
+        def follow(obj, depth=0):
+            if obj is None or depth > 30:
+                return 0.0
+            k = self.kind[obj]
+            if k == "reservoir":
+                return pot(obj, depth + 1)
+            if k in ("river", "tunnel"):
+                d = self.down.get(obj, [])
+                return follow(d[0], depth + 1) if d else 0.0
+            if k == "plant":
+                return charge(obj) + follow(self.plant_dst[obj], depth + 1)
+            return 0.0
+
+        def charge(p):
+            return ep[p] * float(wv_end[RES.index(INTAKE[p])])
+
+        def pot(r, depth=0):
+            if r in memo:
+                return memo[r]
+            memo[r] = 0.0
+            p = fed_plant(r)
+            if p is not None:
+                val = charge(p) + follow(self.plant_dst[p], depth)
+            else:
+                outs = self.down.get(r, [])
+                pick = ([o for o in outs if self.kind[o] == "tunnel"] + [o for o in outs if o.startswith("r_")]
+                        + [o for o in outs if o.startswith("b_")] + outs)
+                val = follow(pick[0], depth) if pick else 0.0
+            memo[r] = val
+            return val
+
+        return {r: pot(r) for r in RES}, follow
+
 
 def _river_cost(rv):
     if "flow_cost_const" in rv:
@@ -156,13 +215,18 @@ def _river_cost(rv):
     return 0.0
 
 
-def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=False, fix_u=None, wv_scale=1.0):
+def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=False, fix_u=None, wv_scale=1.0,
+               dump="free", loss=False):
     """MILP for case i of the tensors T. Returns (u (14, H), pfrac (14, H), status). With lp=True the LP relaxation is
     solved instead and the first array is the effective margin of each unit (EUR/MWh): price - intake water value -
     (shadow value of water in the intake - in the outlet) per MWh, from the duals of the reservoir balances; it is the
     threshold SHOP would see when the network (Vinjevatn room, spill, min flow) binds. fix_u (14, H) fixes the unit
     states (e.g. to the MILP schedule) before the LP, so the duals reflect that commitment. wv_scale multiplies every end
-    water value (sensitivity of the network solution to the water value level)."""
+    water value (sensitivity of the network solution to the water value level). With dump="value" a river leaving a
+    reservoir also costs the water value it skips (System.water_potential), so plants cannot run and pass the water
+    around the plant below at the small bypass cost; with dump="free" only the flow costs of the topology apply. With
+    loss=True the conversions include head losses (System.conversions) and an MWh of a later unit costs more water, so
+    its share of the intake water value rises by the plant's best conversion over its own."""
     from scipy.optimize import milp, LinearConstraint, Bounds
     from scipy.sparse import coo_matrix
 
@@ -185,7 +249,8 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
         return h * nv + off[name][0] + j
 
     V0 = {r: float(T["VOL"][i, 0, RES.index(r)]) for r in RES}
-    cg, ep = sys_.conversions(V0)
+    cg, ep = sys_.conversions(V0, loss)
+    wv_ratio = {g: ep[plant_of(g)] * M3S_H / cg[g] for g in UNITS}
     EE = sys_.energy_equivalents(ep, value)
     P = T["P"][i].astype(np.float64)
     wv_end = T["WV"][i, 7] * wv_scale
@@ -213,6 +278,13 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
     ri = {r: j for j, r in enumerate(RES)}
     bal = np.zeros((R, H), np.int64)                     # row index of each reservoir balance
     rvi = {r: j for j, r in enumerate(rivers)}
+    dump_cost = {}
+    if dump == "value":
+        pot, follow = sys_.water_potential(ep, wv_end)
+        for rname in rivers:
+            src = [u for u in sys_.up.get(rname, []) if sys_.kind[u] == "reservoir"]
+            if src:
+                dump_cost[rname] = max(0.0, pot[src[0]] - follow(rname)) * M3S_H
     for h in range(H):
         for j, g in enumerate(UNITS):
             gd = sys_.gen[g]
@@ -225,7 +297,7 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
                 lb[ix("u", j, h)] = ub[ix("u", j, h)] = float(fix_u[j, h])
             ub[ix("su", j, h)] = 1
             ub[ix("sd", j, h)] = 1
-            c[ix("p", j, h)] = -P[h] + (float(wv_end[RES.index(INTAKE[plant_of(g)])]) if value == "production" else 0.0)
+            c[ix("p", j, h)] = -P[h] + (float(wv_end[RES.index(INTAKE[plant_of(g)])]) * wv_ratio[g] if value == "production" else 0.0)
             c[ix("su", j, h)] = gd["startcost_const"]
             c[ix("sd", j, h)] = gd.get("stopcost_const", 0)
             add([(ix("p", j, h), 1), (ix("u", j, h), -pmax)], -np.inf, 0)
@@ -237,7 +309,7 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
             add([(ix("u", gi[a], h), 1), (ix("u", gi[b], h), -1)], 0, np.inf)
         for j, rname in enumerate(rivers):
             rv = sys_.riv.get(rname, {})
-            c[ix("f", j, h)] = _river_cost(rv)
+            c[ix("f", j, h)] = _river_cost(rv) + dump_cost.get(rname, 0.0)
             ub[ix("f", j, h)] = float(rv.get("max_flow_const", 1e4))
         for j in range(nT):
             lb[ix("t", j, h)] = -TUN_MAX
@@ -312,7 +384,7 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
 
     A = coo_matrix((vals, (rows, cols)), shape=(nrow[0], N)).tocsr()
     if lp:
-        return _solve_lp(sys_, A, np.array(lo), np.array(hi), c, lb, ub, bal, cg, wv_end, P, nv, off, G)
+        return _solve_lp(sys_, A, np.array(lo), np.array(hi), c, lb, ub, bal, cg, wv_end, P, nv, off, G, wv_ratio)
     res = milp(c, constraints=LinearConstraint(A, lo, hi), integrality=integ, bounds=Bounds(lb, ub),
                options={"time_limit": time_limit, "mip_rel_gap": gap, "disp": False})
     u = np.full((G, H), np.nan, np.float32)
@@ -325,7 +397,7 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
     return u, pf, res.status
 
 
-def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G):
+def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G, wv_ratio):
     from scipy.optimize import linprog
     from scipy.sparse import vstack
     eq = lo == hi
@@ -355,19 +427,19 @@ def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G):
                 dst = d[0] if d else None
             v_out = v[RES.index(dst)] if dst is not None else 0.0
             w = (v[RES.index(r_in)] - v_out) * M3S_H / cg[g]
-            marg[j] = (P - float(wv_end[RES.index(INTAKE[p])]) - w).astype(np.float32)
+            marg[j] = (P - float(wv_end[RES.index(INTAKE[p])]) * wv_ratio[g] - w).astype(np.float32)
     return marg, pf, res.status, sh
 
 
 def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1, lp=False, shadows=False,
-                fix_u=None, wv_scale=1.0):
+                fix_u=None, wv_scale=1.0, dump="free", loss=False):
     """Solve cases idx in parallel processes. Returns u (n, 14, H), pfrac (n, 14, H), status (n,) (with lp=True the
     first array is the effective margin, see solve_case)."""
     from joblib import Parallel, delayed
 
     def run(chunk):
         s = System(topo)
-        return [solve_case(s, T, i, value, time_limit, gap, lp, None if fix_u is None else fix_u[i], wv_scale)
+        return [solve_case(s, T, i, value, time_limit, gap, lp, None if fix_u is None else fix_u[i], wv_scale, dump, loss)
                 for i in chunk]
 
     chunks = np.array_split(np.asarray(idx), max(1, min(len(idx), 64)))
