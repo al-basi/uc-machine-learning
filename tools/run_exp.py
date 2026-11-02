@@ -195,6 +195,11 @@ def main():
         folds = [f for f in folds if f[2] == 2021]
 
     model = make_model(cfg["model"], names)
+    alpha = cfg["model"].get("calc_time_weight")
+    if alpha:  # case weight (t / median t) ** -alpha, t = SHOP's run time (training cases only, never a feature)
+        t = pd.read_csv(ROOT / "data/kernel/Unit_commitment_decisions.csv",
+                        usecols=["total_calculation_time"])["total_calculation_time"].to_numpy(float)
+        model.case_w = np.clip((t / np.median(t)) ** -float(alpha), 0.2, 5.0)
     if a.holdout_only or a.after_cv:
         res = json.loads((exp_dir / "metrics.json").read_text())
         folds = []

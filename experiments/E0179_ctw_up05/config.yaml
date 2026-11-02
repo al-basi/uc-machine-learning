@@ -1,0 +1,46 @@
+exp_id: E0179
+parent_id: E0140
+hypothesis: 'SHOP''s run time (total_calculation_time, training cases only) tracks
+  how hard a case is: E0147 OOF AUC falls from 0.997 (fastest fifth) to 0.977 (slowest
+  fifth). Weighting training cases by it can reduce label noise (down-weight) or focus
+  on hard cases (up-weight). It is never a feature.'
+change: E0140 + case weight (t / median t) ** +0.5 (up-weight slow SHOP runs), clipped
+  to [0.2, 5]
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpm
+model:
+  type: lgbm
+  num_boost_round: 900
+  categorical:
+  - unit_id
+  params:
+    learning_rate: 0.05
+    num_leaves: 127
+    min_data_in_leaf: 2000
+    feature_fraction: 0.8
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 10.0
+    max_bin: 255
+    num_threads: 16
+  calc_time_weight: -0.5
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021
+  purged 7 days; holdout 2022
