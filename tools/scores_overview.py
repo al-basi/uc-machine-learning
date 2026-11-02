@@ -24,6 +24,8 @@ CANDIDATES = [
          run="IDUN 4 cpu / 32 GB: verification running (about 8.5 h expected)"),
     dict(exp="E0212", what="0.9 x E0147 + 0.1 x unit NN E0204 (1 seed)", notebook="Short_notebook_2 (NN on GPU)",
          run="IDUN A100 + 4 cpu / 32 GB: 114 min, 15.8 GB"),
+    dict(exp="E0221", what="LightGBM + two-stage LightGBM with the LP that prices dumped water (E0213 + E0214)",
+         notebook="not yet", run="not verified yet"),
 ]
 # dev years / holdout of blends without metrics.json (from experiments/E0210_blend_147_nn203/notes.md)
 MANUAL = {"E0210": dict(y2019=0.99039, y2020=0.98584, y2021=0.99027, dev=0.98883, holdout=0.99025),
