@@ -67,6 +67,7 @@ SQLAlchemy==2.1.6
 stack-data==0.6.3
 threadpoolctl==3.7.0
 tinycss2==1.5.1
+torch==2.14.1
 tornado==6.5.10
 tqdm==4.70.1
 traitlets==5.16.1

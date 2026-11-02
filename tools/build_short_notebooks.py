@@ -1,9 +1,10 @@
-"""Write Short_notebook_1.ipynb (LightGBM, E0147) and Short_notebook_2.ipynb (XGBoost, E0151) at the repo root.
+"""Write Short_notebook_1.ipynb (LightGBM, E0147) and Short_notebook_2.ipynb (LightGBM + unit NN, E0211) at the repo
+root.
 
     python tools/build_short_notebooks.py
 
-Both notebooks contain only the code their two models use, copied from src/ (data.py, shop_milp.py with lp=True,
-features.py, models.py) with the unused options removed. Run tools/verify_notebook.py on them to check that they still
+Both notebooks contain only the code their models use, copied from src/ (data.py, shop_milp.py with lp=True,
+features.py, models.py, nn.py) with the unused options removed. Run tools/verify_notebook.py on them to check that they still
 reproduce the submitted predictions.
 """
 from pathlib import Path
@@ -26,11 +27,7 @@ Kaggle team name: [52] The Kirks
 This notebook reproduces our selected Kaggle submission {k}. It starts from the raw competition data and writes
 `submission.csv`.
 
-The prediction is the average (in logit space) of two models trained on the same 193 features:
-
-1. {lib} on one row per (case, unit, hour).
-2. A two-stage model. Stage 1 (LightGBM) predicts the share of hours each unit is ON in the week. Stage 2 ({lib}) is
-   the hourly model with the 14 weekly predictions of the case added as features.
+{models_md}
 
 Most features are margins, the price minus the value of the water a unit uses. The strongest ones come from a linear
 program (LP) of the whole river system, solved for every case (section 3). The report explains how the features,
@@ -40,7 +37,7 @@ Scores: validation (2019-2021) {cv}, held-out year 2022 {holdout}, public leader
 
 **How to run.** Install the packages in `requirements.txt`, put the competition data in a folder `data/` next to this
 notebook (or set the environment variable `UC_DATA_DIR`) and run all cells. CPU only. On 4 cores and 32 GB RAM it takes
-about {minutes} minutes and uses at most {ram} GB of memory.
+about {runtime} and uses at most {ram} GB of memory.
 """
 
 SETUP = """
@@ -56,7 +53,7 @@ import numpy as np
 import pandas as pd
 import yaml
 import lightgbm as lgb
-{xgb_import}from joblib import Parallel, delayed
+{torch_import}from joblib import Parallel, delayed
 from scipy.optimize import linprog
 from scipy.sparse import coo_matrix, vstack
 
@@ -64,7 +61,7 @@ DATA_DIR = Path(os.environ.get("UC_DATA_DIR", "data"))   # folder with kernel/, 
 OUT_FILE = Path("submission.csv")
 N_THREADS = 4
 T0 = time.time()
-"""
+{torch_threads}"""
 
 LGBM_PARAMS = """
 FEATURE_GROUPS = ["base", "wv_all", "econ", "constraints", "mix", "mix_econ", "sys", "sys_econ", "sys_econ_hv",
@@ -81,19 +78,13 @@ MODELS = [
 SEEDS = [0, 1, 2]       # every model is trained once per seed and the predictions are averaged
 """
 
-XGB_PARAMS = """
-FEATURE_GROUPS = ["base", "wv_all", "econ", "constraints", "mix", "mix_econ", "sys", "sys_econ", "sys_econ_hv",
-                  "vol_all", "inflow_all", "price_shape", "lpm"]
+NN_PARAMS = LGBM_PARAMS.rstrip("\n") + """
 
-XGB_PARAMS = {"eta": 0.05, "grow_policy": "lossguide", "max_leaves": 127, "max_depth": 0, "min_child_weight": 50,
-              "subsample": 0.7, "colsample_bytree": 0.8, "lambda": 1.0, "max_bin": 256, "nthread": N_THREADS,
-              "eval_metric": "auc"}
-
-MODELS = [
-    {"name": "XGBoost", "type": "xgb", "num_boost_round": 800, "params": XGB_PARAMS},
-    {"name": "two-stage XGBoost", "type": "level", "level_base": "xgb", "num_boost_round": 800, "params": XGB_PARAMS},
-]
-SEEDS = [0, 1, 2]       # every model is trained once per seed and the predictions are averaged
+# the unit network (section 5); its weight in the blend is NN_WEIGHT, the two LightGBM models share the rest
+NN = {"width": 128, "gru": 128, "layers": 2, "dropout": 0.1, "lr": 0.001, "weight_decay": 1e-4, "epochs": 30,
+      "batch_size": 8}
+NN_SEEDS = [0, 1]
+NN_WEIGHT = 0.1
 """
 
 DATA = '''
@@ -755,27 +746,6 @@ class LGBM:
 MODEL_CLASSES = {"lgbm": LGBM}
 '''
 
-XGB_CLASS = '''
-class XGB:
-    def __init__(self, cfg, names):
-        self.params = dict(cfg["params"])
-        self.rounds = int(cfg["num_boost_round"])
-        self.names = names
-
-    def dataset(self, X, y):
-        return xgb.QuantileDMatrix(X, label=y, feature_names=self.names, max_bin=self.params.get("max_bin", 256))
-
-    def fit(self, ds, seed):
-        p = dict(self.params, objective="binary:logistic", seed=seed, tree_method="hist")
-        return xgb.train(p, ds, num_boost_round=self.rounds)
-
-    def predict(self, m, X):
-        return m.predict(xgb.DMatrix(X, feature_names=self.names))
-
-
-MODEL_CLASSES = {"xgb": XGB}
-'''
-
 LEVEL_CLASS = '''
 class LevelModel:
     """Two-stage model.
@@ -838,6 +808,90 @@ def make_model(cfg, names):
     return MODEL_CLASSES[cfg["type"]](cfg, names)
 '''
 
+NN_CLASS = '''
+def build_unit_net(n_in, width, gru, layers, dropout):
+    """Network over the features of a case, (B, 14, 168, F). Each unit's 168-hour sequence goes through the same
+    encoder: a linear layer plus a learned vector per unit, 4 residual convolutions that look 1, 2, 4 and 8 hours apart,
+    and a bidirectional GRU. The mean over the 14 units (the system context) is mixed back in before the output layer,
+    so every unit sees what the others are doing. Output: logits (B, 14, 168)."""
+
+    class Block(nn.Module):
+        def __init__(self, d, dil):
+            super().__init__()
+            self.conv = nn.Conv1d(d, d, 5, padding=2 * dil, dilation=dil)
+            self.norm = nn.LayerNorm(d)
+            self.act = nn.GELU()
+            self.drop = nn.Dropout(dropout)
+
+        def forward(self, x):                      # x (B, L, d)
+            h = self.conv(x.transpose(1, 2)).transpose(1, 2)
+            return x + self.drop(self.act(self.norm(h)))
+
+    class Net(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.inp = nn.Sequential(nn.Linear(n_in, width), nn.GELU(), nn.Dropout(dropout))
+            self.emb = nn.Embedding(NU, width)
+            self.blocks = nn.Sequential(*[Block(width, d) for d in (1, 2, 4, 8)])
+            self.gru = nn.GRU(width, gru, num_layers=layers, batch_first=True, bidirectional=True,
+                              dropout=dropout if layers > 1 else 0.0)
+            d = 2 * gru + width
+            self.sys = nn.Sequential(nn.Linear(d, d), nn.GELU())
+            self.head = nn.Sequential(nn.Linear(2 * d, d), nn.GELU(), nn.Dropout(dropout), nn.Linear(d, 1))
+
+        def forward(self, x):                      # (B, U, L, F)
+            B, U, L, _ = x.shape
+            h = self.inp(x) + self.emb.weight[None, :, None, :]
+            h = self.blocks(h.reshape(B * U, L, -1))
+            g, _ = self.gru(h)
+            z = torch.cat([g, h], -1).reshape(B, U, L, -1)
+            s = self.sys(z.mean(1, keepdim=True)).expand(-1, U, -1, -1)
+            return self.head(torch.cat([z, s], -1)).squeeze(-1)
+
+    return Net()
+
+
+def standardize_in_place(X, n_train_rows, chunk=1_000_000):
+    """Scales every feature with the mean / std of the training rows (every 7th row) and clips to +-8, since some
+    margins and run values have long tails. Works in place on X to save memory: the trees are done with it."""
+    mu = np.nanmean(X[:n_train_rows][::7], 0)
+    sd = np.nanstd(X[:n_train_rows][::7], 0) + 1e-4
+    for k in range(0, len(X), chunk):
+        X[k:k + chunk] = np.clip(np.nan_to_num((X[k:k + chunk] - mu) / sd), -8, 8)
+
+
+def fit_predict_unit_nn(Xtr, Ytr, Xpr, cfg, seed):
+    """Xtr (n, 14, 168, F) standardised, Ytr (n, 14, 168); returns probabilities for Xpr, shape (m, 14, 168)."""
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    xt, yt, xp = torch.from_numpy(Xtr), torch.tensor(Ytr, dtype=torch.float32), torch.from_numpy(Xpr)
+    net = build_unit_net(Xtr.shape[-1], cfg["width"], cfg["gru"], cfg["layers"], cfg["dropout"])
+    opt = torch.optim.AdamW(net.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
+    epochs, bs = cfg["epochs"], cfg["batch_size"]
+    steps = epochs * int(np.ceil(len(xt) / bs))
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=steps, pct_start=0.1)
+    lossf = torch.nn.BCEWithLogitsLoss()
+    g = torch.Generator().manual_seed(seed)
+    for ep in range(epochs):
+        net.train()
+        perm = torch.randperm(len(xt), generator=g)
+        tot = 0.0
+        for k in range(0, len(xt), bs):
+            b = perm[k:k + bs]
+            opt.zero_grad()
+            loss = lossf(net(xt[b]), yt[b])
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+            opt.step()
+            sched.step()
+            tot += loss.item() * len(b)
+        if (ep + 1) % 5 == 0 or ep == 0:
+            print(f"    epoch {ep + 1}/{epochs} train loss {tot / len(xt):.4f}, {time.time() - T0:.0f} s")
+    net.eval()
+    with torch.no_grad():
+        return np.concatenate([torch.sigmoid(net(xp[k:k + 32])).numpy() for k in range(0, len(xp), 32)])
+'''
+
 RUN = """
 raw = load_raw(DATA_DIR)
 n_train, n_test = len(raw["train_cases"]), len(raw["test_cases"])
@@ -881,7 +935,20 @@ def logit(p):
 L = 0.0
 for cfg in MODELS:
     L = L + 0.5 * logit(train_and_predict(cfg))      # equal weights in logit space
+"""
+
+PROB = """
 prob = (1 / (1 + np.exp(-L))).reshape(n_test, -1)
+"""
+
+TRAIN_NN = """
+standardize_in_place(X, n_train_rows)                # the trees are done with X
+X_cases = X.reshape(n_train + n_test, NU, H, -1)     # views, no copies
+p_nn = 0.0
+for seed in NN_SEEDS:
+    p_nn = p_nn + fit_predict_unit_nn(X_cases[:n_train], raw["Y"], X_cases[n_train:], NN, seed) / len(NN_SEEDS)
+    print(f"  unit NN, seed {seed} done, {time.time() - T0:.0f} s")
+prob = (1 / (1 + np.exp(-((1 - NN_WEIGHT) * L + NN_WEIGHT * logit(p_nn))))).reshape(n_test, -1)
 """
 
 WRITE = """
@@ -892,11 +959,28 @@ sub.to_csv(OUT_FILE, index=False, float_format="%.6f")
 print("wrote", OUT_FILE, sub.shape, f"total {time.time() - T0:.0f} s")
 """
 
+MODELS_TREES = """The prediction is the average (in logit space) of two models trained on the same 193 features:
+
+1. LightGBM on one row per (case, unit, hour).
+2. A two-stage model. Stage 1 (LightGBM) predicts the share of hours each unit is ON in the week. Stage 2 (LightGBM) is
+   the hourly model with the 14 weekly predictions of the case added as features."""
+
+MODELS_NN = """The prediction blends three models trained on the same 193 features:
+
+1. LightGBM on one row per (case, unit, hour).
+2. A two-stage model. Stage 1 (LightGBM) predicts the share of hours each unit is ON in the week. Stage 2 (LightGBM) is
+   the hourly model with the 14 weekly predictions of the case added as features.
+3. A neural network that reads the features of a case as one 168-hour sequence per unit, so it sees the order of the
+   hours and the 14 units of the case together.
+
+In logit space: 0.9 x (average of the two LightGBM models) + 0.1 x network. The network alone is weaker than the trees,
+but its errors differ from theirs."""
+
 NOTEBOOKS = {
-    1: dict(title="LightGBM", lib="LightGBM", cls="LGBM", cv="0.9884", holdout="0.9898", public="0.9928", minutes=100, ram=16,
-            params=LGBM_PARAMS, classes=LGBM_CLASS),
-    2: dict(title="XGBoost", lib="XGBoost", cls="XGB", cv="0.9884", holdout="0.9894", public="0.9924", minutes=90, ram=17,
-            params=XGB_PARAMS, classes=XGB_CLASS),
+    1: dict(title="LightGBM", models_md=MODELS_TREES, cv="0.9884", holdout="0.9898", public="0.9928",
+            runtime="100 minutes", ram=16, params=LGBM_PARAMS, nn=False),
+    2: dict(title="LightGBM and a neural network", models_md=MODELS_NN, cv="0.9888", holdout="0.9901",
+            public="(not submitted yet)", runtime="RUNTIME_NN", ram="RAM_NN", params=NN_PARAMS, nn=True),
 }
 
 
@@ -911,7 +995,8 @@ def build(k, spec):
 
     md(HEADER.format(k=k, **spec))
     md("## 1. Setup and settings")
-    code(SETUP.format(xgb_import="import xgboost as xgb\n" if k == 2 else ""))
+    code(SETUP.format(torch_import="import torch\nimport torch.nn as nn\n" if spec["nn"] else "",
+                      torch_threads="torch.set_num_threads(N_THREADS)\n" if spec["nn"] else ""))
     md("Features and model hyperparameters. How we chose them is described in sections 2 and 4 of the report.")
     code(spec["params"])
 
@@ -960,21 +1045,37 @@ One row per (case, unit, hour). The features come in groups (`FEATURE_GROUPS` in
     code(FEATURES)
     code(RUN_FEATURES)
 
-    md(f"""
+    md("""
 ## 5. Models
 
-`{spec['cls']}` is a small wrapper around the {spec['lib']} library. `LevelModel` is the two-stage model: it first predicts how many hours each unit runs
-in the week and then adds these predictions as features to the hourly model.
+`LGBM` is a small wrapper around the LightGBM library. `LevelModel` is the two-stage model: it first predicts how many
+hours each unit runs in the week and then adds these predictions as features to the hourly model.
 """)
-    code(spec["classes"] + LEVEL_CLASS)
+    code(LGBM_CLASS + LEVEL_CLASS)
+    if spec["nn"]:
+        md("""
+The network sees the same 193 features as the trees, arranged as (case, unit, hour, feature). Each unit's week goes
+through a shared encoder (convolutions over neighbouring hours and a bidirectional GRU over the whole week), and the
+mean over the 14 units is fed back so the units of a plant can coordinate. Features are scaled with the mean and
+standard deviation of the training rows.
+""")
+        code(NN_CLASS)
 
     md("""
 ## 6. Train and predict
 
-Both models are trained on all 2,922 training cases with 3 seeds each. The final prediction averages the two models in
-logit space with equal weights.
+Both LightGBM models are trained on all 2,922 training cases with 3 seeds each and averaged in logit space with equal
+weights.
 """)
     code(TRAIN)
+    if spec["nn"]:
+        md("""
+The network is trained on the same cases with 2 seeds (30 epochs each, about 2.8 hours per seed on 4 cores) and gets
+weight 0.1 in the final blend.
+""")
+        code(TRAIN_NN)
+    else:
+        code(PROB)
     code(WRITE)
 
     nb = nbf.v4.new_notebook()

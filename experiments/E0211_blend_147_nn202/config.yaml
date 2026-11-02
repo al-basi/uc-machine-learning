@@ -1,0 +1,12 @@
+exp_id: E0211
+parent_id: E0210
+hypothesis: E0210 needs E0203, which takes about 24 h on 4 CPU cores (3 seeds). The smaller unit NN E0202 with 2 seeds
+  fits in the 12 h budget next to E0147 and keeps most of the blend gain.
+change: logit blend 0.9 x E0147 + 0.1 x E0202 (seeds 0 and 1 only); this is Short_notebook_2
+model_family: blend
+uses_future_volume: false
+members: [E0147, E0202]
+weights: [0.9, 0.1]
+nn_seeds: [0, 1]
+model:
+  type: blend

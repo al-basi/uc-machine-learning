@@ -39,6 +39,9 @@ def main():
                     help="skip CV: train on all training cases and write the test predictions only")
     ap.add_argument("--fold", type=int, choices=[2019, 2020, 2021, 2022],
                     help="run one CV fold (2022 = holdout) as its own job; combine with run_exp.py --merge")
+    ap.add_argument("--shuffle-labels", action="store_true",
+                    help="with --fold: leakage audit (1 seed). Training labels are permuted cell by cell within each "
+                         "calendar year, scoring uses the true labels (expect about 0.5)")
     a = ap.parse_args()
     import torch
     torch.set_num_threads(int(__import__("os").environ.get("OMP_NUM_THREADS", "4")))
@@ -75,15 +78,27 @@ def main():
     log = lambda s: print(s, flush=True)  # noqa: E731
     if a.fold:
         tr, va = (dev_idx, hold_idx) if a.fold == 2022 else next((f[0], f[1]) for f in folds if f[2] == a.fold)
+        Ytr = Y[tr]
+        if a.shuffle_labels:   # same permutation scheme as run_exp.py --shuffle-labels cell
+            rng = np.random.default_rng(12345)
+            yr = pd.DatetimeIndex(D["train_cases"]["starttime"]).year.to_numpy()
+            Ys = Y.copy()
+            for y_ in np.unique(yr):
+                idx = np.flatnonzero(yr == y_)
+                Ys[idx] = rng.permutation(Y[idx].reshape(-1)).reshape(Y[idx].shape)
+            Ytr, seeds = Ys[tr], seeds[:1]
         preds, out = [], {"year": a.fold, "per_seed": {}}
         for s in seeds:
-            p = fit(X[tr], Y[tr], X[va], mcfg, s, a.device, log)
+            p = fit(X[tr], Ytr, X[va], mcfg, s, a.device, log)
             preds.append(p.reshape(len(va), -1).astype(np.float32))
             out["per_seed"][str(s)] = micro_auc(Y[va], p)
             print(f"  fold {a.fold} seed {s}: auc={out['per_seed'][str(s)]:.5f} ({time.time() - t0:.0f}s)", flush=True)
         out["auc_seed_avg_pred"] = micro_auc(Y[va], np.mean(preds, 0))
         out.update({"runtime_min": (time.time() - t0) / 60, "hardware": hardware() + f" | device {a.device}",
                     "git_commit": git_hash(), "n_features": len(names), "features": names, "seeds": seeds})
+        if a.shuffle_labels:
+            (exp_dir / f"fold_{a.fold}_shuffle_cell.json").write_text(json.dumps(out, indent=1, default=str))
+            return
         np.savez_compressed(art / f"fold_{a.fold}.npz", va=va, pred=np.stack(preds))
         (exp_dir / f"fold_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))
         return
