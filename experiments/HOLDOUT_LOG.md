@@ -97,3 +97,4 @@ Model trained on all dev cases (2015-2021, minus the 7 day purge before 2022), s
 | 2026-11-02 19:34 | E0209 | b517825 | cv=0.98053 | holdout=0.97932 |
 | 2026-11-03 00:43 | E0213 | 055c2e5 | cv=0.99064 | holdout=0.99197 |
 | 2026-11-03 00:44 | E0214 | 055c2e5 | cv=0.99176 | holdout=0.99165 |
+| 2026-11-03 00:55 | E0221 | 4f23f71 | cv=0.99166 | holdout=0.99192 |
