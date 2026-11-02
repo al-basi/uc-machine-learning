@@ -487,6 +487,19 @@ def g_lpm(T, S):
     return out + econ
 
 
+def g_lpmwk(T, S):
+    """Weekly view of the LP: the LP's weekly ON share per unit and for the whole system, the share of hours with a
+    positive (and a near-zero, |m| < 5 EUR/MWh) LP margin, the weekly mean / std of the margin, and the hour's margin
+    rank within the week minus (1 - LP weekly ON share): positive when the hour is among the LP's ON hours."""
+    m, pf = lp_margin(T)
+    wk = lambda x: np.broadcast_to(x[..., None], m.shape)  # noqa: E731
+    pf_wk = pf.mean(2)
+    rank = m.argsort(2).argsort(2) / (m.shape[2] - 1)
+    return [("lpm_pf_wk", wk(pf_wk)), ("lpm_pf_sys_wk", wk(np.broadcast_to(pf_wk.mean(1, keepdims=True), pf_wk.shape))),
+            ("lpm_on_wk", wk((m > 0).mean(2))), ("lpm_near_wk", wk((np.abs(m) < 5).mean(2))),
+            ("lpm_m_wk", wk(m.mean(2))), ("lpm_m_wkstd", wk(m.std(2))), ("lpm_rank_gap", rank - (1 - pf_wk[..., None]))]
+
+
 def commit_dp(M, pmin, pmax, sc, stc):
     """Single-unit commitment by dynamic programming over the hours of M (k, H) (EUR/MWh margin): on earns
     pmax x m when m > 0 and pmin x m otherwise, a start costs sc and a stop stc, the first and last state are free.
@@ -726,7 +739,7 @@ def g_hl(T, S):
     return out + _econ_from_margin(P, m_hl, S, "hl")
 
 
-GROUPS = {"pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+GROUPS = {"lpmwk": g_lpmwk, "pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 
