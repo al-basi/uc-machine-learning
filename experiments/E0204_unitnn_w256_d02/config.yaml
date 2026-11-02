@@ -1,0 +1,38 @@
+exp_id: E0204
+parent_id: E0203
+hypothesis: 'Tuning the unit NN (E0203 adds +0.0004 to the E0147 blend on dev and
+  holdout): width, depth, dropout, learning rate, epochs and batch size.'
+change: 'unit NN: width 256, BiGRU 256 x 2, dropout 0.2, lr 0.0005, 60 epochs, batch
+  8, wd 0.0001'
+model_family: unitnn
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpm
+model:
+  type: unitnn
+  lr: 0.0005
+  epochs: 60
+  batch_size: 8
+  weight_decay: 0.0001
+  net:
+    width: 256
+    gru: 256
+    layers: 2
+    dropout: 0.2
+seeds:
+- 0
+- 1
+- 2
