@@ -1,4 +1,4 @@
-"""Write Short_notebook_1.ipynb (LightGBM, E0147) and Short_notebook_2.ipynb (LightGBM + unit NN, E0211) at the repo
+"""Write Short_notebook_1.ipynb (LightGBM, E0147) and Short_notebook_2.ipynb (LightGBM + unit NN, E0212) at the repo
 root.
 
     python tools/build_short_notebooks.py
@@ -36,8 +36,7 @@ models and hyperparameters were chosen.
 Scores: validation (2019-2021) {cv}, held-out year 2022 {holdout}, public leaderboard {public}.
 
 **How to run.** Install the packages in `requirements.txt`, put the competition data in a folder `data/` next to this
-notebook (or set the environment variable `UC_DATA_DIR`) and run all cells. CPU only. On 4 cores and 32 GB RAM it takes
-about {runtime} and uses at most {ram} GB of memory.
+notebook (or set the environment variable `UC_DATA_DIR`) and run all cells. {run_md}
 """
 
 SETUP = """
@@ -61,7 +60,7 @@ DATA_DIR = Path(os.environ.get("UC_DATA_DIR", "data"))   # folder with kernel/, 
 OUT_FILE = Path("submission.csv")
 N_THREADS = 4
 T0 = time.time()
-{torch_threads}"""
+{torch_setup}"""
 
 LGBM_PARAMS = """
 FEATURE_GROUPS = ["base", "wv_all", "econ", "constraints", "mix", "mix_econ", "sys", "sys_econ", "sys_econ_hv",
@@ -81,9 +80,9 @@ SEEDS = [0, 1, 2]       # every model is trained once per seed and the predictio
 NN_PARAMS = LGBM_PARAMS.rstrip("\n") + """
 
 # the unit network (section 5); its weight in the blend is NN_WEIGHT, the two LightGBM models share the rest
-NN = {"width": 128, "gru": 128, "layers": 2, "dropout": 0.1, "lr": 0.001, "weight_decay": 1e-4, "epochs": 30,
+NN = {"width": 256, "gru": 256, "layers": 2, "dropout": 0.2, "lr": 5e-4, "weight_decay": 1e-4, "epochs": 60,
       "batch_size": 8}
-NN_SEEDS = [0, 1]
+NN_SEEDS = [0]
 NN_WEIGHT = 0.1
 """
 
@@ -861,11 +860,13 @@ def standardize_in_place(X, n_train_rows, chunk=1_000_000):
 
 
 def fit_predict_unit_nn(Xtr, Ytr, Xpr, cfg, seed):
-    """Xtr (n, 14, 168, F) standardised, Ytr (n, 14, 168); returns probabilities for Xpr, shape (m, 14, 168)."""
+    """Xtr (n, 14, 168, F) standardised, Ytr (n, 14, 168); returns probabilities for Xpr, shape (m, 14, 168).
+    The data stays in CPU memory; each batch of 8 cases is moved to the GPU. On GPUs that support it the forward pass
+    runs in bfloat16 (autocast), which is about twice as fast."""
     torch.manual_seed(seed)
     np.random.seed(seed)
     xt, yt, xp = torch.from_numpy(Xtr), torch.tensor(Ytr, dtype=torch.float32), torch.from_numpy(Xpr)
-    net = build_unit_net(Xtr.shape[-1], cfg["width"], cfg["gru"], cfg["layers"], cfg["dropout"])
+    net = build_unit_net(Xtr.shape[-1], cfg["width"], cfg["gru"], cfg["layers"], cfg["dropout"]).to(DEVICE)
     opt = torch.optim.AdamW(net.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
     epochs, bs = cfg["epochs"], cfg["batch_size"]
     steps = epochs * int(np.ceil(len(xt) / bs))
@@ -878,8 +879,10 @@ def fit_predict_unit_nn(Xtr, Ytr, Xpr, cfg, seed):
         tot = 0.0
         for k in range(0, len(xt), bs):
             b = perm[k:k + bs]
+            xb, yb = xt[b].to(DEVICE, non_blocking=True), yt[b].to(DEVICE, non_blocking=True)
             opt.zero_grad()
-            loss = lossf(net(xt[b]), yt[b])
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=BF16):
+                loss = lossf(net(xb).float(), yb)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             opt.step()
@@ -888,8 +891,11 @@ def fit_predict_unit_nn(Xtr, Ytr, Xpr, cfg, seed):
         if (ep + 1) % 5 == 0 or ep == 0:
             print(f"    epoch {ep + 1}/{epochs} train loss {tot / len(xt):.4f}, {time.time() - T0:.0f} s")
     net.eval()
-    with torch.no_grad():
-        return np.concatenate([torch.sigmoid(net(xp[k:k + 32])).numpy() for k in range(0, len(xp), 32)])
+    out = []
+    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=BF16):
+        for k in range(0, len(xp), 32):
+            out.append(torch.sigmoid(net(xp[k:k + 32].to(DEVICE)).float()).cpu().numpy())
+    return np.concatenate(out)
 '''
 
 RUN = """
@@ -959,6 +965,12 @@ sub.to_csv(OUT_FILE, index=False, float_format="%.6f")
 print("wrote", OUT_FILE, sub.shape, f"total {time.time() - T0:.0f} s")
 """
 
+TORCH_SETUP = """torch.set_num_threads(N_THREADS)
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+BF16 = DEVICE == "cuda" and torch.cuda.is_bf16_supported()
+print("network device:", torch.cuda.get_device_name(0) if DEVICE == "cuda" else "cpu", "| bfloat16:", BF16)
+"""
+
 MODELS_TREES = """The prediction is the average (in logit space) of two models trained on the same 193 features:
 
 1. LightGBM on one row per (case, unit, hour).
@@ -976,11 +988,19 @@ MODELS_NN = """The prediction blends three models trained on the same 193 featur
 In logit space: 0.9 x (average of the two LightGBM models) + 0.1 x network. The network alone is weaker than the trees,
 but its errors differ from theirs."""
 
+RUN_CPU = """CPU only. On 4 cores and 32 GB RAM it takes about 100 minutes and uses at
+most 16 GB of memory."""
+
+RUN_NN = """The LightGBM part runs on the CPU (4 cores, 32 GB RAM, about 100 minutes).
+The neural network needs one GPU: install a CUDA build of PyTorch 2.14.1 (pytorch.org lists the pip command for each
+CUDA version). We ran it on IDUN on one NVIDIA A100 (PyTorch 2.14.1, CUDA 13.0, 4 CPU cores, 32 GB RAM): 115 minutes in
+total and at most 16 GB of memory, the network about 10 minutes of it. Without a GPU the notebook still runs, but the network then takes about 17 hours."""
+
 NOTEBOOKS = {
     1: dict(title="LightGBM", models_md=MODELS_TREES, cv="0.9884", holdout="0.9898", public="0.9928",
-            runtime="100 minutes", ram=16, params=LGBM_PARAMS, nn=False),
-    2: dict(title="LightGBM and a neural network", models_md=MODELS_NN, cv="0.9888", holdout="0.9901",
-            public="(not submitted yet)", runtime="RUNTIME_NN", ram="RAM_NN", params=NN_PARAMS, nn=True),
+            run_md=RUN_CPU, params=LGBM_PARAMS, nn=False),
+    2: dict(title="LightGBM and a neural network", models_md=MODELS_NN, cv="0.9889", holdout="0.9903",
+            public="(not submitted yet)", run_md=RUN_NN, params=NN_PARAMS, nn=True),
 }
 
 
@@ -996,7 +1016,7 @@ def build(k, spec):
     md(HEADER.format(k=k, **spec))
     md("## 1. Setup and settings")
     code(SETUP.format(torch_import="import torch\nimport torch.nn as nn\n" if spec["nn"] else "",
-                      torch_threads="torch.set_num_threads(N_THREADS)\n" if spec["nn"] else ""))
+                      torch_setup=TORCH_SETUP if spec["nn"] else ""))
     md("Features and model hyperparameters. How we chose them is described in sections 2 and 4 of the report.")
     code(spec["params"])
 
@@ -1070,8 +1090,7 @@ weights.
     code(TRAIN)
     if spec["nn"]:
         md("""
-The network is trained on the same cases with 2 seeds (30 epochs each, about 2.8 hours per seed on 4 cores) and gets
-weight 0.1 in the final blend.
+The network is trained on the same cases with one seed (60 epochs) and gets weight 0.1 in the final blend.
 """)
         code(TRAIN_NN)
     else:

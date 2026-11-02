@@ -35,13 +35,16 @@ def main():
     ap.add_argument("--holdout", action="store_true")
     ap.add_argument("--no-full", action="store_true")
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--seeds", type=int, nargs="*", help="override the seeds of the config")
     ap.add_argument("--full-only", action="store_true",
                     help="skip CV: train on all training cases and write the test predictions only")
     ap.add_argument("--fold", type=int, choices=[2019, 2020, 2021, 2022],
                     help="run one CV fold (2022 = holdout) as its own job; combine with run_exp.py --merge")
-    ap.add_argument("--shuffle-labels", action="store_true",
-                    help="with --fold: leakage audit (1 seed). Training labels are permuted cell by cell within each "
-                         "calendar year, scoring uses the true labels (expect about 0.5)")
+    ap.add_argument("--shuffle-labels", choices=["cell", "cell_all"],
+                    help="with --fold: leakage audit (1 seed), scoring uses the true labels. cell: training labels are "
+                         "permuted cell by cell within each calendar year (each year keeps its ON rate, which a model "
+                         "can still learn from year-level features); cell_all: permuted across all training cases "
+                         "(expect about 0.5)")
     a = ap.parse_args()
     import torch
     torch.set_num_threads(int(__import__("os").environ.get("OMP_NUM_THREADS", "4")))
@@ -50,7 +53,7 @@ def main():
     exp_dir = find_exp(a.exp_id)
     cfg = yaml.safe_load((exp_dir / "config.yaml").read_text())
     mcfg = cfg["model"]
-    seeds = cfg.get("seeds", [0, 1, 2])
+    seeds = a.seeds if a.seeds else cfg.get("seeds", [0, 1, 2])
     if a.screen:
         seeds = seeds[:1]
     art = exp_dir / "artifacts"
@@ -83,8 +86,8 @@ def main():
             rng = np.random.default_rng(12345)
             yr = pd.DatetimeIndex(D["train_cases"]["starttime"]).year.to_numpy()
             Ys = Y.copy()
-            for y_ in np.unique(yr):
-                idx = np.flatnonzero(yr == y_)
+            groups = [np.arange(len(Y))] if a.shuffle_labels == "cell_all" else [np.flatnonzero(yr == y_) for y_ in np.unique(yr)]
+            for idx in groups:
                 Ys[idx] = rng.permutation(Y[idx].reshape(-1)).reshape(Y[idx].shape)
             Ytr, seeds = Ys[tr], seeds[:1]
         preds, out = [], {"year": a.fold, "per_seed": {}}
@@ -97,7 +100,7 @@ def main():
         out.update({"runtime_min": (time.time() - t0) / 60, "hardware": hardware() + f" | device {a.device}",
                     "git_commit": git_hash(), "n_features": len(names), "features": names, "seeds": seeds})
         if a.shuffle_labels:
-            (exp_dir / f"fold_{a.fold}_shuffle_cell.json").write_text(json.dumps(out, indent=1, default=str))
+            (exp_dir / f"fold_{a.fold}_shuffle_{a.shuffle_labels}.json").write_text(json.dumps(out, indent=1, default=str))
             return
         np.savez_compressed(art / f"fold_{a.fold}.npz", va=va, pred=np.stack(preds))
         (exp_dir / f"fold_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))
