@@ -1,0 +1,39 @@
+exp_id: E0198
+parent_id: E0140
+hypothesis: CatBoost was only tried on the features before lpm (E0082, 0.979). On
+  the E0140 features (with the LP margin) and with more, slower trees on a GPU it
+  may come close to LightGBM and add a different tree structure (symmetric trees)
+  to a blend.
+change: 'CatBoost GPU on the E0140 features: depth 10, lr 0.04, 4000 rounds, l2 5'
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpm
+model:
+  type: catboost
+  num_boost_round: 4000
+  params:
+    task_type: GPU
+    thread_count: 16
+    border_count: 254
+    learning_rate: 0.04
+    depth: 10
+    l2_leaf_reg: 5.0
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021
+  purged 7 days; holdout 2022

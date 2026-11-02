@@ -21,7 +21,8 @@ from src.data import UNITS, H  # noqa: E402
 from src.features import unit_static, MAX_VOL  # noqa: E402
 from src.folds import make_folds  # noqa: E402
 from src.train import micro_auc, per_unit_auc  # noqa: E402
-from src.nn import nn_channels, fit_predict_nn  # noqa: E402
+from src.nn import nn_channels, fit_predict_nn, fit_predict_unit_nn  # noqa: E402
+from src.features import build_matrix  # noqa: E402
 from tools.run_exp import load_data, find_exp, git_hash, hardware, register, EXP  # noqa: E402
 
 NU = len(UNITS)
@@ -34,6 +35,8 @@ def main():
     ap.add_argument("--holdout", action="store_true")
     ap.add_argument("--no-full", action="store_true")
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--fold", type=int, choices=[2019, 2020, 2021, 2022],
+                    help="run one CV fold (2022 = holdout) as its own job; combine with run_exp.py --merge")
     a = ap.parse_args()
     import torch
     torch.set_num_threads(int(__import__("os").environ.get("OMP_NUM_THREADS", "4")))
@@ -48,8 +51,15 @@ def main():
     art = exp_dir / "artifacts"
     art.mkdir(exist_ok=True)
     D = load_data(ROOT / "data")
-    unit_static(D["topology"])  # fills MAX_VOL
-    X, names = nn_channels(D["T"], MAX_VOL, mcfg.get("channels_version", 1))
+    S = unit_static(D["topology"])  # also fills MAX_VOL
+    fit = fit_predict_nn
+    if mcfg.get("type") == "unitnn":   # the tree features, as (case, unit, hour, feature)
+        Xf, names = build_matrix(D["T"], S, cfg["features"]["groups"])
+        X = Xf.reshape(len(D["T"]["P"]), NU, H, -1)
+        del Xf
+        fit = fit_predict_unit_nn
+    else:
+        X, names = nn_channels(D["T"], MAX_VOL, mcfg.get("channels_version", 1))
     drop = tuple(mcfg.get("drop_channel_prefixes", []))
     if drop:
         keep = [i for i, c in enumerate(names) if not c.startswith(drop)]
@@ -61,12 +71,26 @@ def main():
     if a.screen:
         folds = [f for f in folds if f[2] == 2021]
     log = lambda s: print(s, flush=True)  # noqa: E731
+    if a.fold:
+        tr, va = (dev_idx, hold_idx) if a.fold == 2022 else next((f[0], f[1]) for f in folds if f[2] == a.fold)
+        preds, out = [], {"year": a.fold, "per_seed": {}}
+        for s in seeds:
+            p = fit(X[tr], Y[tr], X[va], mcfg, s, a.device, log)
+            preds.append(p.reshape(len(va), -1).astype(np.float32))
+            out["per_seed"][str(s)] = micro_auc(Y[va], p)
+            print(f"  fold {a.fold} seed {s}: auc={out['per_seed'][str(s)]:.5f} ({time.time() - t0:.0f}s)", flush=True)
+        out["auc_seed_avg_pred"] = micro_auc(Y[va], np.mean(preds, 0))
+        out.update({"runtime_min": (time.time() - t0) / 60, "hardware": hardware() + f" | device {a.device}",
+                    "git_commit": git_hash(), "n_features": len(names), "features": names, "seeds": seeds})
+        np.savez_compressed(art / f"fold_{a.fold}.npz", va=va, pred=np.stack(preds))
+        (exp_dir / f"fold_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))
+        return
     res = {"folds": {}, "per_seed": {}}
     oof = {s: np.full((n_tr, NU, H), np.nan, np.float32) for s in seeds}
     for tr, va, year in folds:
         for s in seeds:
             tf = time.time()
-            oof[s][va] = fit_predict_nn(X[tr], Y[tr], X[va], mcfg, s, a.device, log)
+            oof[s][va] = fit(X[tr], Y[tr], X[va], mcfg, s, a.device, log)
             res["per_seed"][f"{year}_s{s}"] = micro_auc(Y[va], oof[s][va])
             print(f"  fold {year} seed {s}: auc={res['per_seed'][f'{year}_s{s}']:.5f} ({time.time() - tf:.0f}s)",
                   flush=True)
@@ -88,7 +112,7 @@ def main():
     df.insert(0, "Run No", D["train_cases"]["Run No"].to_numpy()[va_all])
     df.to_parquet(art / ("oof_screen.parquet" if a.screen else "oof.parquet"))
     if a.holdout and not a.screen:
-        hp = np.mean([fit_predict_nn(X[dev_idx], Y[dev_idx], X[hold_idx], mcfg, s, a.device, log) for s in seeds], 0)
+        hp = np.mean([fit(X[dev_idx], Y[dev_idx], X[hold_idx], mcfg, s, a.device, log) for s in seeds], 0)
         res["holdout_2022"] = micro_auc(Y[hold_idx], hp)
         res["holdout_per_unit"] = per_unit_auc(Y[hold_idx], hp)
         print(f"HOLDOUT 2022: {res['holdout_2022']:.5f}", flush=True)
@@ -97,7 +121,7 @@ def main():
         h.to_parquet(art / "holdout_pred.parquet")
     if not a.no_full and not a.screen:
         te = np.arange(n_tr, len(X))
-        tp = np.mean([fit_predict_nn(X[:n_tr], Y, X[te], mcfg, s, a.device, log) for s in seeds], 0)
+        tp = np.mean([fit(X[:n_tr], Y, X[te], mcfg, s, a.device, log) for s in seeds], 0)
         sub = pd.DataFrame(np.clip(tp.reshape(len(te), -1), 0, 1), columns=cols)
         sub.insert(0, "Run No", D["test_cases"]["Run No"].to_numpy())
         sub.to_parquet(art / "test_pred.parquet")

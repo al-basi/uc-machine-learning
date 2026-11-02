@@ -163,3 +163,96 @@ def fit_predict_nn(Xtr, Ytr, Xpr, cfg, seed, device="cpu", log=print):
         for k in range(0, len(xp), 128):
             out.append(torch.sigmoid(net(xp[k:k + 128].to(device))).cpu().numpy())
     return np.concatenate(out)
+
+
+def build_unit_net(n_in, width=128, gru=128, layers=2, dropout=0.1, n_units=len(UNITS)):
+    """Network over the tree features (B, 14, 168, F): each unit's 168-hour sequence goes through a shared encoder
+    (linear + unit embedding, dilated residual convolutions, BiGRU); a system context (mean over the 14 units) is mixed
+    back in before the output, so every unit sees what the others are doing. Output: logits (B, 14, 168)."""
+    import torch
+    import torch.nn as nn
+
+    class Block(nn.Module):
+        def __init__(self, d, dil):
+            super().__init__()
+            self.conv = nn.Conv1d(d, d, 5, padding=2 * dil, dilation=dil)
+            self.norm = nn.LayerNorm(d)
+            self.act = nn.GELU()
+            self.drop = nn.Dropout(dropout)
+
+        def forward(self, x):                      # x (B, L, d)
+            h = self.conv(x.transpose(1, 2)).transpose(1, 2)
+            return x + self.drop(self.act(self.norm(h)))
+
+    class Net(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.inp = nn.Sequential(nn.Linear(n_in, width), nn.GELU(), nn.Dropout(dropout))
+            self.emb = nn.Embedding(n_units, width)
+            self.blocks = nn.Sequential(*[Block(width, d) for d in (1, 2, 4, 8)])
+            self.gru = nn.GRU(width, gru, num_layers=layers, batch_first=True, bidirectional=True,
+                              dropout=dropout if layers > 1 else 0.0)
+            d = 2 * gru + width
+            self.sys = nn.Sequential(nn.Linear(d, d), nn.GELU())
+            self.head = nn.Sequential(nn.Linear(2 * d, d), nn.GELU(), nn.Dropout(dropout), nn.Linear(d, 1))
+
+        def forward(self, x):                      # (B, U, L, F)
+            B, U, L, _ = x.shape
+            h = self.inp(x) + self.emb.weight[None, :, None, :]
+            h = self.blocks(h.reshape(B * U, L, -1))
+            g, _ = self.gru(h)
+            z = torch.cat([g, h], -1).reshape(B, U, L, -1)
+            s = self.sys(z.mean(1, keepdim=True)).expand(-1, U, -1, -1)
+            return self.head(torch.cat([z, s], -1)).squeeze(-1)
+
+    return Net()
+
+
+def fit_predict_unit_nn(Xtr, Ytr, Xpr, cfg, seed, device="cpu", log=print):
+    """Xtr (n, 14, 168, F), Ytr (n, 14, 168); returns probabilities for Xpr (m, 14, 168). Features are standardised with
+    the training cases' mean / std and clipped to +-8 (some margins and run values have long tails)."""
+    import torch
+
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    F = Xtr.shape[-1]
+    flat = Xtr.reshape(-1, F)
+    mu = np.nanmean(flat[::7], 0)
+    sd = np.nanstd(flat[::7], 0) + 1e-4
+
+    def prep(X):
+        Z = np.clip(np.nan_to_num((X - mu) / sd), -8, 8).astype(np.float32)
+        return torch.from_numpy(Z)
+
+    xt, yt, xp = prep(Xtr), torch.tensor(Ytr, dtype=torch.float32), prep(Xpr)
+    net = build_unit_net(F, **cfg.get("net", {})).to(device)
+    opt = torch.optim.AdamW(net.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
+    epochs, bs = cfg["epochs"], cfg["batch_size"]
+    steps = epochs * int(np.ceil(len(xt) / bs))
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=steps, pct_start=0.1)
+    lossf = torch.nn.BCEWithLogitsLoss()
+    g = torch.Generator().manual_seed(seed)
+    use_amp = device.startswith("cuda")
+    for ep in range(epochs):
+        net.train()
+        perm = torch.randperm(len(xt), generator=g)
+        tot = 0.0
+        for k in range(0, len(xt), bs):
+            b = perm[k:k + bs]
+            xb, yb = xt[b].to(device, non_blocking=True), yt[b].to(device, non_blocking=True)
+            opt.zero_grad()
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=use_amp):
+                loss = lossf(net(xb).float(), yb)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+            opt.step()
+            sched.step()
+            tot += loss.item() * len(b)
+        if (ep + 1) % 5 == 0 or ep == 0:
+            log(f"    epoch {ep + 1}/{epochs} train loss {tot / len(xt):.4f}")
+    net.eval()
+    out = []
+    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=use_amp):
+        for k in range(0, len(xp), 32):
+            out.append(torch.sigmoid(net(xp[k:k + 32].to(device)).float()).cpu().numpy())
+    return np.concatenate(out)

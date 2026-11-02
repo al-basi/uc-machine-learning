@@ -264,7 +264,7 @@ class LGBMLevel:
                                                 "bagging_freq": 1, "lambda_l2": 1.0}))
         self.lrounds = int(cfg.get("level_rounds", 600))
         self.nthr = cfg["params"].get("num_threads", cfg["params"].get("nthread", 0))
-        base = {"lgbm": LGBM, "xgb": XGB}[cfg.get("level_base", "lgbm")]          # stage-2 model family
+        base = {"lgbm": LGBM, "xgb": XGB, "catboost": CatB}[cfg.get("level_base", "lgbm")]  # stage-2 model family
         self.rank = bool(cfg.get("level_rank", False))
         self.ip = names.index("price")
         self.base = base(cfg, names + ["level_z"] + (["level_rank_m"] if self.rank else []))

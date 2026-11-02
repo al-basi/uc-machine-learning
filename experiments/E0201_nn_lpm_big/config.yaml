@@ -1,0 +1,27 @@
+exp_id: E0201
+parent_id: E0169
+hypothesis: E0169 (0.976) was trained on CPU with a small net; on a GPU a wider, deeper
+  net trained longer may close part of the gap.
+change: E0169 with width 256, GRU 256 x 3 layers, dropout 0.15, lr 0.001, 60 epochs
+  (GPU)
+model_family: seqnn
+uses_future_volume: false
+features:
+  groups:
+  - nn_channels
+model:
+  type: seqnn
+  lr: 0.001
+  weight_decay: 0.0001
+  epochs: 60
+  batch_size: 32
+  net:
+    width: 256
+    gru: 256
+    layers: 3
+    dropout: 0.15
+  channels_version: 5
+seeds:
+- 0
+- 1
+- 2

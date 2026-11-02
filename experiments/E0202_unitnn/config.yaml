@@ -1,0 +1,40 @@
+exp_id: E0202
+parent_id: E0169
+hypothesis: The sequence NN only saw 42 hand-made channels. Giving it the 193 tree
+  features per unit (including the LP margin and its run / rolling features), with
+  a shared encoder per unit and a system context over the 14 units, tests whether
+  a NN can match the trees when it has the same information.
+change: 'unit NN on the E0140 features: width 128, BiGRU 128 x 2, dropout 0.1, lr
+  0.001, 30 epochs, batch 8 cases'
+model_family: unitnn
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpm
+model:
+  type: unitnn
+  lr: 0.001
+  weight_decay: 0.0001
+  epochs: 30
+  batch_size: 8
+  net:
+    width: 128
+    gru: 128
+    layers: 2
+    dropout: 0.1
+seeds:
+- 0
+- 1
+- 2
