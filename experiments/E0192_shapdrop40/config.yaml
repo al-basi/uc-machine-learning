@@ -1,0 +1,84 @@
+exp_id: E0192
+parent_id: E0140
+hypothesis: 'Feature selection: the 40 features with the smallest mean |SHAP| in E0140
+  carry 2.0 % of the SHAP mass; dropping them may reduce noise. SHAP from tools/interpret.py
+  on the 2021 fold (small optimistic bias for that fold).'
+change: E0140 minus the 40 lowest-SHAP features
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpm
+  drop:
+  - minv_Byrtevatn
+  - minv_Staavatn
+  - minf_b_Hyljelihyl
+  - infwk_r_Vest_Vassdraget
+  - minf_b_Byrtevatn
+  - out_day_frac_above
+  - minv_Totak
+  - minf_r_Vest_Vassdraget
+  - infwk_Bordalsvatn
+  - minf_b_Vinjevatn
+  - minf_b_Bandak
+  - infwk_Hyljelihyl
+  - infwk_Byrtevatn
+  - minf_b_Kjelavatn
+  - p_minus_wve_out
+  - infwk_Songavatn
+  - out_roll3
+  - out_roll7
+  - syshv_day_frac_above
+  - out_roll13
+  - vol0_Songavatn
+  - syshv_roll13
+  - vol0_Bitdalsvatn
+  - infwk_Vatjern
+  - vol0_Langesae
+  - infwk_Langeidvatn
+  - vol0_Langeidvatn
+  - in_run_len
+  - minv_headroom_Staavatn
+  - infwk_Bitdalsvatn
+  - out_frac_above_wk
+  - infwk_Botnedalsvatn
+  - out_m_z
+  - mix60_run_len
+  - infwk_Vinjevatn
+  - syshv_frac_above_wk
+  - vol0_Byrtevatn
+  - out_run_len
+  - syshv_roll25
+  - vol0_Kjelavatn
+model:
+  type: lgbm
+  num_boost_round: 900
+  categorical:
+  - unit_id
+  params:
+    learning_rate: 0.05
+    num_leaves: 127
+    min_data_in_leaf: 2000
+    feature_fraction: 0.8
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 10.0
+    max_bin: 255
+    num_threads: 16
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021
+  purged 7 days; holdout 2022
