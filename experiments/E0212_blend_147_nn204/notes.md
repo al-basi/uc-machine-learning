@@ -21,3 +21,9 @@ labels permuted across all training years (cell_all): see below.
 
 artifacts/submission_gpu_reference.csv: E0147 test predictions blended with the E0204 seed 0 full fit from
 tools/run_nn.py on an A100 (src code); used as the reference of the notebook reproduction test.
+Across all training years (cell_all, so no year keeps its ON rate): 2019 0.532, 2020 0.511, 2021 0.608 (seed 0; 2021 with
+seeds 1-3 queued to see the spread).
+
+Notebook: Short_notebook_2 verified on IDUN (NVIDIA A100-PCIE-40GB, 4 cpu / 32 GB, network blocked): 114.4 min, peak
+15.8 GB, Spearman 0.99998 vs the reference (mean abs diff 0.0012, NN on GPU is not bit-reproducible).
+Kaggle public: 0.99315 (submitted file: the notebook output, artifacts/submission_from_notebook.csv).
