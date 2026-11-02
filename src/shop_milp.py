@@ -35,6 +35,7 @@ SHADOW_RES = [("Vinjevatn", "Tokke_G1"), ("Vaamarvatn", "Vinje_G1"), ("Bandak", 
 ORDER = [("Tokke_G1", "Tokke_G3"), ("Tokke_G3", "Tokke_G4"), ("Tokke_G4", "Tokke_G2"),
          ("Vinje_G1", "Vinje_G2"), ("Vinje_G2", "Vinje_G3")]
 START_ORDER = {"Tokke": ["Tokke_G1", "Tokke_G3", "Tokke_G4", "Tokke_G2"], "Vinje": ["Vinje_G1", "Vinje_G2", "Vinje_G3"]}
+FEED_TUNNEL = {"Vinje": "Totak_Vaamarvatn"}      # tunnel that carries the plant's discharge into its small intake
 
 
 def _interp_curve(c, x):
@@ -79,7 +80,8 @@ class System:
     def conversions(self, V0, loss=False):
         """c_g (MW per m3/s) per unit and e_p (MWh per Mm3) per plant, from the start levels V0 (dict r -> Mm3). With
         loss=True c_g includes the head losses of the tunnel and penstocks at the best efficiency discharge: units start
-        in START_ORDER and each gets the power it adds to the plant, so a later unit gets less out of the same water."""
+        in START_ORDER and each gets the power it adds to the plant, so a later unit gets less out of the same water.
+        With loss="tunnel" the loss of the feeding tunnel (FEED_TUNNEL) counts as tunnel loss too."""
         cg, ep = {}, {}
         for p in self.plants:
             src = self.plant_src[p][0]
@@ -93,6 +95,8 @@ class System:
             best = 0.0
             main = float(self.plant[p].get("main_loss", [0])[0])       # YAML reads 6e-06 as text
             pens = [float(x) for x in self.plant[p].get("penstock_loss", [0])]
+            if loss == "tunnel" and p in FEED_TUNNEL:
+                main += float(self.tun[FEED_TUNNEL[p]]["loss_factor"])
             started, Qp, before = [], {}, 0.0
             for g in START_ORDER.get(p, [g for g in UNITS if plant_of(g) == p]):
                 curves = self.gen[g]["turb_eff_curves"]
@@ -111,6 +115,25 @@ class System:
                 best = max(best, cg[g])
             ep[p] = best / M3S_H
         return cg, ep
+
+    def pq_segments(self, g, c):
+        """Convex PQ curve of unit g at conversion c (MW per m3/s at the best point, so net head = c / (9.81e-3 x eta)):
+        (pmin, qmin, pbest, qbest, pmax, qmax) from the turbine curve at that head and the generator curve."""
+        gd = self.gen[g]
+        ge = gd["gen_eff_curve"]
+        eta_g = max(ge["y"]) / 100
+        cur0 = gd["turb_eff_curves"]
+        net = c / (9.81e-3 * max(cur0[0]["y"]) / 100 * eta_g)
+        cur = min(cur0, key=lambda cc: abs(cc["ref"] - net))
+        net = c / (9.81e-3 * max(cur["y"]) / 100 * eta_g)
+        x, y = np.asarray(cur["x"], float), np.asarray(cur["y"], float)
+
+        def power(q):
+            pt = 9.81e-3 * net * float(np.interp(q, x, y)) / 100 * q
+            return pt * float(np.interp(pt, ge["x"], ge["y"])) / 100
+
+        qb = float(x[int(np.argmax(y))])
+        return power(float(x[0])), float(x[0]), power(qb), qb, power(float(x[-1])), float(x[-1])
 
     def energy_equivalents(self, ep, value="global"):
         """MWh per Mm3 of water in each reservoir, following the main route to the sea: through the plant fed by the
@@ -216,7 +239,7 @@ def _river_cost(rv):
 
 
 def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=False, fix_u=None, wv_scale=1.0,
-               dump="free", loss=False):
+               dump="free", loss=False, pq=False):
     """MILP for case i of the tensors T. Returns (u (14, H), pfrac (14, H), status). With lp=True the LP relaxation is
     solved instead and the first array is the effective margin of each unit (EUR/MWh): price - intake water value -
     (shadow value of water in the intake - in the outlet) per MWh, from the duals of the reservoir balances; it is the
@@ -226,7 +249,9 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
     reservoir also costs the water value it skips (System.water_potential), so plants cannot run and pass the water
     around the plant below at the small bypass cost; with dump="free" only the flow costs of the topology apply. With
     loss=True the conversions include head losses (System.conversions) and an MWh of a later unit costs more water, so
-    its share of the intake water value rises by the plant's best conversion over its own."""
+    its share of the intake water value rises by the plant's best conversion over its own. With pq=True the discharge of
+    a unit follows its convex PQ curve instead of p / c_g: water at the minimum load, then two slopes to the best point
+    and to full load, and the water value is charged on the discharge."""
     from scipy.optimize import milp, LinearConstraint, Bounds
     from scipy.sparse import coo_matrix
 
@@ -239,7 +264,8 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
     off = {}
     k = 0
     for name, n in (("u", G), ("p", G), ("su", G), ("sd", G), ("f", nR), ("t", nT), ("pt", nP), ("V", R),
-                    ("over", R), ("under", R), ("mf", len(MINF_COLS)), ("mv", len(MINV_COLS))):
+                    ("over", R), ("under", R), ("mf", len(MINF_COLS)), ("mv", len(MINV_COLS)),
+                    ("s1", G if pq else 0), ("s2", G if pq else 0)):
         off[name] = (k, n)
         k += n
     nv = k
@@ -251,6 +277,7 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
     V0 = {r: float(T["VOL"][i, 0, RES.index(r)]) for r in RES}
     cg, ep = sys_.conversions(V0, loss)
     wv_ratio = {g: ep[plant_of(g)] * M3S_H / cg[g] for g in UNITS}
+    pq_seg = {g: sys_.pq_segments(g, cg[g]) for g in UNITS} if pq else {}
     EE = sys_.energy_equivalents(ep, value)
     P = T["P"][i].astype(np.float64)
     wv_end = T["WV"][i, 7] * wv_scale
@@ -302,6 +329,16 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
             c[ix("sd", j, h)] = gd.get("stopcost_const", 0)
             add([(ix("p", j, h), 1), (ix("u", j, h), -pmax)], -np.inf, 0)
             add([(ix("p", j, h), 1), (ix("u", j, h), -pmin)], 0, np.inf)
+            if pq:
+                p0, q0, p1, q1, p2, q2 = pq_seg[g]
+                charge = float(wv_end[RES.index(INTAKE[plant_of(g)])]) * ep[plant_of(g)] * M3S_H       # EUR per m3/s x h
+                c[ix("p", j, h)] = -P[h]
+                c[ix("u", j, h)] += charge * q0
+                c[ix("s1", j, h)] = charge * (q1 - q0) / (p1 - p0)
+                c[ix("s2", j, h)] = charge * (q2 - q1) / (p2 - p1)
+                add([(ix("p", j, h), 1), (ix("u", j, h), -p0), (ix("s1", j, h), -1), (ix("s2", j, h), -1)], 0, 0)
+                add([(ix("s1", j, h), 1), (ix("u", j, h), -(p1 - p0))], -np.inf, 0)
+                add([(ix("s2", j, h), 1), (ix("u", j, h), -(p2 - p1))], -np.inf, 0)
             if h > 0:
                 add([(ix("su", j, h), 1), (ix("u", j, h), -1), (ix("u", j, h - 1), 1)], 0, np.inf)
                 add([(ix("sd", j, h), 1), (ix("u", j, h - 1), -1), (ix("u", j, h), 1)], 0, np.inf)
@@ -331,6 +368,14 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
 
     def plant_q(p, h):
         """(index, coefficient) list for the plant discharge in m3/s."""
+        if pq:
+            out = []
+            for g in UNITS:
+                if plant_of(g) == p:
+                    p0, q0, p1, q1, p2, q2 = pq_seg[g]
+                    out += [(ix("u", gi[g], h), q0), (ix("s1", gi[g], h), (q1 - q0) / (p1 - p0)),
+                            (ix("s2", gi[g], h), (q2 - q1) / (p2 - p1))]
+            return out
         return [(ix("p", gi[g], h), 1.0 / cg[g]) for g in UNITS if plant_of(g) == p]
 
     def inflow_terms(obj, h):
@@ -432,14 +477,14 @@ def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G, wv_rat
 
 
 def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1, lp=False, shadows=False,
-                fix_u=None, wv_scale=1.0, dump="free", loss=False):
+                fix_u=None, wv_scale=1.0, dump="free", loss=False, pq=False):
     """Solve cases idx in parallel processes. Returns u (n, 14, H), pfrac (n, 14, H), status (n,) (with lp=True the
     first array is the effective margin, see solve_case)."""
     from joblib import Parallel, delayed
 
     def run(chunk):
         s = System(topo)
-        return [solve_case(s, T, i, value, time_limit, gap, lp, None if fix_u is None else fix_u[i], wv_scale, dump, loss)
+        return [solve_case(s, T, i, value, time_limit, gap, lp, None if fix_u is None else fix_u[i], wv_scale, dump, loss, pq)
                 for i in chunk]
 
     chunks = np.array_split(np.asarray(idx), max(1, min(len(idx), 64)))

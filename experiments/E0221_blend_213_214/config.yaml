@@ -1,0 +1,12 @@
+exp_id: E0221
+parent_id: E0147
+hypothesis: E0147 with the LP that prices dumped water in both members (E0213 + E0214).
+change: plain logit average of E0213 + E0214 (lpv members)
+model_family: blend
+uses_future_volume: false
+members: [E0213, E0214]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape, lpv]
+model:
+  type: blend

@@ -20,7 +20,8 @@ Y = D["Y"].astype(np.int8); T = D["T"]; n = len(Y)
 yr = pd.DatetimeIndex(D["train_cases"]["starttime"]).year.to_numpy()
 idx = np.flatnonzero(yr <= 2021)[::step]
 print("cases", len(idx), flush=True)
-VARIANTS = {"value": dict(dump="value"), "value+loss": dict(dump="value", loss=True)}
+VARIANTS = {"loss": dict(dump="value", loss=True), "loss+tunnel": dict(dump="value", loss="tunnel"),
+            "loss+pq": dict(dump="value", loss=True, pq=True), "tunnel+pq": dict(dump="value", loss="tunnel", pq=True)}
 for name, kw in VARIANTS.items():
     t0 = time.time()
     u, pf, st = solve_cases(D["topology"], T, idx, **kw)
@@ -35,3 +36,5 @@ for name, kw in VARIANTS.items():
         print(f"  {lo}-{hi} acc {(uu == yy).mean():.3f} lvl {np.sqrt(((uu.mean(2) - yy.mean(2)) ** 2).mean(0)).mean():.3f} AUC u {micro_auc(yy, uu):.4f} u+lp {micro_auc(yy, comb):.4f} | "
               + " ".join(f"{p:.3f}" for p in pu), flush=True)
         print("     acc per unit " + " ".join(f"{a:.3f}" for a in (uu == yy).mean((0, 2))), flush=True)
+        print("     false on     " + " ".join(f"{a:.3f}" for a in ((uu == 1) & (yy == 0)).mean((0, 2))), flush=True)
+        print("     false off    " + " ".join(f"{a:.3f}" for a in ((uu == 0) & (yy == 1)).mean((0, 2))), flush=True)
