@@ -1,6 +1,11 @@
 # STATE (agent run, branch `agent/auc99`)
 
-Last update: 2026-10-30 ~00:20 CET. **RUN STOPPED (stop rule met)**: M3, two diverse verified valid candidates (E0147 #1,
+Last update: 2026-11-03 CET. User goal public >= 0.9945 reached: **E0226 dev 0.99367, holdout 0.99320, public 0.99602**, recommended #1; E0224 (0.99316, 0.99293, 0.99565) recommended #2. Both verified on IDUN 4 cpu / 32 GB (286 and 196 min, 15.75 GB). See the update at the top of FINAL_REPORT.md.
+E0225 (unit NN on the new features) did not pass at the fixed weight 0.1 (+0.00018).
+New report: `Report_v2.ipynb`, built by `tools/build_report_v2.py`. `Report.ipynb` and `tools/build_report.py` are left as they were.
+Waiting for the user before anything in the hand-in changes: root Short_notebook_1/2 (still E0147, E0212), the report name, the `innlevering` branch.
+
+Earlier, 2026-10-30 ~00:20 CET. **RUN STOPPED (stop rule met)**: M3, two diverse verified valid candidates (E0147 #1,
 E0151 #2; root Short_notebook_1/2 verified), 26 experiments without a dev gain since E0147. FINAL_REPORT.md is final.
 If the run is resumed: continue from the ucdp line (FINAL_REPORT section 6).
 

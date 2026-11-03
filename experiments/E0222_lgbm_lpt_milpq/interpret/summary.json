@@ -1,0 +1,132 @@
+{
+ "year": 2021,
+ "rows": 300000,
+ "group_share": {
+  "lpt": 0.3733,
+  "milpq": 0.2076,
+  "base": 0.1394,
+  "wv_all": 0.0754,
+  "sys_econ": 0.0417,
+  "econ": 0.0385,
+  "price_shape": 0.0317,
+  "vol_all": 0.0178,
+  "mix_econ": 0.0171,
+  "sys_econ_hv": 0.0137,
+  "inflow_all": 0.0135,
+  "sys": 0.0128,
+  "constraints": 0.0117,
+  "mix": 0.0058
+ },
+ "top10": {
+  "lpt_pf": 0.966,
+  "unit_id": 0.9518,
+  "milpq_u": 0.8594,
+  "milpq_u_wk": 0.8278,
+  "lpt_m": 0.819,
+  "lpt_roll3": 0.5658,
+  "milpq_u_roll5": 0.5356,
+  "lpt_m_z": 0.5229,
+  "lpt_run_value": 0.4777,
+  "milpq_pf": 0.4729
+ },
+ "top5_per_unit": {
+  "Hogga_G1": [
+   "lpt_pf",
+   "milpq_u",
+   "lpt_m",
+   "milpq_u_wk",
+   "unit_id"
+  ],
+  "Tokke_G1": [
+   "unit_id",
+   "lpt_pf",
+   "milpq_u",
+   "lpt_m",
+   "milpq_u_wk"
+  ],
+  "Tokke_G2": [
+   "unit_id",
+   "lpt_m",
+   "lpt_pf",
+   "milpq_u",
+   "milpq_u_wk"
+  ],
+  "Tokke_G3": [
+   "lpt_m",
+   "lpt_pf",
+   "milpq_u",
+   "milpq_u_wk",
+   "lpt_roll3"
+  ],
+  "Tokke_G4": [
+   "unit_id",
+   "lpt_m",
+   "lpt_pf",
+   "milpq_u",
+   "lpt_roll3"
+  ],
+  "Lio_G1": [
+   "unit_id",
+   "lpt_pf",
+   "milpq_u_wk",
+   "milpq_u",
+   "lpt_m"
+  ],
+  "Byrte_G1": [
+   "lpt_pf",
+   "milpq_u",
+   "milpq_u_wk",
+   "lpt_m",
+   "unit_id"
+  ],
+  "Vinje_G1": [
+   "unit_id",
+   "lpt_pf",
+   "milpq_u_wk",
+   "milpq_u",
+   "lpt_m"
+  ],
+  "Vinje_G2": [
+   "lpt_pf",
+   "milpq_u",
+   "milpq_u_wk",
+   "lpt_m",
+   "milpq_u_roll5"
+  ],
+  "Vinje_G3": [
+   "unit_id",
+   "milpq_u",
+   "lpt_pf",
+   "lpt_m",
+   "milpq_u_wk"
+  ],
+  "Haukeli_G1": [
+   "milpq_u_wk",
+   "lpt_pf",
+   "milpq_u",
+   "unit_id",
+   "lpt_m"
+  ],
+  "Songa_G1": [
+   "lpt_pf",
+   "milpq_u",
+   "milpq_u_wk",
+   "lpt_m",
+   "milpq_u_roll5"
+  ],
+  "Kjela_G1": [
+   "milpq_u_wk",
+   "milpq_u",
+   "lpt_pf",
+   "lpt_m",
+   "milpq_u_roll5"
+  ],
+  "Vesle Kjela_G1": [
+   "lpt_pf",
+   "lpt_m",
+   "milpq_u",
+   "milpq_u_wk",
+   "lpt_roll3"
+  ]
+ }
+}

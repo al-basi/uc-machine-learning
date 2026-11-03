@@ -1,6 +1,31 @@
 # FINAL REPORT (agent run, branch `agent/auc99`)
 
-**Status: FINAL.** Run stopped 2026-10-30 ~00:15 CET by the stop rule of AGENT_GOAL section 2: M3 reached, two diverse
+## Update 2026-11-03: new recommendation (replaces section 1 below)
+
+Recommended Kaggle selections (choose these 2 by hand; the agent never selects). Chosen on dev and holdout, not on public.
+
+| | #1 E0226 | #2 E0224 |
+|---|---|---|
+| model | plain logit average of E0222 (LightGBM) and E0223 (two-stage LightGBM), 3 seeds each | the same on E0219 + E0220 |
+| physics features | `lpt`, `milpq`: priced dumps, head losses with the feeding tunnel, convex PQ curves in the MILP | `lpl`, `milpl`: priced dumps, head losses |
+| dev 2019 / 2020 / 2021 | 0.99433 / 0.99124 / 0.99544 | 0.99426 / 0.99048 / 0.99472 |
+| dev mean | **0.99367** | 0.99316 |
+| holdout 2022 | **0.99320** | 0.99293 |
+| public, reference run / notebook output | **0.99602** / 0.99599 | 0.99565 / 0.99563 |
+| shuffle (cell, within year, one seed, one permutation), plain / two-stage | 0.521 / 0.476 | 0.512 / 0.483 |
+| notebook on IDUN, 4 cpu, 32 GB, network blocked | passed: 286 min, 15.75 GB, Spearman 0.99939 | passed: 196 min, 15.75 GB, Spearman 0.99947 |
+| notebook | `experiments/E0226_blend_222_223/Short_notebook.ipynb` | `experiments/E0224_blend_219_220/Short_notebook.ipynb` |
+
+The gain since E0147 (dev 0.98843, holdout 0.98979, public 0.99278) comes from three corrections to the LP and MILP, with no numbers fitted to the labels.
+Both selections use LightGBM, so they are not diverse in library. XGBoost on the new features was not run. The shuffle score of the plain model on 2019 stays at 0.57-0.58 with this one permutation, and the two-stage model gets 0.41-0.46 on the same year. Other permutations were not run for the trees.
+
+E0225 (unit NN on `lpl`, `milpl`): dev 0.98879 vs 0.98145 on the old features. In E0224 at the fixed weight 0.1: +0.00018, below the limit of 0.0002, so not used.
+
+Not done, waiting for the user: the root `Short_notebook_1/2.ipynb` still hold E0147 / E0212, `Report.ipynb` is the old report, and the `innlevering` branch is not updated. The new report is `Report_v2.ipynb` (`python tools/build_report_v2.py`). It has to be named `Report.ipynb` or `Report.pdf` in the hand-in.
+
+All models and scores: `experiments/MODELS_AND_SCORES.md`.
+
+**Status of the text below: FINAL as of 2026-10-30, kept as history.** Run stopped 2026-10-30 ~00:15 CET by the stop rule of AGENT_GOAL section 2: M3 reached, two diverse
 verified valid candidates (E0147, E0151), and 26 consecutive experiments without a dev gain after E0147 (E0148, E0152-E0176).
 Numbers come from `experiments/registry.csv` and the experiment folders; `python tools/registry_table.py` prints the
 full table.
