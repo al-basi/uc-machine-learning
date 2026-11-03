@@ -33,3 +33,4 @@ Message format: `<EXP_ID> <short git hash> cv=<dev cv mean>`. Daily cap for the 
 | 2026-11-03 22:14 CET | E0264 | c3c2070 | 0.99384 | 0.99325 | 0.99607 | plain logit average of E0242 + E0233. Full fit from the pipeline (28 threads), not notebook output. |
 | 2026-11-03 22:14 CET | E0265 | c3c2070 | 0.99389 | 0.99315 | 0.99612 | plain logit average of E0242 + E0244. Full fit from the pipeline (28 threads), not notebook output. |
 | 2026-11-03 22:14 CET | E0235 | c3c2070 | 0.99367 | 0.99315 | 0.99599 | output of the notebook, run a: IDUN 4 cpu / 32 GB, network blocked, 520 min, 15.7 GB. Spearman 0.99999994 vs the Kaggle file, largest difference 0.005. |
+| 2026-11-03 23:55 CET | E0250 | bfbfb06 | 0.99380 | 0.99291 | 0.99608 | two-stage XGBoost + xplant + extra. Full fit from the pipeline (16 threads), not notebook output. |
