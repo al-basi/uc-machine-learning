@@ -4,3 +4,6 @@ Dev 0.99316 (2019 0.99426, 2020 0.99048, 2021 0.99472), holdout 0.99293, public 
 fitted weights). Gains vs E0221: dev +0.0015, holdout +0.0010, public +0.0004.
 
 The MILP cache takes 1437 s on 40 cores, about 4 h on 4 cores, so the notebook should stay inside 12 h. To verify.
+
+Shuffle audit (cell, one seed): E0219 0.512 (2019 0.571, 2020 0.448, 2021 0.516), E0220 0.483 (0.410, 0.490, 0.547). E0213 0.522,
+E0214 0.482. No sign of leakage: the LP and MILP see only the inputs of the case.
