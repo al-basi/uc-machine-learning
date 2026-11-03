@@ -1,0 +1,12 @@
+exp_id: E0226
+parent_id: E0224
+hypothesis: E0224 with convex PQ curves and the feeding tunnel in the MILP and lpt in the LP, in both members (E0222 + E0223).
+change: plain logit average of E0222 + E0223 (lpt + milpq members)
+model_family: blend
+uses_future_volume: false
+members: [E0222, E0223]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape, lpt, milpq]
+model:
+  type: blend
