@@ -32,6 +32,10 @@ CANDIDATES = [
     dict(exp="E0226", what="E0224 with convex PQ curves and the feeding tunnel in the MILP, tunnel loss in the LP (E0222 + E0223)",
          notebook="experiments/E0226_blend_222_223/Short_notebook.ipynb",
          run="IDUN 4 cpu / 32 GB: 286 min, 15.75 GB, Spearman 0.99939, notebook output public 0.99599"),
+    dict(exp="E0235", what="E0226 with the MILP solved without a time limit (E0232 + E0233)",
+         notebook="in progress", run="verification on IDUN 4 cpu / 32 GB is running"),
+    dict(exp="E0246", what="E0235 with the LP and MILP result of every plant on every row, price statistics for the plain model (E0242 + E0241)",
+         notebook="not yet", run="not verified yet"),
 ]
 # dev years / holdout of blends without metrics.json (from experiments/E0210_blend_147_nn203/notes.md)
 MANUAL = {"E0210": dict(y2019=0.99039, y2020=0.98584, y2021=0.99027, dev=0.98883, holdout=0.99025),
