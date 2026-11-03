@@ -26,6 +26,8 @@ CANDIDATES = [
          run="IDUN A100 + 4 cpu / 32 GB: 114 min, 15.8 GB"),
     dict(exp="E0221", what="LightGBM + two-stage LightGBM with the LP that prices dumped water (E0213 + E0214)",
          notebook="not yet", run="not verified yet"),
+    dict(exp="E0224", what="E0221 with head losses per started unit in LP and MILP, MILP schedule as features (E0219 + E0220)",
+         notebook="not yet", run="not verified yet"),
 ]
 # dev years / holdout of blends without metrics.json (from experiments/E0210_blend_147_nn203/notes.md)
 MANUAL = {"E0210": dict(y2019=0.99039, y2020=0.98584, y2021=0.99027, dev=0.98883, holdout=0.99025),
