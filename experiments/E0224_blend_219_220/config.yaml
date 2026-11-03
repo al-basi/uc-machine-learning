@@ -1,0 +1,12 @@
+exp_id: E0224
+parent_id: E0221
+hypothesis: E0221 with head losses in the LP and the MILP schedule as features in both members (E0219 + E0220).
+change: plain logit average of E0219 + E0220 (lpl + milpl members)
+model_family: blend
+uses_future_volume: false
+members: [E0219, E0220]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape, lpl, milpl]
+model:
+  type: blend
