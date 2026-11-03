@@ -1053,7 +1053,7 @@ def g_constr2(T, S):
 def g_ustat(T, S):
     """Fixed data of the unit as numbers, next to the categorical unit_id."""
     n = len(T["P"])
-    return [(c, _u(np.broadcast_to(S[c].to_numpy(np.float32)[None, :], (n, len(UNITS)))))
+    return [("us_" + c, _u(np.broadcast_to(S[c].to_numpy(np.float32)[None, :], (n, len(UNITS)))))
             for c in ("p_min", "p_max", "start_cost", "n_units_plant", "unit_order", "plant_q_max")]
 
 
