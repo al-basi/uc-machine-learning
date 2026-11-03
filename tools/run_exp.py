@@ -196,11 +196,12 @@ def main():
     ap.add_argument("--holdout", action="store_true")
     ap.add_argument("--no-full", action="store_true")
     ap.add_argument("--seeds", type=int, nargs="*")
-    ap.add_argument("--shuffle-labels", choices=["case", "cell"],
+    ap.add_argument("--shuffle-labels", choices=["case", "cell", "all"],
                     help="leakage audit (1 seed, no holdout/full fit). Labels are permuted within each calendar year, "
                          "so no validation-year labels move into training. case: whole 14x168 blocks move between "
                          "cases (unit/hour structure kept, expect about the unit x hour prior); cell: every cell is "
-                         "permuted within its year (expect about 0.5)")
+                         "permuted within its year (expect about 0.5, above it when features recognise years with a high ON rate); "
+                         "all: every cell is permuted over all years, which removes the ON rate per year as well")
     ap.add_argument("--holdout-only", action="store_true",
                     help="skip CV; train on dev, score the 2022 holdout and add it to metrics.json")
     ap.add_argument("--after-cv", action="store_true",
@@ -251,8 +252,8 @@ def main():
     if a.shuffle_labels:
         rng = np.random.default_rng(12345)
         yr = pd.DatetimeIndex(D["train_cases"]["starttime"]).year.to_numpy()
-        Ys = Y.copy()
-        for y_ in np.unique(yr):
+        Ys = rng.permutation(Y.reshape(-1)).reshape(Y.shape) if a.shuffle_labels == "all" else Y.copy()
+        for y_ in (np.unique(yr) if a.shuffle_labels != "all" else []):
             idx = np.flatnonzero(yr == y_)
             if a.shuffle_labels == "case":
                 Ys[idx] = Y[rng.permutation(idx)]

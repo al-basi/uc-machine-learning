@@ -1,0 +1,31 @@
+exp_id: E0246
+parent_id: E0235
+hypothesis: E0235 with every plant in the LP and MILP features for both members, and the price statistics for the plain model.
+  Dev +0.00021 (3 of 3 years), holdout +0.00005 on the fold predictions.
+change: plain logit average of E0242 + E0241
+model_family: blend
+uses_future_volume: false
+members:
+- E0242
+- E0241
+use_plain_average: true
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpqn
+  - xplant
+  - extra
+model:
+  type: blend
