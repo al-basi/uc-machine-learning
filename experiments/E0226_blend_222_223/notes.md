@@ -5,6 +5,4 @@ Dev 0.99367, holdout 0.99320, public 0.99602. Same recipe as E0221 and E0224 (pl
 
 The MILP cache takes 2485 s on 40 cores, about 7 h on 4 cores, so the whole notebook should take about 9 h. To verify.
 
-Shuffle audit (cell, one seed, the same permutation for all): E0222 0.521 (2019 0.581, 2020 0.496, 2021 0.487), E0223 0.476 (0.459,
-0.452, 0.516). The means are near 0.5. The 2019 fold of the plain model stays at 0.57-0.58 across E0213, E0219 and E0222 with this
-one permutation; other permutations were not run for the trees.
+Verified on IDUN (4 cpu, 32 GB, network blocked): 286 min, 15.75 GB, Spearman 0.99939 against the reference, mean absolute difference 0.0030, 0.08 % of the cells differ by more than 0.1. Public of the notebook output 0.99599 (reference 0.99602). The difference comes from the wall clock limit of the MILP (60 s per case), so it depends on the machine. The estimate of 9 h above was too high: 40 parallel solves on one node are slower per core than 4.

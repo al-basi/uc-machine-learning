@@ -1211,8 +1211,9 @@ LGBM_PARAMS_MILP = physics(LGBM_PARAMS, '''"price_shape", "lpm"]''', '''"price_s
 
 MODELS_MILP = physics(MODELS_TREES, "the same 193 features", "the same 198 features")
 
-RUN_MILP = """CPU only. On 4 cores and 32 GB RAM it takes about RUNTIME_MILP and uses at most RAM_MILP GB of
-memory. Most of that time is the MILP (section 3)."""
+RUN_MILP = """CPU only. On 4 cores and 32 GB RAM it takes about RUNTIME_MILP and uses at most 16 GB of memory. Most of that
+time is the MILP (section 3). The MILP has a time limit per case, so another machine can get slightly different schedules
+in the hardest cases and slightly different predictions (Spearman SPEARMAN_MILP between two of our runs)."""
 
 SECTION3_LP = """
 ## 3. LP model of the river system
@@ -1341,12 +1342,14 @@ FEATURE_MILPQ_MD = FEATURE_MILP_MD.replace("lpl", "lpt").replace("milpl", "milpq
 
 # Models tried on the way to a hand-in, written next to their experiment; the hand-in notebooks are not touched
 CANDIDATES = {
-    "E0224": dict(k=1, out="experiments/E0224_blend_219_220/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
-                  models_md=MODELS_MILP, cv="0.9932", holdout="0.9929", public="0.9957", run_md=RUN_MILP,
+    "E0224": dict(k=2, out="experiments/E0224_blend_219_220/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
+                  models_md=MODELS_MILP, cv="0.9932", holdout="0.9929", public="0.9956",
+                  run_md=RUN_MILP.replace("RUNTIME_MILP", "3.5 hours").replace("SPEARMAN_MILP", "0.9995"),
                   params=LGBM_PARAMS_MILP, nn=False, milp=True, lp_code=LP_MILP, features=FEATURES_MILP,
                   section3=SECTION3_MILP, feature_md=FEATURE_MILP_MD),
     "E0226": dict(k=1, out="experiments/E0226_blend_222_223/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
-                  models_md=MODELS_MILP, cv="0.9937", holdout="0.9932", public="0.9960", run_md=RUN_MILP,
+                  models_md=MODELS_MILP, cv="0.9937", holdout="0.9932", public="0.9960",
+                  run_md=RUN_MILP.replace("RUNTIME_MILP", "5 hours").replace("SPEARMAN_MILP", "0.9994"),
                   params=LGBM_PARAMS_MILPQ, nn=False, milp=True, lp_code=LP_MILPQ, features=FEATURES_MILPQ,
                   section3=SECTION3_MILPQ, feature_md=FEATURE_MILPQ_MD),
 }
