@@ -27,3 +27,5 @@ seeds 1-3 queued to see the spread).
 Notebook: Short_notebook_2 verified on IDUN (NVIDIA A100-PCIE-40GB, 4 cpu / 32 GB, network blocked): 114.4 min, peak
 15.8 GB, Spearman 0.99998 vs the reference (mean abs diff 0.0012, NN on GPU is not bit-reproducible).
 Kaggle public: 0.99315 (submitted file: the notebook output, artifacts/submission_from_notebook.csv).
+
+Shuffle audit with independent permutations (cell_all, 2021, p1-p6): 0.424, 0.458, 0.583, 0.506, 0.443, 0.373, mean about 0.47. The earlier high values (0.61, 0.58, 0.62, 0.69) came from one shared permutation. Passes.

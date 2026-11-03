@@ -21,13 +21,15 @@ CANDIDATES = [
     dict(exp="E0210", what="0.9 x E0147 + 0.1 x unit NN E0203 (3 seeds)", notebook="none (NN about 24 h on CPU)", run=""),
     dict(exp="E0210b", what="0.8 x E0147 + 0.2 x unit NN E0203 (3 seeds)", notebook="none", run=""),
     dict(exp="E0211", what="0.9 x E0147 + 0.1 x unit NN E0202 (2 seeds)", notebook="CPU version (reserve)",
-         run="IDUN 4 cpu / 32 GB: verification running (about 8.5 h expected)"),
+         run="IDUN 4 cpu / 32 GB: 493 min, 15.7 GB, Spearman 0.99966 vs the reference"),
     dict(exp="E0212", what="0.9 x E0147 + 0.1 x unit NN E0204 (1 seed)", notebook="Short_notebook_2 (NN on GPU)",
          run="IDUN A100 + 4 cpu / 32 GB: 114 min, 15.8 GB"),
     dict(exp="E0221", what="LightGBM + two-stage LightGBM with the LP that prices dumped water (E0213 + E0214)",
          notebook="not yet", run="not verified yet"),
     dict(exp="E0224", what="E0221 with head losses per started unit in LP and MILP, MILP schedule as features (E0219 + E0220)",
-         notebook="not yet", run="not verified yet"),
+         notebook="experiments/E0224_blend_219_220/Short_notebook.ipynb", run="IDUN 4 cpu / 32 GB: verification running"),
+    dict(exp="E0226", what="E0224 with convex PQ curves and the feeding tunnel in the MILP, tunnel loss in the LP (E0222 + E0223)",
+         notebook="experiments/E0226_blend_222_223/Short_notebook.ipynb", run="IDUN 4 cpu / 32 GB: verification running"),
 ]
 # dev years / holdout of blends without metrics.json (from experiments/E0210_blend_147_nn203/notes.md)
 MANUAL = {"E0210": dict(y2019=0.99039, y2020=0.98584, y2021=0.99027, dev=0.98883, holdout=0.99025),

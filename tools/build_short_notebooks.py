@@ -1257,11 +1257,98 @@ FEATURE_LP_MD = "- `lpm`: the LP effective margin from section 3, and econ featu
 FEATURE_MILP_MD = """- `lpl`: the LP effective margin from section 3, and econ features over it
 - `milpl`: the MILP schedule from section 3: on / off, power, share of the plant's units on, weekly on fraction"""
 
+# E0226: the MILP also has convex PQ curves, and the tunnel into Vaamarvatn counts as head loss of Vinje
+LP_MILPQ = LP_MILP
+LP_MILPQ = physics(LP_MILPQ, """START_SEQ = {"Tokke": ["Tokke_G1", "Tokke_G3", "Tokke_G4", "Tokke_G2"], "Vinje": ["Vinje_G1", "Vinje_G2", "Vinje_G3"]}
+""", """START_SEQ = {"Tokke": ["Tokke_G1", "Tokke_G3", "Tokke_G4", "Tokke_G2"], "Vinje": ["Vinje_G1", "Vinje_G2", "Vinje_G3"]}
+FEED_TUNNEL = {"Vinje": "Totak_Vaamarvatn"}      # tunnel that carries the plant's discharge into its small intake
+""")
+LP_MILPQ = physics(LP_MILPQ, """            pens = [float(x) for x in self.plant[p].get("penstock_loss", [0])]
+""", """            pens = [float(x) for x in self.plant[p].get("penstock_loss", [0])]
+            if p in FEED_TUNNEL:
+                main += float(self.tun[FEED_TUNNEL[p]]["loss_factor"])
+""")
+LP_MILPQ = physics(LP_MILPQ, """    def water_potential(self, ep, wv_end):
+""", """    def pq_segments(self, g, c):
+        \"\"\"Convex PQ curve of unit g at conversion c (MW per m3/s at the best point, so net head = c / (9.81e-3 x eta)):
+        (pmin, qmin, pbest, qbest, pmax, qmax) from the turbine curve at that head and the generator curve.\"\"\"
+        gd = self.gen[g]
+        ge = gd["gen_eff_curve"]
+        eta_g = max(ge["y"]) / 100
+        cur0 = gd["turb_eff_curves"]
+        net = c / (9.81e-3 * max(cur0[0]["y"]) / 100 * eta_g)
+        cur = min(cur0, key=lambda cc: abs(cc["ref"] - net))
+        net = c / (9.81e-3 * max(cur["y"]) / 100 * eta_g)
+        x, y = np.asarray(cur["x"], float), np.asarray(cur["y"], float)
+
+        def power(q):
+            pt = 9.81e-3 * net * float(np.interp(q, x, y)) / 100 * q
+            return pt * float(np.interp(pt, ge["x"], ge["y"])) / 100
+
+        qb = float(x[int(np.argmax(y))])
+        return power(float(x[0])), float(x[0]), power(qb), qb, power(float(x[-1])), float(x[-1])
+
+    def water_potential(self, ep, wv_end):
+""")
+LP_MILPQ = physics(LP_MILPQ, """    each unit as a fraction of its maximum (14, 168). With lp=False the MILP: returns the unit states and the power
+    fractions.\"\"\"
+""", """    each unit as a fraction of its maximum (14, 168). With lp=False the MILP: returns the unit states and the power
+    fractions. In the MILP the discharge of a unit follows its convex PQ curve: water at the minimum load, then two slopes
+    to the best point and to full load, and the water value is charged on the discharge.\"\"\"
+    pq = not lp
+""")
+LP_MILPQ = physics(LP_MILPQ, """                    ("over", R), ("under", R), ("mf", len(MINF_COLS)), ("mv", len(MINV_COLS))):
+""", """                    ("over", R), ("under", R), ("mf", len(MINF_COLS)), ("mv", len(MINV_COLS)),
+                    ("s1", G if pq else 0), ("s2", G if pq else 0)):
+""")
+LP_MILPQ = physics(LP_MILPQ, """    wv_ratio = {g: ep[plant_of(g)] * M3S_H / cg[g] for g in UNITS}   # an MWh of a later unit costs more water
+""", """    wv_ratio = {g: ep[plant_of(g)] * M3S_H / cg[g] for g in UNITS}   # an MWh of a later unit costs more water
+    pq_seg = {g: system.pq_segments(g, cg[g]) for g in UNITS} if pq else {}
+""")
+LP_MILPQ = physics(LP_MILPQ, """            add([(ix("p", j, h), 1), (ix("u", j, h), -pmin)], 0, np.inf)
+""", """            add([(ix("p", j, h), 1), (ix("u", j, h), -pmin)], 0, np.inf)
+            if pq:
+                p0, q0, p1, q1, p2, q2 = pq_seg[g]
+                charge = float(wv_end[RES.index(INTAKE[plant_of(g)])]) * ep[plant_of(g)] * M3S_H       # EUR per m3/s x h
+                c[ix("p", j, h)] = -P[h]
+                c[ix("u", j, h)] += charge * q0
+                c[ix("s1", j, h)] = charge * (q1 - q0) / (p1 - p0)
+                c[ix("s2", j, h)] = charge * (q2 - q1) / (p2 - p1)
+                add([(ix("p", j, h), 1), (ix("u", j, h), -p0), (ix("s1", j, h), -1), (ix("s2", j, h), -1)], 0, 0)
+                add([(ix("s1", j, h), 1), (ix("u", j, h), -(p1 - p0))], -np.inf, 0)
+                add([(ix("s2", j, h), 1), (ix("u", j, h), -(p2 - p1))], -np.inf, 0)
+""")
+LP_MILPQ = physics(LP_MILPQ, """        return [(ix("p", gi[g], h), 1.0 / cg[g]) for g in UNITS if plant_of(g) == p]
+""", """        if pq:
+            out = []
+            for g in UNITS:
+                if plant_of(g) == p:
+                    p0, q0, p1, q1, p2, q2 = pq_seg[g]
+                    out += [(ix("u", gi[g], h), q0), (ix("s1", gi[g], h), (q1 - q0) / (p1 - p0)),
+                            (ix("s2", gi[g], h), (q2 - q1) / (p2 - p1))]
+            return out
+        return [(ix("p", gi[g], h), 1.0 / cg[g]) for g in UNITS if plant_of(g) == p]
+""")
+
+FEATURES_MILPQ = FEATURES_MILP.replace("lpl", "lpt").replace("milpl", "milpq").replace("milpt", "milpq")
+LGBM_PARAMS_MILPQ = physics(LGBM_PARAMS, '''"price_shape", "lpm"]''', '''"price_shape", "lpt", "milpq"]''')
+
+SECTION3_MILPQ = physics(SECTION3_MILP, """The MILP has on / off decisions, so it knows the start costs, and gives a schedule for the week.
+""", """The MILP has on / off decisions, so it knows the start costs, and gives a schedule for the week. In the MILP the water a
+unit uses also follows its efficiency curve: water at the minimum load, then two slopes to the best point and to full load.
+""")
+FEATURE_MILPQ_MD = FEATURE_MILP_MD.replace("lpl", "lpt").replace("milpl", "milpq").replace("milpt", "milpq")
+
 # Models tried on the way to a hand-in, written next to their experiment; the hand-in notebooks are not touched
 CANDIDATES = {
     "E0224": dict(k=1, out="experiments/E0224_blend_219_220/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
                   models_md=MODELS_MILP, cv="0.9932", holdout="0.9929", public="0.9957", run_md=RUN_MILP,
-                  params=LGBM_PARAMS_MILP, nn=False, milp=True),
+                  params=LGBM_PARAMS_MILP, nn=False, milp=True, lp_code=LP_MILP, features=FEATURES_MILP,
+                  section3=SECTION3_MILP, feature_md=FEATURE_MILP_MD),
+    "E0226": dict(k=1, out="experiments/E0226_blend_222_223/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
+                  models_md=MODELS_MILP, cv="0.9937", holdout="0.9932", public="0.9960", run_md=RUN_MILP,
+                  params=LGBM_PARAMS_MILPQ, nn=False, milp=True, lp_code=LP_MILPQ, features=FEATURES_MILPQ,
+                  section3=SECTION3_MILPQ, feature_md=FEATURE_MILPQ_MD),
 }
 
 
@@ -1301,8 +1388,8 @@ the inputs of every case into arrays.
     code(DATA)
     code(RUN)
 
-    md(SECTION3_MILP if spec.get("milp") else SECTION3_LP)
-    code(LP_MILP if spec.get("milp") else LP)
+    md(spec.get("section3", SECTION3_LP))
+    code(spec.get("lp_code", LP))
     code(RUN_LP_MILP if spec.get("milp") else RUN_LP)
 
     md("""
@@ -1318,8 +1405,8 @@ One row per (case, unit, hour). The features come in groups (`FEATURE_GROUPS` in
 - `mix`, `mix_econ`, `sys`, `sys_econ`, `sys_econ_hv`: margins over thresholds that mix two water values
 - `vol_all`, `inflow_all`, `price_shape`: start storage, weekly inflow, shape of the price curve
 FEATURE_MD
-""".replace("FEATURE_MD", FEATURE_MILP_MD if spec.get("milp") else FEATURE_LP_MD))
-    code(FEATURES_MILP if spec.get("milp") else FEATURES)
+""".replace("FEATURE_MD", spec.get("feature_md", FEATURE_LP_MD)))
+    code(spec.get("features", FEATURES))
     code(RUN_FEATURES)
 
     md("""

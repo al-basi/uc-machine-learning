@@ -14,3 +14,5 @@ E0211 (seeds 0 and 1): 2019 0.99032 (+0.00010), 2020 0.98570 (+0.00082), 2021 0.
 
 artifacts/submission_gpu_reference.csv: same blend with the 3-seed GPU full fit of E0202, only used as the reference of
 the notebook reproduction test (the notebook trains the NN on CPU with 2 seeds, so the NN part differs slightly).
+
+Verified on IDUN (4 cpu, 32 GB, no network): 493 min, 15.7 GB, Spearman 0.99966 against the reference.
