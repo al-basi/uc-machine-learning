@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import numpy as np
 
-from src.data import load_data
+
 from src.features import lp_variant, unit_static
 
 tag = sys.argv[1]
