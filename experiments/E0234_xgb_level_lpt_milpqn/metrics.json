@@ -269,5 +269,8 @@
  ],
  "hardware": "IDUN idun-03-15 | 4 cpus | job 25894955 | 4 parallel fold jobs",
  "git_commit": "e2d8890",
- "date": "2026-11-03 12:07"
+ "date": "2026-11-03 12:18",
+ "holdout_runtime_min": 38.96083401441574,
+ "holdout_git_commit": "389b1ea",
+ "holdout_hardware": "IDUN idun-03-15 | 4 cpus | job 25895833"
 }
