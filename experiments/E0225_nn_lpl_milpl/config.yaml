@@ -1,0 +1,38 @@
+exp_id: E0225
+parent_id: E0204
+hypothesis: The unit NN sees the hours and units of a case together, so on the better physics features it should add more
+  diversity to the E0224 trees than E0204 added to E0147.
+change: E0204 with lpl and milpl instead of lpm
+model_family: unitnn
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpl
+  - milpl
+model:
+  type: unitnn
+  lr: 0.0005
+  epochs: 60
+  batch_size: 8
+  weight_decay: 0.0001
+  net:
+    width: 256
+    gru: 256
+    layers: 2
+    dropout: 0.2
+seeds:
+- 0
+- 1
+- 2
