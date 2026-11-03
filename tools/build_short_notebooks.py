@@ -1404,8 +1404,91 @@ TRAIN_ONE = physics(TRAIN, """    L = L + 0.5 * logit(train_and_predict(cfg))   
 """, """    L = L + logit(train_and_predict(cfg)) / len(MODELS)
 """)
 
+# E0246: the LP and MILP result of every plant on every row for both models, price statistics for the plain model only
+FEATURES_ALLPLANTS = physics(FEATURES_MILPQ, '''    S["in_max_vol"] = [res[INTAKE[plant_of(u)]]["max_vol"] for u in UNITS]
+''', '''    S["in_max_vol"] = [res[INTAKE[plant_of(u)]]["max_vol"] for u in UNITS]
+    S["plant"] = [plant_of(u) for u in UNITS]
+    # rank of the unit inside its plant (Tokke G1 G3 G4 G2 and Vinje G1 G2 G3 start in this order)
+    order = {"Tokke_G1": 0, "Tokke_G3": 1, "Tokke_G4": 2, "Tokke_G2": 3, "Vinje_G1": 0, "Vinje_G2": 1, "Vinje_G3": 2}
+    S["unit_order"] = [order.get(u, 0) for u in UNITS]
+    # maximum discharge (m3/s): last point of the unit's turbine efficiency curves, and the plant total
+    S["q_max"] = [max(c["x"][-1] for c in gen[u]["turb_eff_curves"]) for u in UNITS]
+    S["plant_q_max"] = S.groupby("plant")["q_max"].transform("sum")
+''')
+FEATURES_ALLPLANTS = physics(FEATURES_ALLPLANTS, '''GROUPS = {"base": g_base,''', '''def g_xplant(T, S):
+    """What the LP and the MILP do in every plant, the same for all rows of a case hour: LP share of the plant power and
+    MILP share of its units on at the hour, the same two as weekly means, and the LP margin of the first unit of the plant."""
+    u = np.nan_to_num(T["MILPU"], nan=0.0)
+    m, pf = T["LPM"], T["LPPF"]
+    pmax = S["p_max"].to_numpy(np.float32)
+    plant, order = S["plant"].to_numpy(), S["unit_order"].to_numpy()
+    out = []
+    for p in S["plant"].unique():
+        idx = np.flatnonzero(plant == p)
+        lp = (pf[:, idx] * pmax[idx][None, :, None]).sum(1) / pmax[idx].sum()
+        mi = u[:, idx].mean(1)
+        name = p.replace(" ", "_")
+        out += [(f"xp_lp_{name}", _h(lp)), (f"xp_milp_{name}", _h(mi)), (f"xp_lpw_{name}", _c(lp.mean(1))),
+                (f"xp_milpw_{name}", _c(mi.mean(1))), (f"xp_m_{name}", _h(m[:, idx[np.argmin(order[idx])]]))]
+    return out
+
+
+def g_extra(T, S):
+    """Price statistics of the week, the price before the case, head and run-of-river share of the unit."""
+    P = T["P"]
+    n = len(P)
+    hours = np.arange(1, H + 1)
+    start = pd.DatetimeIndex(T["start"])
+    past = raw["price"].rolling(14 * 24, min_periods=24).mean().reindex(start - pd.Timedelta(hours=1)).to_numpy(np.float32)
+    q = np.quantile(P, [0.1, 0.25, 0.5, 0.75, 0.9], axis=1)
+    day = P.reshape(n, 7, 24)
+    m = raw["topology"]["model"]
+    V0 = T["VOL"][:, 0]
+    head = np.stack([np.interp(V0[:, RES.index(INTAKE[plant_of(u)])], m["reservoir"][INTAKE[plant_of(u)]]["vol_head"]["x"],
+                               m["reservoir"][INTAKE[plant_of(u)]]["vol_head"]["y"]) - float(m["plant"][plant_of(u)]["outlet_line"])
+                     for u in UNITS], 1).astype(np.float32)
+    in_idx = S["in_idx"].to_numpy()
+    inf = T["INF"][:, :, [INFLOW_COLS.index(RES[i]) for i in in_idx]].mean(1)
+    out = [("p_cummean", _h(np.cumsum(P, 1) / hours[None, :])),
+           ("p_restmean", _h(np.cumsum(P[:, ::-1], 1)[:, ::-1] / hours[::-1][None, :])),
+           ("p_min", _c(P.min(1))), ("p_max", _c(P.max(1))), ("p_cv", _c(P.std(1) / (np.abs(P.mean(1)) + 1))),
+           ("p_dayamp", _c((day.max(-1) - day.min(-1)).mean(1))), ("p_past14", _c(past)), ("p_vs_past", _c(P.mean(1) - past)),
+           ("head", _u(head)), ("p_x_head", _h(P) * _u(head) / 100),
+           ("ror", _u(inf / S["plant_q_max"].to_numpy(np.float32)[None, :])), ("inf_tot", _c(T["INF"].sum(2).mean(1)))]
+    return out + [(f"p_q{int(a * 100)}", _c(q[k])) for k, a in enumerate((0.1, 0.25, 0.5, 0.75, 0.9))]
+
+
+GROUPS = {"base": g_base,''')
+FEATURES_ALLPLANTS = physics(FEATURES_ALLPLANTS, '''"milpq": g_milpq}''', '''"milpq": g_milpq, "xplant": g_xplant, "extra": g_extra}''')
+LGBM_PARAMS_ALLPLANTS = physics(LGBM_PARAMS_MILPQN, '''"lpt", "milpq"]''', '''"lpt", "milpq", "xplant", "extra"]''')
+LGBM_PARAMS_ALLPLANTS = physics(LGBM_PARAMS_ALLPLANTS, '''{"name": "two-stage LightGBM", "type": "level", "level_base": "lgbm", "num_boost_round": 900,
+     "categorical": ["unit_id"], "params": LGBM_PARAMS},''', '''{"name": "two-stage LightGBM", "type": "level", "level_base": "lgbm", "num_boost_round": 900,
+     "categorical": ["unit_id"], "params": LGBM_PARAMS, "skip_last": 17},    # without the 17 features of "extra"''')
+TRAIN_ALLPLANTS = physics(TRAIN, """    model = make_model(cfg, names)
+    ds = model.dataset(X_train, y_train)
+""", """    k = len(names) - cfg.get("skip_last", 0)         # the groups are in order, so a model can leave out the last columns
+    model = make_model(cfg, names[:k])
+    ds = model.dataset(X_train[:, :k], y_train)
+""")
+TRAIN_ALLPLANTS = physics(TRAIN_ALLPLANTS, """model.predict(m, X_test)""", """model.predict(m, X_test[:, :k])""")
+MODELS_ALLPLANTS = """The prediction is the average (in logit space) of two models:
+
+1. LightGBM on one row per (case, unit, hour), on 260 features.
+2. A two-stage model on 243 of these features, all except the group `extra`. Stage 1 (LightGBM) predicts the share of
+   hours each unit is ON in the week. Stage 2 (LightGBM) is the hourly model with the 14 weekly predictions of the case
+   added as features."""
+FEATURE_ALLPLANTS_MD = FEATURE_MILPQ_MD + """
+- `xplant`: what the LP and the MILP do in each of the 9 plants, the same on every row of a case hour
+- `extra`: price statistics of the week and the 14 days before the case, head and run-of-river share of the unit"""
+
 # Models tried on the way to a hand-in, written next to their experiment; the hand-in notebooks are not touched
 CANDIDATES = {
+    "E0246": dict(k=1, out="experiments/E0246_blend_242_241/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
+                  models_md=MODELS_ALLPLANTS, cv="0.9939", holdout="0.9932", public="0.9961",
+                  run_md=RUN_MILPN.replace("RUNTIME_MILP", "RUNTIME_E0246").replace("16 GB", "MEMORY_E0246").replace("REPEATED", ""),
+                  params=LGBM_PARAMS_ALLPLANTS, nn=False, milp=True, lp_code=LP_MILPQN, features=FEATURES_ALLPLANTS,
+                  section3=SECTION3_MILPQ, feature_md=FEATURE_ALLPLANTS_MD, model_code=LGBM_CLASS + LEVEL_CLASS_DET,
+                  train=TRAIN_ALLPLANTS),
     "E0224": dict(k=2, out="experiments/E0224_blend_219_220/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
                   models_md=MODELS_MILP, cv="0.9932", holdout="0.9929", public="0.9956",
                   run_md=RUN_MILP.replace("RUNTIME_MILP", "3.5 hours").replace("SPEARMAN_MILP", "0.9995"),
