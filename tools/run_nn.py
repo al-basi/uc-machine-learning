@@ -41,6 +41,8 @@ def main():
                     help="skip CV: train on all training cases and write the test predictions only")
     ap.add_argument("--fold", type=int, choices=[2019, 2020, 2021, 2022],
                     help="run one CV fold (2022 = holdout) as its own job; combine with run_exp.py --merge")
+    ap.add_argument("--forward", action="store_true",
+                    help="with --fold: train only on the years before the fold; writes fwd_<year>.json and artifacts/fwd_<year>.npz")
     ap.add_argument("--shuffle-labels", choices=["cell", "cell_all"],
                     help="with --fold: leakage audit (1 seed), scoring uses the true labels. cell: training labels are "
                          "permuted cell by cell within each calendar year (each year keeps its ON rate, which a model "
@@ -79,6 +81,9 @@ def main():
     dev_idx, hold_idx, folds = make_folds(D["train_cases"]["starttime"])
     if a.screen:
         folds = [f for f in folds if f[2] == 2021]
+    if a.forward:
+        yrs = pd.DatetimeIndex(D["train_cases"]["starttime"]).year.to_numpy()
+        folds = [(tr[yrs[tr] < y], va, y) for tr, va, y in folds]
     log = lambda s: print(s, flush=True)  # noqa: E731
     if a.fold:
         tr, va = (dev_idx, hold_idx) if a.fold == 2022 else next((f[0], f[1]) for f in folds if f[2] == a.fold)
@@ -103,8 +108,9 @@ def main():
         if a.shuffle_labels:
             (exp_dir / f"fold_{a.fold}_shuffle_{a.shuffle_labels}_p{a.shuffle_seed}.json").write_text(json.dumps(out, indent=1, default=str))
             return
-        np.savez_compressed(art / f"fold_{a.fold}.npz", va=va, pred=np.stack(preds))
-        (exp_dir / f"fold_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))
+        tag = "fwd" if a.forward else "fold"
+        np.savez_compressed(art / f"{tag}_{a.fold}.npz", va=va, pred=np.stack(preds))
+        (exp_dir / f"{tag}_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))
         return
     if a.full_only:
         cols = D["sample_cols"][1:]
