@@ -239,7 +239,7 @@ def _river_cost(rv):
 
 
 def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=False, fix_u=None, wv_scale=1.0,
-               dump="free", loss=False, pq=False):
+               dump="free", loss=False, pq=False, sc_scale=1.0):
     """MILP for case i of the tensors T. Returns (u (14, H), pfrac (14, H), status). With lp=True the LP relaxation is
     solved instead and the first array is the effective margin of each unit (EUR/MWh): price - intake water value -
     (shadow value of water in the intake - in the outlet) per MWh, from the duals of the reservoir balances; it is the
@@ -251,7 +251,7 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
     loss=True the conversions include head losses (System.conversions) and an MWh of a later unit costs more water, so
     its share of the intake water value rises by the plant's best conversion over its own. With pq=True the discharge of
     a unit follows its convex PQ curve instead of p / c_g: water at the minimum load, then two slopes to the best point
-    and to full load, and the water value is charged on the discharge."""
+    and to full load, and the water value is charged on the discharge. sc_scale multiplies the start and stop costs."""
     from scipy.optimize import milp, LinearConstraint, Bounds
     from scipy.sparse import coo_matrix
 
@@ -325,8 +325,8 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
             ub[ix("su", j, h)] = 1
             ub[ix("sd", j, h)] = 1
             c[ix("p", j, h)] = -P[h] + (float(wv_end[RES.index(INTAKE[plant_of(g)])]) * wv_ratio[g] if value == "production" else 0.0)
-            c[ix("su", j, h)] = gd["startcost_const"]
-            c[ix("sd", j, h)] = gd.get("stopcost_const", 0)
+            c[ix("su", j, h)] = gd["startcost_const"] * sc_scale
+            c[ix("sd", j, h)] = gd.get("stopcost_const", 0) * sc_scale
             add([(ix("p", j, h), 1), (ix("u", j, h), -pmax)], -np.inf, 0)
             add([(ix("p", j, h), 1), (ix("u", j, h), -pmin)], 0, np.inf)
             if pq:
@@ -477,14 +477,14 @@ def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G, wv_rat
 
 
 def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1, lp=False, shadows=False,
-                fix_u=None, wv_scale=1.0, dump="free", loss=False, pq=False):
+                fix_u=None, wv_scale=1.0, dump="free", loss=False, pq=False, sc_scale=1.0):
     """Solve cases idx in parallel processes. Returns u (n, 14, H), pfrac (n, 14, H), status (n,) (with lp=True the
     first array is the effective margin, see solve_case)."""
     from joblib import Parallel, delayed
 
     def run(chunk):
         s = System(topo)
-        return [solve_case(s, T, i, value, time_limit, gap, lp, None if fix_u is None else fix_u[i], wv_scale, dump, loss, pq)
+        return [solve_case(s, T, i, value, time_limit, gap, lp, None if fix_u is None else fix_u[i], wv_scale, dump, loss, pq, sc_scale)
                 for i in chunk]
 
     chunks = np.array_split(np.asarray(idx), max(1, min(len(idx), 64)))

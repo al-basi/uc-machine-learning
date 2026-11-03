@@ -13,7 +13,7 @@ import pandas as pd
 
 from src.data import UNITS, RES, INFLOW_COLS, MINF_COLS, MINV_COLS, H, INTAKE, OUTLET, plant_of
 
-FUTURE_VOLUME_GROUPS = {"volume_future"}
+FUTURE_VOLUME_GROUPS = {"volume_future", "rel_wk"}
 MAX_VOL = {}  # filled by unit_static from the topology
 TOPO = {}     # the topology itself (for the MILP group), filled by unit_static
 
@@ -490,7 +490,8 @@ def g_lpm(T, S):
 FULL_CACHE_MIN = 3000      # only a run over all cases writes a variant cache (not the small what-if runs of tools/interpret.py)
 
 # LP objective variants: group name -> arguments of solve_cases. Each gets its own cache and the same features as lpm.
-LP_VARIANTS = {"lpv": dict(dump="value"), "lpl": dict(dump="value", loss=True), "lpt": dict(dump="value", loss="tunnel")}
+LP_VARIANTS = {"lpv": dict(dump="value"), "lpl": dict(dump="value", loss=True), "lpt": dict(dump="value", loss="tunnel"),
+               "lpt4": dict(dump="value", loss="tunnel", sc_scale=4.0)}
 
 
 def lp_variant(T, tag):
@@ -820,7 +821,102 @@ def g_hl(T, S):
     return out + _econ_from_margin(P, m_hl, S, "hl")
 
 
-GROUPS = {**{t: _g_lp_variant(t) for t in LP_VARIANTS}, **{t: _g_milp_variant(t) for t in MILP_VARIANTS}, "lpmwk": g_lpmwk, "pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+def _signed_dist(A):
+    """A: bool (R, H). Hours to the nearest change of state, positive while on and negative while off; H if it never changes."""
+    R = A.shape[0]
+    change = A[:, 1:] != A[:, :-1]
+    back, fwd = np.full((R, H), H, np.int32), np.full((R, H), H, np.int32)
+    for t in range(1, H):
+        back[:, t] = np.where(change[:, t - 1], 1, np.minimum(back[:, t - 1] + 1, H))
+    for t in range(H - 2, -1, -1):
+        fwd[:, t] = np.where(change[:, t], 1, np.minimum(fwd[:, t + 1] + 1, H))
+    d = np.minimum(back, fwd)
+    return np.where(A, d, -d).astype(np.float32)
+
+
+def g_plan(T, S):
+    """Structure of the LP and MILP plans over the week: signed hours to the nearest switch of the MILP schedule, of the
+    LP on / off state (power fraction above 0.02) and of the centred 13 h mean of the LP margin; run lengths and number of
+    MILP starts; the rank of the LP margin in the week; and the LP power of the plant handed to the units in start order."""
+    u, _ = milp_variant(T, "milpqn")
+    m, pf = lp_variant(T, "lpt")
+    u = np.nan_to_num(u, nan=0.0)
+    n, U = m.shape[:2]
+    on, lp_on = u > 0.5, pf > 0.02
+    flat = lambda x: x.reshape(n * U, H)  # noqa: E731
+    back = lambda x: x.reshape(n, U, H)  # noqa: E731
+    run_u = _runs(flat(on), flat(u))[0]
+    run_lp = _runs(flat(lp_on), flat(pf))[0]
+    pmax = S["p_max"].to_numpy(np.float32)[None, :, None]
+    unit = np.zeros_like(pf)
+    plant, order = S["plant"].to_numpy(), S["unit_order"].to_numpy()
+    for p in np.unique(plant):
+        idx = np.flatnonzero(plant == p)
+        share = (pf[:, idx] * pmax[:, idx]).sum(1, keepdims=True) / pmax[:, idx].sum()
+        unit[:, idx] = np.clip(share * len(idx) - order[idx][None, :, None], 0, 1)
+    return [("plan_u_dist", back(_signed_dist(flat(on)))), ("plan_u_runlen", back(run_u)),
+            ("plan_u_starts", _u((u[:, :, 1:] > u[:, :, :-1]).sum(-1).astype(np.float32))),
+            ("plan_lp_on", lp_on.astype(np.float32)), ("plan_lp_dist", back(_signed_dist(flat(lp_on)))),
+            ("plan_lp_runlen", back(run_lp)), ("plan_m13_dist", back(_signed_dist(flat(_roll_sum(m, 13) > 0)))),
+            ("plan_m_rank", _rank_last(m)), ("plan_lp_unit", unit)]
+
+
+def g_xplant(T, S):
+    """What the LP and the MILP do in every plant, the same for all rows of a case hour: LP share of the plant power and
+    MILP share of its units on at the hour, the same two as weekly means, and the LP margin of the first unit of the plant."""
+    u, _ = milp_variant(T, "milpqn")
+    m, pf = lp_variant(T, "lpt")
+    u = np.nan_to_num(u, nan=0.0)
+    pmax = S["p_max"].to_numpy(np.float32)
+    plant, order = S["plant"].to_numpy(), S["unit_order"].to_numpy()
+    out = []
+    for p in S["plant"].unique():
+        idx = np.flatnonzero(plant == p)
+        lp = (pf[:, idx] * pmax[idx][None, :, None]).sum(1) / pmax[idx].sum()
+        mi = u[:, idx].mean(1)
+        name = p.replace(" ", "_")
+        out += [(f"xp_lp_{name}", _h(lp)), (f"xp_milp_{name}", _h(mi)), (f"xp_lpw_{name}", _c(lp.mean(1))),
+                (f"xp_milpw_{name}", _c(mi.mean(1))), (f"xp_m_{name}", _h(m[:, idx[np.argmin(order[idx])]]))]
+    return out
+
+
+def g_extra(T, S):
+    """Price statistics of the week, the price before the case, head and run-of-river share of the unit."""
+    P = T["P"]
+    n = len(P)
+    hours = np.arange(1, H + 1)
+    price = pd.read_csv("data/kernel/Historical_day_ahead_price_2015_2025.csv")
+    price["date"] = pd.to_datetime(price["date"], utc=True)
+    price = price.set_index("date").iloc[:, 0].resample("h").mean()
+    start = pd.DatetimeIndex(T["start"])
+    past = price.rolling(14 * 24, min_periods=24).mean().reindex(start - pd.Timedelta(hours=1)).to_numpy(np.float32)
+    q = np.quantile(P, [0.1, 0.25, 0.5, 0.75, 0.9], axis=1)
+    day = P.reshape(n, 7, 24)
+    m = TOPO["model"]
+    V0 = T["VOL"][:, 0]
+    head = np.stack([np.interp(V0[:, RES.index(INTAKE[plant_of(u)])], m["reservoir"][INTAKE[plant_of(u)]]["vol_head"]["x"],
+                               m["reservoir"][INTAKE[plant_of(u)]]["vol_head"]["y"]) - float(m["plant"][plant_of(u)]["outlet_line"])
+                     for u in UNITS], 1).astype(np.float32)
+    in_idx = S["in_idx"].to_numpy()
+    inf = T["INF"][:, :, [INFLOW_COLS.index(RES[i]) for i in in_idx]].mean(1)
+    out = [("p_cummean", _h(np.cumsum(P, 1) / hours[None, :])),
+           ("p_restmean", _h(np.cumsum(P[:, ::-1], 1)[:, ::-1] / hours[::-1][None, :])),
+           ("p_min", _c(P.min(1))), ("p_max", _c(P.max(1))), ("p_cv", _c(P.std(1) / (np.abs(P.mean(1)) + 1))),
+           ("p_dayamp", _c((day.max(-1) - day.min(-1)).mean(1))), ("p_past14", _c(past)), ("p_vs_past", _c(P.mean(1) - past)),
+           ("head", _u(head)), ("p_x_head", _h(P) * _u(head) / 100),
+           ("ror", _u(inf / S["plant_q_max"].to_numpy(np.float32)[None, :])), ("inf_tot", _c(T["INF"].sum(2).mean(1)))]
+    return out + [(f"p_q{int(a * 100)}", _c(q[k])) for k, a in enumerate((0.1, 0.25, 0.5, 0.75, 0.9))]
+
+
+def g_rel_wk(T, S):
+    """uses_future_volume = true. Net release over the week (Mm3) of every reservoir with storage records: start storage -
+    storage at d+7 + the inflow of the week."""
+    W = T["INF"].sum(1) * 3600 / 1e6
+    return [(f"rel_wk_{r}", _c(T["VOL"][:, 0, RES.index(r)] - T["VOL"][:, 7, RES.index(r)] + W[:, INFLOW_COLS.index(r)]))
+            for r in VOL_RES]
+
+
+GROUPS = {**{t: _g_lp_variant(t) for t in LP_VARIANTS}, **{t: _g_milp_variant(t) for t in MILP_VARIANTS}, "plan": g_plan, "xplant": g_xplant, "extra": g_extra, "rel_wk": g_rel_wk, "lpmwk": g_lpmwk, "pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 
