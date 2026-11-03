@@ -1,0 +1,31 @@
+exp_id: E0264
+parent_id: E0235
+hypothesis: The plain model with xplant and extra, and the two-stage model without them. Best holdout of the blends compared
+  for E0246 (dev 0.99384, holdout 0.99325).
+change: plain logit average of E0242 + E0233
+model_family: blend
+uses_future_volume: false
+members:
+- E0242
+- E0233
+use_plain_average: true
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpqn
+  - xplant
+  - extra
+model:
+  type: blend

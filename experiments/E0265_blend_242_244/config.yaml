@@ -1,0 +1,31 @@
+exp_id: E0265
+parent_id: E0235
+hypothesis: Both models with xplant and extra. Dev 0.99389 and the highest score on validation cases weighted to look like
+  2024 (0.99420), but E0244 alone dropped on the 2022 holdout.
+change: plain logit average of E0242 + E0244
+model_family: blend
+uses_future_volume: false
+members:
+- E0242
+- E0244
+use_plain_average: true
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpqn
+  - xplant
+  - extra
+model:
+  type: blend
