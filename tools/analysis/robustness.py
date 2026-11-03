@@ -115,6 +115,8 @@ for c in cands:
 # 2. pseudo years
 for tag in ("fold", "fwd"):
     ok = [c for c in cands if all(predict(c, tag, y)[0] is not None for y in YEARS)]
+    if len(ok) < 2:
+        continue
     sorted_ = {}
     case_w = {}
     for y in YEARS:
@@ -152,7 +154,8 @@ for tag in ("fold", "fwd"):
 T = D["T"]
 V0 = T["VOL"][:, 0]
 stats = np.column_stack([T["P"].mean(1), T["P"].std(1), T["P"].min(1), T["P"].max(1), np.log1p(np.maximum(T["P"].mean(1), 0)), T["INF"].sum(2).mean(1),
-                         V0, T["WV"][:, 7], T["WV"][:, 0] - T["WV"][:, 7], np.sin(2 * np.pi * start.dayofyear / 365.25), np.cos(2 * np.pi * start.dayofyear / 365.25)])
+                         V0, T["WV"][:, 7], T["WV"][:, 0] - T["WV"][:, 7], np.sin(2 * np.pi * start.dayofyear.to_numpy() / 365.25),
+                         np.cos(2 * np.pi * start.dayofyear.to_numpy() / 365.25)])
 stats = np.nan_to_num((stats - stats.mean(0)) / (stats.std(0) + 1e-6))
 pool = np.flatnonzero((start.year >= 2019) & (np.arange(len(start)) < n_tr))
 print("\n3. Validation cases weighted to look like a test year (normal folds)")
