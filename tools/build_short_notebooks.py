@@ -7,6 +7,7 @@ Both notebooks contain only the code their models use, copied from src/ (data.py
 features.py, models.py, nn.py) with the unused options removed. Run tools/verify_notebook.py on them to check that they still
 reproduce the submitted predictions.
 """
+import sys
 from pathlib import Path
 
 import nbformat as nbf
@@ -996,6 +997,274 @@ The neural network needs one GPU: install a CUDA build of PyTorch 2.14.1 (pytorc
 CUDA version). We ran it on IDUN on one NVIDIA A100 (PyTorch 2.14.1, CUDA 13.0, 4 CPU cores, 32 GB RAM): 115 minutes in
 total and at most 16 GB of memory, the network about 10 minutes of it. Without a GPU the notebook still runs, but the network then takes about 17 hours."""
 
+def physics(text, old, new):
+    assert text.count(old) == 1, old[:70]
+    return text.replace(old, new)
+
+
+# Candidate notebooks: the same system as a MILP and an LP, with dumped water priced and head losses per started unit
+LP_MILP = LP
+LP_MILP = physics(LP_MILP, """               ("Vinje_G1", "Vinje_G2"), ("Vinje_G2", "Vinje_G3")]
+""", """               ("Vinje_G1", "Vinje_G2"), ("Vinje_G2", "Vinje_G3")]
+START_SEQ = {"Tokke": ["Tokke_G1", "Tokke_G3", "Tokke_G4", "Tokke_G2"], "Vinje": ["Vinje_G1", "Vinje_G2", "Vinje_G3"]}
+""")
+LP_MILP = physics(LP_MILP, '''        """MW per m3/s for every unit: 9.81e-3 x head x best turbine efficiency x best generator efficiency, with the
+        head from the start levels of the intake and outlet (V0: reservoir -> storage in Mm3)."""
+        cg = {}
+''', '''        """MW per m3/s for every unit and MWh per Mm3 for every plant, from the start levels of the intake and outlet
+        (V0: reservoir -> storage in Mm3) and the best efficiencies. Units start in START_SEQ at their best discharge
+        and each gets the power it adds to the plant after the head losses of tunnel and penstocks, so a later unit
+        gets less out of the same water."""
+        cg, ep = {}, {}
+''')
+LP_MILP = physics(LP_MILP, """            head = max(h_in - h_out, 1.0)
+            for g in UNITS:
+                if plant_of(g) != p:
+                    continue
+                curves = self.gen[g]["turb_eff_curves"]
+                cur = min(curves, key=lambda c: abs(c["ref"] - head))
+                eta = max(cur["y"]) / 100 * max(self.gen[g]["gen_eff_curve"]["y"]) / 100
+                cg[g] = 9.81e-3 * head * eta
+        return cg
+""", """            head = max(h_in - h_out, 1.0)
+            main = float(self.plant[p].get("main_loss", [0])[0])       # YAML reads 6e-06 as text
+            pens = [float(x) for x in self.plant[p].get("penstock_loss", [0])]
+            started, Qp, before, best = [], {}, 0.0, 0.0
+            for g in START_SEQ.get(p, [g for g in UNITS if plant_of(g) == p]):
+                curves = self.gen[g]["turb_eff_curves"]
+                cur = min(curves, key=lambda c: abs(c["ref"] - head))
+                eta = max(cur["y"]) / 100 * max(self.gen[g]["gen_eff_curve"]["y"]) / 100
+                q = float(cur["x"][int(np.argmax(cur["y"]))])
+                pen = self.gen[g].get("penstock", 1) - 1
+                Qp[pen] = Qp.get(pen, 0.0) + q
+                started.append((pen, q, eta))
+                Q = sum(Qp.values())
+                now = sum(9.81e-3 * (head - main * Q ** 2 - pens[pj] * Qp[pj] ** 2) * ej * qj for pj, qj, ej in started)
+                cg[g] = (now - before) / q
+                before = now
+                best = max(best, cg[g])
+            ep[p] = best / M3S_H
+        return cg, ep
+
+    def water_potential(self, ep, wv_end):
+        \"\"\"EUR per Mm3 charged to water on its main route from an object to the sea when every plant passed costs its
+        own intake water value per MWh. Returns the value per reservoir and a function for any other object.\"\"\"
+        memo = {}
+
+        def fed_plant(r):
+            for p in self.plants:
+                for s_ in self.plant_src[p]:
+                    if s_ == r or (self.kind[s_] == "tunnel" and self.up[s_][0] == r):
+                        return p
+            return None
+
+        def follow(obj, depth=0):
+            if obj is None or depth > 30:
+                return 0.0
+            k = self.kind[obj]
+            if k == "reservoir":
+                return pot(obj, depth + 1)
+            if k in ("river", "tunnel"):
+                d = self.down.get(obj, [])
+                return follow(d[0], depth + 1) if d else 0.0
+            if k == "plant":
+                return charge(obj) + follow(self.plant_dst[obj], depth + 1)
+            return 0.0
+
+        def charge(p):
+            return ep[p] * float(wv_end[RES.index(INTAKE[p])])
+
+        def pot(r, depth=0):
+            if r in memo:
+                return memo[r]
+            memo[r] = 0.0
+            p = fed_plant(r)
+            if p is not None:
+                val = charge(p) + follow(self.plant_dst[p], depth)
+            else:
+                outs = self.down.get(r, [])
+                pick = ([o for o in outs if self.kind[o] == "tunnel"] + [o for o in outs if o.startswith("r_")]
+                        + [o for o in outs if o.startswith("b_")] + outs)
+                val = follow(pick[0], depth) if pick else 0.0
+            memo[r] = val
+            return val
+
+        return {r: pot(r) for r in RES}, follow
+""")
+LP_MILP = physics(LP_MILP, '''def solve_case_lp(system, T, i):
+    """Solves the LP of case i. Returns the effective margin (14, 168) in EUR/MWh and the power of each unit as a
+    fraction of its maximum (14, 168)."""
+''', '''def solve_case(system, T, i, lp):
+    """Solves case i. With lp=True the LP relaxation: returns the effective margin (14, 168) in EUR/MWh and the power of
+    each unit as a fraction of its maximum (14, 168). With lp=False the MILP: returns the unit states and the power
+    fractions."""
+''')
+LP_MILP = physics(LP_MILP, """    cg = system.conversions(V0)
+""", """    cg, ep = system.conversions(V0)
+    wv_ratio = {g: ep[plant_of(g)] * M3S_H / cg[g] for g in UNITS}   # an MWh of a later unit costs more water
+""")
+LP_MILP = physics(LP_MILP, """    ub = np.full(N, np.inf)
+    rows, cols""", """    ub = np.full(N, np.inf)
+    integ = np.zeros(N)
+    rows, cols""")
+LP_MILP = physics(LP_MILP, """    rvi = {r: j for j, r in enumerate(rivers)}
+    for h in range(H):
+""", """    rvi = {r: j for j, r in enumerate(rivers)}
+    # a river leaving a reservoir costs the water value it skips, so a plant cannot pass its water around the plant below
+    pot, follow = system.water_potential(ep, wv_end)
+    dump_cost = {}
+    for rname in rivers:
+        src = [u for u in system.up.get(rname, []) if system.kind[u] == "reservoir"]
+        if src:
+            dump_cost[rname] = max(0.0, pot[src[0]] - follow(rname)) * M3S_H
+    for h in range(H):
+""")
+LP_MILP = physics(LP_MILP, """            ub[ix("u", j, h)] = 1
+""", """            integ[ix("u", j, h)] = 1
+            ub[ix("u", j, h)] = 1
+""")
+LP_MILP = physics(LP_MILP, """            c[ix("p", j, h)] = -P[h] + float(wv_end[RES.index(INTAKE[plant_of(g)])])
+""", """            c[ix("p", j, h)] = -P[h] + float(wv_end[RES.index(INTAKE[plant_of(g)])]) * wv_ratio[g]
+""")
+LP_MILP = physics(LP_MILP, """            c[ix("f", j, h)] = _river_cost(rv)
+""", """            c[ix("f", j, h)] = _river_cost(rv) + dump_cost.get(rname, 0.0)
+""")
+LP_MILP = physics(LP_MILP, """    # solve with HiGHS; equality rows are kept apart so that their duals (shadow prices) can be read back
+    A = coo_matrix((vals, (rows, cols)), shape=(nrow[0], N)).tocsr()
+    lo, hi = np.array(lo), np.array(hi)
+""", """    A = coo_matrix((vals, (rows, cols)), shape=(nrow[0], N)).tocsr()
+    lo, hi = np.array(lo), np.array(hi)
+    pm = np.array([system.gen[g]["p_max"] for g in UNITS])[:, None]
+    if not lp:
+        res = milp(c, constraints=LinearConstraint(A, lo, hi), integrality=integ, bounds=Bounds(lb, ub),
+                   options={"time_limit": MILP_TIME_LIMIT, "mip_rel_gap": MILP_GAP, "disp": False})
+        if res.x is None:
+            return np.zeros((G, H), np.float32), np.zeros((G, H), np.float32)
+        x = res.x.reshape(H, nv)
+        return (x[:, off["u"][0]:off["u"][0] + G].T.round().astype(np.float32),
+                (x[:, off["p"][0]:off["p"][0] + G].T / pm).astype(np.float32))
+
+    # the LP with HiGHS; equality rows are kept apart so that their duals (shadow prices) can be read back
+""")
+LP_MILP = physics(LP_MILP, """        x = res.x.reshape(H, nv)
+        pm = np.array([system.gen[g]["p_max"] for g in UNITS])[:, None]
+        pf = (x""", """        x = res.x.reshape(H, nv)
+        pf = (x""")
+LP_MILP = physics(LP_MILP, """            marg[j] = (P - float(wv_end[RES.index(INTAKE[p])]) - w).astype(np.float32)
+""", """            marg[j] = (P - float(wv_end[RES.index(INTAKE[p])]) * wv_ratio[g] - w).astype(np.float32)
+""")
+LP_MILP = physics(LP_MILP, '''def lp_all_cases(topo, T):
+    """Solves the LP of every case in parallel. Returns margin and power fraction, both (n, 14, 168)."""
+''', '''def solve_all_cases(topo, T, lp):
+    """Solves every case in parallel. Returns two arrays (n, 14, 168), see solve_case."""
+''')
+LP_MILP = physics(LP_MILP, """        return [solve_case_lp(system, T, i) for i in chunk]
+""", """        return [solve_case(system, T, i, lp) for i in chunk]
+""")
+LP_MILP = physics(LP_MILP, """M3S_H = 0.0036           # Mm3 per (m3/s x h)
+""", """M3S_H = 0.0036           # Mm3 per (m3/s x h)
+MILP_TIME_LIMIT = 60.0   # s per case
+MILP_GAP = 1e-3
+""")
+
+RUN_LP_MILP = """
+T["LPM"], T["LPPF"] = solve_all_cases(raw["topology"], T, lp=True)
+print(f"LP solved for {len(T['LPM'])} cases, {time.time() - T0:.0f} s")
+T["MILPU"], T["MILPPF"] = solve_all_cases(raw["topology"], T, lp=False)
+print(f"MILP solved for {len(T['MILPU'])} cases, {time.time() - T0:.0f} s")
+"""
+
+FEATURES_MILP = FEATURES
+FEATURES_MILP = physics(FEATURES_MILP, '''def g_lpm(T, S):
+    """The LP effective margin, the LP power fraction, the part of the margin that comes from the shadow prices, and
+    econ features over the LP margin. Needs T["LPM"] and T["LPPF"] from lp_all_cases."""
+    m, pf = T["LPM"], T["LPPF"]
+    P = T["P"]
+    out = [("lpm_m", m), ("lpm_pf", pf), ("lpm_shadow", m - (P[:, None, :] - _wv_in_out(T, S)[0][:, :, None]))]
+    return out + _econ_from_margin(P, m, S, "lpm")
+''', '''def g_lpl(T, S):
+    """The LP effective margin, the LP power fraction, the part of the margin that comes from the shadow prices, and
+    econ features over the LP margin. Needs T["LPM"] and T["LPPF"] from solve_all_cases."""
+    m, pf = T["LPM"], T["LPPF"]
+    P = T["P"]
+    out = [("lpl_m", m), ("lpl_pf", pf), ("lpl_shadow", m - (P[:, None, :] - _wv_in_out(T, S)[0][:, :, None]))]
+    return out + _econ_from_margin(P, m, S, "lpl")
+
+
+def g_milpl(T, S):
+    """The MILP schedule: unit on / off, power fraction, share of the plant's units on, the unit's weekly on fraction and
+    a centred 5 h mean of on / off."""
+    u, pf = T["MILPU"], T["MILPPF"]
+    plant = np.array([plant_of(g) for g in UNITS])
+    pfrac = np.empty_like(u)
+    for p in np.unique(plant):
+        m = plant == p
+        pfrac[:, m] = u[:, m].mean(1, keepdims=True)
+    return [("milpl_u", u), ("milpl_pf", pf), ("milpl_plant_frac", pfrac), ("milpl_u_wk", u.mean(-1, keepdims=True)),
+            ("milpl_u_roll5", _roll_sum(u, 5) / 5)]
+''')
+FEATURES_MILP = physics(FEATURES_MILP, '''"price_shape": g_price_shape, "lpm": g_lpm}''',
+                        '''"price_shape": g_price_shape, "lpl": g_lpl,
+          "milpl": g_milpl}''')
+
+LGBM_PARAMS_MILP = physics(LGBM_PARAMS, '''"price_shape", "lpm"]''', '''"price_shape", "lpl", "milpl"]''')
+
+MODELS_MILP = physics(MODELS_TREES, "the same 193 features", "the same 198 features")
+
+RUN_MILP = """CPU only. On 4 cores and 32 GB RAM it takes about RUNTIME_MILP and uses at most RAM_MILP GB of
+memory. Most of that time is the MILP (section 3)."""
+
+SECTION3_LP = """
+## 3. LP model of the river system
+
+SHOP decides when the units run by optimising the whole river system. We wrote a simpler version of that problem as a
+linear program (LP) for each case: all 17 reservoirs with their water balance, rivers, tunnels, the 14 units with
+min / max power and start costs, and the minimum flow and volume constraints. Each MWh earns the price and costs the end
+water value of the plant's intake reservoir.
+
+From the solution we use the shadow price of water in each reservoir and hour (what one more cubic metre is worth
+there). The effective margin of a unit is
+
+    price - intake water value - (shadow price at the intake - shadow price at the outlet) per MWh
+
+It is the threshold the unit really faces when the system is constrained, for example when Vinjevatn is full.
+The LPs are solved with HiGHS (scipy), in parallel. This takes a few minutes.
+"""
+
+SECTION3_MILP = """
+## 3. LP and MILP models of the river system
+
+SHOP decides when the units run by optimising the whole river system. We wrote a simpler version of that problem for
+each case: all 17 reservoirs with their water balance, rivers, tunnels, the 14 units with min / max power and start
+costs, and the minimum flow and volume constraints. Each MWh earns the price and costs the end water value of the
+plant's intake reservoir. Two details matter a lot:
+
+- A river leaving a reservoir costs the water value it skips. Without this a plant can pass its water around the plant
+  below at a small bypass cost, and the plants of a chain look independent of each other.
+- Units start in a fixed order and each gets the power it adds to the plant after the head losses in tunnel and
+  penstocks, so the later units of a plant need a higher price.
+
+We solve the problem twice per case. The LP relaxation gives the shadow price of water in each reservoir and hour (what
+one more cubic metre is worth there). The effective margin of a unit is
+
+    price - intake water value x later unit factor - (shadow price at the intake - shadow price at the outlet) per MWh
+
+The MILP has on / off decisions, so it knows the start costs, and gives a schedule for the week.
+Both are solved with HiGHS (scipy), in parallel. The LPs take a few minutes, the MILPs a few hours.
+"""
+
+FEATURE_LP_MD = "- `lpm`: the LP effective margin from section 3, and econ features over it"
+FEATURE_MILP_MD = """- `lpl`: the LP effective margin from section 3, and econ features over it
+- `milpl`: the MILP schedule from section 3: on / off, power, share of the plant's units on, weekly on fraction"""
+
+# Models tried on the way to a hand-in, written next to their experiment; the hand-in notebooks are not touched
+CANDIDATES = {
+    "E0224": dict(k=1, out="experiments/E0224_blend_219_220/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
+                  models_md=MODELS_MILP, cv="0.9932", holdout="0.9929", public="0.9957", run_md=RUN_MILP,
+                  params=LGBM_PARAMS_MILP, nn=False, milp=True),
+}
+
+
 NOTEBOOKS = {
     1: dict(title="LightGBM", models_md=MODELS_TREES, cv="0.9884", holdout="0.9898", public="0.9928",
             run_md=RUN_CPU, params=LGBM_PARAMS, nn=False),
@@ -1015,8 +1284,11 @@ def build(k, spec):
 
     md(HEADER.format(k=k, **spec))
     md("## 1. Setup and settings")
-    code(SETUP.format(torch_import="import torch\nimport torch.nn as nn\n" if spec["nn"] else "",
-                      torch_setup=TORCH_SETUP if spec["nn"] else ""))
+    setup = SETUP.format(torch_import="import torch\nimport torch.nn as nn\n" if spec["nn"] else "",
+                         torch_setup=TORCH_SETUP if spec["nn"] else "")
+    if spec.get("milp"):
+        setup = setup.replace("from scipy.optimize import linprog", "from scipy.optimize import linprog, milp, LinearConstraint, Bounds")
+    code(setup)
     md("Features and model hyperparameters. How we chose them is described in sections 2 and 4 of the report.")
     code(spec["params"])
 
@@ -1029,24 +1301,9 @@ the inputs of every case into arrays.
     code(DATA)
     code(RUN)
 
-    md("""
-## 3. LP model of the river system
-
-SHOP decides when the units run by optimising the whole river system. We wrote a simpler version of that problem as a
-linear program (LP) for each case: all 17 reservoirs with their water balance, rivers, tunnels, the 14 units with
-min / max power and start costs, and the minimum flow and volume constraints. Each MWh earns the price and costs the end
-water value of the plant's intake reservoir.
-
-From the solution we use the shadow price of water in each reservoir and hour (what one more cubic metre is worth
-there). The effective margin of a unit is
-
-    price - intake water value - (shadow price at the intake - shadow price at the outlet) per MWh
-
-It is the threshold the unit really faces when the system is constrained, for example when Vinjevatn is full.
-The LPs are solved with HiGHS (scipy), in parallel. This takes a few minutes.
-""")
-    code(LP)
-    code(RUN_LP)
+    md(SECTION3_MILP if spec.get("milp") else SECTION3_LP)
+    code(LP_MILP if spec.get("milp") else LP)
+    code(RUN_LP_MILP if spec.get("milp") else RUN_LP)
 
     md("""
 ## 4. Features
@@ -1060,9 +1317,9 @@ One row per (case, unit, hour). The features come in groups (`FEATURE_GROUPS` in
 - `constraints`: minimum flows and volumes
 - `mix`, `mix_econ`, `sys`, `sys_econ`, `sys_econ_hv`: margins over thresholds that mix two water values
 - `vol_all`, `inflow_all`, `price_shape`: start storage, weekly inflow, shape of the price curve
-- `lpm`: the LP effective margin from section 3, and econ features over it
-""")
-    code(FEATURES)
+FEATURE_MD
+""".replace("FEATURE_MD", FEATURE_MILP_MD if spec.get("milp") else FEATURE_LP_MD))
+    code(FEATURES_MILP if spec.get("milp") else FEATURES)
     code(RUN_FEATURES)
 
     md("""
@@ -1100,11 +1357,15 @@ The network is trained on the same cases with one seed (60 epochs) and gets weig
     nb = nbf.v4.new_notebook()
     nb.cells = cells
     nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
-    out = ROOT / f"Short_notebook_{k}.ipynb"
+    out = ROOT / spec.get("out", f"Short_notebook_{k}.ipynb")
     nbf.write(nb, out)
     print("wrote", out)
 
 
 if __name__ == "__main__":
-    for k, spec in NOTEBOOKS.items():
-        build(k, spec)
+    if len(sys.argv) > 1:                # python tools/build_short_notebooks.py E0224: one candidate only
+        spec = dict(CANDIDATES[sys.argv[1]])
+        build(spec.pop("k"), spec)
+    else:
+        for k, spec in NOTEBOOKS.items():
+            build(k, spec)
