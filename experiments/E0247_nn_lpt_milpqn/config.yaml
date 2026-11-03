@@ -1,0 +1,39 @@
+exp_id: E0247
+parent_id: E0225
+hypothesis: 'The unit NN sees the hours and units of a case together, so on the features of the current trees it may add diversity
+  to E0246. Test fixed before the run: logit blend with E0246 at the weight 0.1 from E0212, dev gain at least 0.0002, positive
+  in at least 2 of 3 years, holdout does not drop.'
+change: E0225 with lpt and milpqn instead of lpl and milpl
+model_family: unitnn
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpqn
+model:
+  type: unitnn
+  lr: 0.0005
+  epochs: 60
+  batch_size: 8
+  weight_decay: 0.0001
+  net:
+    width: 256
+    gru: 256
+    layers: 2
+    dropout: 0.2
+seeds:
+- 0
+- 1
+- 2
