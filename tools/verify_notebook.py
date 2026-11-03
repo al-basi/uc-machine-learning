@@ -59,6 +59,7 @@ def main():
     ap.add_argument("exp_id")
     ap.add_argument("--notebook")
     ap.add_argument("--reference")
+    ap.add_argument("--suffix", default="", help="added to the output names, so several runs of a notebook keep their results")
     a = ap.parse_args()
     exp_dir = sorted((ROOT / "experiments").glob(f"{a.exp_id}_*"))[0]
     nb = Path(a.notebook).resolve() if a.notebook else exp_dir / "Short_notebook.ipynb"
@@ -103,11 +104,13 @@ def main():
         res["max_abs_diff"] = float(np.abs(sv - rv).max())
         res["mean_abs_diff"] = float(np.abs(sv - rv).mean())
         res["passed"] = bool(res["same_ids"] and res["same_columns"] and res["spearman"] >= 0.999)
-        shutil.copy(sub_path, exp_dir / "artifacts" / "submission_from_notebook.csv")
+        res["sha256"] = hashlib.sha256(sub_path.read_bytes()).hexdigest()
+        (exp_dir / "artifacts").mkdir(exist_ok=True)
+        shutil.copy(sub_path, exp_dir / "artifacts" / f"submission_from_notebook{a.suffix}.csv")
     else:
         res["passed"] = False
         res["log_tail"] = out[-3000:]
-    (nb.parent / ("verify.json" if nb.parent == exp_dir else f"verify_{nb.stem}.json")).write_text(json.dumps(res, indent=1))
+    (nb.parent / (f"verify{a.suffix}.json" if nb.parent == exp_dir else f"verify_{nb.stem}{a.suffix}.json")).write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != "log_tail"}, indent=1))
     if not res["passed"]:
         print(res.get("log_tail", ""))

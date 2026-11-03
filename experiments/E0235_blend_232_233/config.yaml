@@ -1,0 +1,12 @@
+exp_id: E0235
+parent_id: E0226
+hypothesis: E0226 with the MILP solved without a time limit, so that the notebook repeats its own output on any machine.
+change: plain logit average of E0232 + E0233 (E0222 + E0223 with milpqn)
+model_family: blend
+uses_future_volume: false
+members: [E0232, E0233]
+use_plain_average: true
+features:
+  groups: [base, wv_all, econ, constraints, mix, mix_econ, sys, sys_econ, sys_econ_hv, vol_all, inflow_all, price_shape, lpt, milpqn]
+model:
+  type: blend

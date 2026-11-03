@@ -525,7 +525,10 @@ def _g_lp_variant(tag):
 
 # MILP objective variants, same idea: group name -> arguments of solve_cases
 MILP_VARIANTS = {"milpv": dict(dump="value"), "milpl": dict(dump="value", loss=True),
-                 "milpq": dict(dump="value", loss="tunnel", pq=True)}
+                 "milpq": dict(dump="value", loss="tunnel", pq=True),
+                 # the same without a time limit: the result does not depend on the speed of the machine
+                 "milpqn": dict(dump="value", loss="tunnel", pq=True, time_limit=None),
+                 "milpln": dict(dump="value", loss=True, time_limit=None)}
 
 
 def milp_variant(T, tag):

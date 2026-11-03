@@ -1340,6 +1340,70 @@ unit uses also follows its efficiency curve: water at the minimum load, then two
 """)
 FEATURE_MILPQ_MD = FEATURE_MILP_MD.replace("lpl", "lpt").replace("milpl", "milpq").replace("milpt", "milpq")
 
+# The same system with a result that does not depend on the machine: no time limit on the MILP, and LightGBM in a fixed mode
+LP_MILPQN = physics(LP_MILPQ, """options={"time_limit": MILP_TIME_LIMIT, "mip_rel_gap": MILP_GAP, "disp": False})""",
+                    """options={"mip_rel_gap": MILP_GAP, "disp": False})""")
+LP_MILPQN = physics(LP_MILPQN, "MILP_TIME_LIMIT = 60.0   # s per case\n", "")
+LGBM_PARAMS_MILPQN = physics(LGBM_PARAMS_MILPQ, """"max_bin": 255, "num_threads": N_THREADS}""",
+                             """"max_bin": 255, "num_threads": N_THREADS,
+               "deterministic": True, "force_row_wise": True}""")
+LEVEL_CLASS_DET = physics(LEVEL_CLASS, """verbose=-1, seed=0, num_threads=self.n_threads)""",
+                          """verbose=-1, seed=0, num_threads=self.n_threads,
+                 deterministic=True, force_row_wise=True)""")
+
+RUN_MILPN = """CPU only. On 4 cores and 32 GB RAM it takes about RUNTIME_MILP and uses at most 16 GB of memory. Most of that
+time is the MILP (section 3). The result does not depend on the speed of the machine: the MILP has no time limit, and the
+models use fixed seeds and 4 threads.REPEATED"""
+
+XGB_PARAMS = LGBM_PARAMS_MILPQ.split("LGBM_PARAMS =")[0] + """XGB_PARAMS = {"eta": 0.05, "grow_policy": "lossguide", "max_leaves": 127, "max_depth": 0, "min_child_weight": 50,
+              "subsample": 0.7, "colsample_bytree": 0.8, "lambda": 1.0, "max_bin": 256, "nthread": N_THREADS}
+
+MODELS = [{"name": "two-stage XGBoost", "type": "level", "level_base": "xgb", "num_boost_round": 800, "params": XGB_PARAMS}]
+SEEDS = [0, 1, 2]       # the model is trained once per seed and the predictions are averaged
+"""
+
+XGB_CLASS = """
+class XGB:
+    def __init__(self, cfg, names):
+        self.params = dict(cfg["params"])
+        self.rounds = int(cfg["num_boost_round"])
+        self.names = names
+
+    def dataset(self, X, y):
+        return xgb.QuantileDMatrix(X, label=y, feature_names=self.names, max_bin=self.params["max_bin"])
+
+    def fit(self, ds, seed):
+        p = dict(self.params, objective="binary:logistic", seed=seed, tree_method="hist")
+        return xgb.train(p, ds, num_boost_round=self.rounds)
+
+    def predict(self, m, X):
+        return m.predict(xgb.DMatrix(X, feature_names=self.names))
+
+
+MODEL_CLASSES = {"xgb": XGB}
+"""
+
+MODELS_XGB = """The final prediction comes from one two-stage XGBoost model: it first predicts how many hours each unit runs in the week
+(LightGBM) and then adds these predictions as features to the hourly XGBoost model. It is trained on the same 198 features as
+our other selected model, with 3 seeds that are averaged."""
+
+SECTION5_XGB = """
+## 5. Models
+
+`XGB` is a small wrapper around the XGBoost library. `LevelModel` is the two-stage model: it first predicts how many hours
+each unit runs in the week and then adds these predictions as features to the hourly model.
+"""
+
+SECTION6_XGB = """
+## 6. Train and predict
+
+The model is trained on all 2,922 training cases with 3 seeds and the predictions are averaged.
+"""
+
+TRAIN_ONE = physics(TRAIN, """    L = L + 0.5 * logit(train_and_predict(cfg))      # equal weights in logit space
+""", """    L = L + logit(train_and_predict(cfg)) / len(MODELS)
+""")
+
 # Models tried on the way to a hand-in, written next to their experiment; the hand-in notebooks are not touched
 CANDIDATES = {
     "E0224": dict(k=2, out="experiments/E0224_blend_219_220/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
@@ -1352,6 +1416,17 @@ CANDIDATES = {
                   run_md=RUN_MILP.replace("RUNTIME_MILP", "5 hours").replace("SPEARMAN_MILP", "0.9994"),
                   params=LGBM_PARAMS_MILPQ, nn=False, milp=True, lp_code=LP_MILPQ, features=FEATURES_MILPQ,
                   section3=SECTION3_MILPQ, feature_md=FEATURE_MILPQ_MD),
+    "E0235": dict(k=1, out="experiments/E0235_blend_232_233/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
+                  models_md=MODELS_MILP, cv="0.9937", holdout="0.9932", public="PUBLIC_E0235",
+                  run_md=RUN_MILPN.replace("RUNTIME_MILP", "RUNTIME_E0235").replace("REPEATED", ""),
+                  params=LGBM_PARAMS_MILPQN, nn=False, milp=True, lp_code=LP_MILPQN, features=FEATURES_MILPQ,
+                  section3=SECTION3_MILPQ, feature_md=FEATURE_MILPQ_MD, model_code=LGBM_CLASS + LEVEL_CLASS_DET),
+    "E0234": dict(k=2, out="experiments/E0234_xgb_level_lpt_milpqn/Short_notebook.ipynb", title="XGBoost on LP and MILP features",
+                  models_md=MODELS_XGB, cv="CV_E0234", holdout="0.9927", public="PUBLIC_E0234",
+                  run_md=RUN_MILPN.replace("RUNTIME_MILP", "RUNTIME_E0234").replace("REPEATED", ""),
+                  params=XGB_PARAMS, nn=False, milp=True, xgb=True, lp_code=LP_MILPQN, features=FEATURES_MILPQ,
+                  section3=SECTION3_MILPQ, feature_md=FEATURE_MILPQ_MD, model_code=XGB_CLASS + LEVEL_CLASS_DET,
+                  section5=SECTION5_XGB, section6=SECTION6_XGB, train=TRAIN_ONE),
 }
 
 
@@ -1378,6 +1453,8 @@ def build(k, spec):
                          torch_setup=TORCH_SETUP if spec["nn"] else "")
     if spec.get("milp"):
         setup = setup.replace("from scipy.optimize import linprog", "from scipy.optimize import linprog, milp, LinearConstraint, Bounds")
+    if spec.get("xgb"):
+        setup = setup.replace("import lightgbm as lgb", "import lightgbm as lgb\nimport xgboost as xgb")
     code(setup)
     md("Features and model hyperparameters. How we chose them is described in sections 2 and 4 of the report.")
     code(spec["params"])
@@ -1412,13 +1489,13 @@ FEATURE_MD
     code(spec.get("features", FEATURES))
     code(RUN_FEATURES)
 
-    md("""
+    md(spec.get("section5", """
 ## 5. Models
 
 `LGBM` is a small wrapper around the LightGBM library. `LevelModel` is the two-stage model: it first predicts how many
 hours each unit runs in the week and then adds these predictions as features to the hourly model.
-""")
-    code(LGBM_CLASS + LEVEL_CLASS)
+"""))
+    code(spec.get("model_code", LGBM_CLASS + LEVEL_CLASS))
     if spec["nn"]:
         md("""
 The network sees the same 193 features as the trees, arranged as (case, unit, hour, feature). Each unit's week goes
@@ -1428,13 +1505,13 @@ standard deviation of the training rows.
 """)
         code(NN_CLASS)
 
-    md("""
+    md(spec.get("section6", """
 ## 6. Train and predict
 
 Both LightGBM models are trained on all 2,922 training cases with 3 seeds each and averaged in logit space with equal
 weights.
-""")
-    code(TRAIN)
+"""))
+    code(spec.get("train", TRAIN))
     if spec["nn"]:
         md("""
 The network is trained on the same cases with one seed (60 epochs) and gets weight 0.1 in the final blend.

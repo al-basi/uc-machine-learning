@@ -1,0 +1,44 @@
+exp_id: E0228
+parent_id: E0150
+hypothesis: The two-stage model helped LightGBM on the new features (E0223); the same for XGBoost, which may also be more
+  different from the LightGBM members than plain XGBoost.
+change: E0150 with lpt and milpq instead of lpm, 4 cpus and 32 GB
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpq
+model:
+  type: lgbm_level
+  level_cross: true
+  level_base: xgb
+  num_boost_round: 800
+  params:
+    eta: 0.05
+    grow_policy: lossguide
+    max_leaves: 127
+    max_depth: 0
+    min_child_weight: 50
+    subsample: 0.7
+    colsample_bytree: 0.8
+    lambda: 1.0
+    max_bin: 256
+    nthread: 4
+    eval_metric: auc
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022

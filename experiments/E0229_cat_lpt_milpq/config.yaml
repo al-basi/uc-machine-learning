@@ -1,0 +1,37 @@
+exp_id: E0229
+parent_id: E0198
+hypothesis: CatBoost was last run on the lpm features (E0198, 0.98616). Its symmetric trees differ most from LightGBM, so
+  with lpt and milpq it is the most likely to add to the blend E0226.
+change: E0198 with lpt and milpq instead of lpm, 4 cpus, 32 GB and one GPU
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpq
+model:
+  type: catboost
+  num_boost_round: 4000
+  params:
+    task_type: GPU
+    thread_count: 4
+    border_count: 254
+    learning_rate: 0.04
+    depth: 10
+    l2_leaf_reg: 5.0
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022

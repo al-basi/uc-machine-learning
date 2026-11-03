@@ -1,0 +1,39 @@
+exp_id: E0230
+parent_id: E0229
+hypothesis: The two-stage model helped LightGBM on the new features (E0223, +0.0003 over E0222). The same for CatBoost, whose
+  plain model (E0229) adds nothing to E0226 at an equal weight.
+change: E0229 as stage 2 of the two-stage model (level_cross), stage 1 LightGBM as in E0223
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpq
+model:
+  type: lgbm_level
+  level_cross: true
+  level_base: catboost
+  num_boost_round: 4000
+  params:
+    task_type: GPU
+    thread_count: 4
+    border_count: 254
+    learning_rate: 0.04
+    depth: 10
+    l2_leaf_reg: 5.0
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022

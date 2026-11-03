@@ -1,0 +1,35 @@
+exp_id: E0231
+parent_id: E0229
+hypothesis: 'Time check only: E0229 on 4 CPU cores without a GPU, one seed, one fold. A notebook without a GPU is easier to
+  reproduce exactly.'
+change: E0229 with task_type CPU, one seed
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpq
+model:
+  type: catboost
+  num_boost_round: 4000
+  params:
+    task_type: CPU
+    thread_count: 4
+    border_count: 254
+    learning_rate: 0.04
+    depth: 10
+    l2_leaf_reg: 5.0
+seeds:
+- 0
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022
