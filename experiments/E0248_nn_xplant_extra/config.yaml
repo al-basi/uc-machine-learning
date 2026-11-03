@@ -1,0 +1,40 @@
+exp_id: E0248
+parent_id: E0247
+hypothesis: Different library or model type on the features that lifted LightGBM in E0242, for a second selection whose errors
+  differ from E0246. Test as for E0247.
+change: E0247 + xplant + extra
+model_family: unitnn
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpqn
+  - xplant
+  - extra
+model:
+  type: unitnn
+  lr: 0.0005
+  epochs: 60
+  batch_size: 8
+  weight_decay: 0.0001
+  net:
+    width: 256
+    gru: 256
+    layers: 2
+    dropout: 0.2
+seeds:
+- 0
+- 1
+- 2

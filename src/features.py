@@ -916,7 +916,148 @@ def g_rel_wk(T, S):
             for r in VOL_RES]
 
 
-GROUPS = {**{t: _g_lp_variant(t) for t in LP_VARIANTS}, **{t: _g_milp_variant(t) for t in MILP_VARIANTS}, "plan": g_plan, "xplant": g_xplant, "extra": g_extra, "rel_wk": g_rel_wk, "lpmwk": g_lpmwk, "pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
+def _rank_desc(x):
+    """Rank of each hour inside the week, 0 = the highest value."""
+    return H - 1 - x.argsort(-1).argsort(-1)
+
+
+# plant -> reservoirs that a tunnel joins into one intake
+_POOL = {"Vinje": ["Vaamarvatn", "Totak", "Venemo"], "Songa": ["Songavatn", "Bitdalsvatn"], "Kjela": ["Foersvatn", "Bordalsvatn"]}
+
+
+def g_wbal(T, S):
+    """Water balance in hours of full discharge of the plant: local inflow, inflow from the plants above, free space and
+    stock of the intake, the hours the plant must run not to spill and can run at all, the hours the price asks for
+    clipped to these, and the room in the outlet including what the plant below takes away."""
+    P = T["P"]
+    n = len(P)
+    plants = list(S["plant"].unique())
+    V0, W, wve = T["VOL"][:, 0], T["INF"].sum(1) * 3600 / 1e6, T["WV"][:, 7]
+    vmin = np.zeros_like(V0)
+    for j, c in enumerate(MINV_COLS):
+        vmin[:, RES.index(c)] = T["MINV"][:, 0, j]
+    vmax = np.array([MAX_VOL[r] for r in RES], np.float32)
+    pool = {p: [RES.index(r) for r in _POOL.get(p, [INTAKE[p]])] for p in plants}
+    q = {p: float(S.loc[S["plant"] == p, "q_max"].sum()) * 3600 / 1e6 for p in plants}     # Mm3 per hour at full discharge
+    inf = {p: W[:, [INFLOW_COLS.index(RES[i]) for i in pool[p]]].sum(1) / q[p] for p in plants}
+    head = {p: (vmax[pool[p]] - V0[:, pool[p]]).sum(1) / q[p] for p in plants}
+    stock = {p: np.maximum(V0[:, pool[p]] - vmin[:, pool[p]], 0).sum(1) / q[p] for p in plants}
+    above = {p: (P > wve[:, [RES.index(INTAKE[p])]]).sum(1).astype(np.float32) for p in plants}
+
+    def forced(tot, p):
+        return np.clip(tot[p] - head[p], 0, H)
+
+    def avail(tot, p):
+        return np.clip(stock[p] + tot[p], 0, H)
+
+    def prop(tot):
+        return {p: np.clip(above[p], forced(tot, p), avail(tot, p)) for p in plants}
+
+    first = prop(inf)
+    up = {p: np.zeros(n, np.float32) + sum(first[u] * q[u] / q[p] for u in plants if OUTLET[u] and RES.index(OUTLET[u]) in pool[p])
+          for p in plants}
+    tot = {p: inf[p] + up[p] for p in plants}
+    pr = prop(tot)
+    room = {}
+    for p in plants:
+        r = OUTLET[p]
+        if r is None or r not in VOL_RES:
+            room[p] = np.full(n, np.nan, np.float32)            # the sea, or a reservoir without storage records
+            continue
+        i = RES.index(r)
+        below = [d for d in plants if i in pool[d]]
+        taken = pr[below[0]] * q[below[0]] if below else 0.0
+        room[p] = np.clip((vmax[i] - V0[:, i] - W[:, INFLOW_COLS.index(r)] + taken) / q[p], -500, 1000)
+    ui = [plants.index(plant_of(u)) for u in UNITS]
+
+    def per_unit(d):
+        return np.stack([d[p] for p in plants], 1)[:, ui]
+
+    prop_u, room_u = per_unit(pr), per_unit(room)
+    rank = _h(_rank_desc(P))
+    cap = np.fmin(prop_u, room_u)
+    return [("wb_inf_h", _u(per_unit(inf))), ("wb_up_h", _u(per_unit(up))), ("wb_head_h", _u(per_unit(head))),
+            ("wb_stock_h", _u(per_unit(stock))), ("wb_forced_h", _u(per_unit({p: forced(tot, p) for p in plants}))),
+            ("wb_avail_h", _u(per_unit({p: avail(tot, p) for p in plants}))), ("wb_prop_h", _u(prop_u)),
+            ("wb_prop_rank", _u(prop_u) - rank), ("wb_dn_room", _u(room_u)), ("wb_cap_dn", _u(cap)),
+            ("wb_cap_rank", _u(cap) - rank), ("wb_joint_k", _u(np.fmin(per_unit(above), room_u)))]
+
+
+def g_pk(T, S):
+    """Share of the week above the end water value of every plant, and the hours above the threshold minus the rank of the
+    hour (positive = among the best hours), for the own intake and for the LP margin."""
+    P = T["P"]
+    wve = T["WV"][:, 7]
+    out = [(f"pk_{p.replace(' ', '_')}", _c((P > wve[:, [RES.index(INTAKE[p])]]).mean(1))) for p in S["plant"].unique()]
+    wv_in, _ = _wv_in_out(T, S)
+    m, _ = lp_variant(T, "lpt")
+    return out + [("topk", _u((P[:, None, :] > wv_in[:, :, None]).sum(-1)) - _h(_rank_desc(P))),
+                  ("topk_lp", _u((m > 0).sum(-1)) - _rank_desc(m))]
+
+
+def g_lpz(T, S):
+    """From the LP: the hourly water value that the margin implies, its weekly mean and spread, the rank of the hour's
+    margin inside the week, the weekly means, and the power fraction smoothed and one hour before and after."""
+    m, pf = lp_variant(T, "lpt")
+    wv = T["P"][:, None, :] - m
+    return [("lpz_wv", wv), ("lpz_wv_wk", wv.mean(-1, keepdims=True)), ("lpz_wv_std", wv.std(-1, keepdims=True)),
+            ("lpz_m_rank", _rank_last(m)), ("lpz_m_wk", m.mean(-1, keepdims=True)), ("lpz_pf_wk", pf.mean(-1, keepdims=True)),
+            ("lpz_pf_prev", np.concatenate([pf[..., :1], pf[..., :-1]], -1)),
+            ("lpz_pf_next", np.concatenate([pf[..., 1:], pf[..., -1:]], -1))] + [(f"lpz_pf_r{w}", _roll_sum(pf, w) / w) for w in (3, 5, 13, 25)]
+
+
+def g_xp4(T, S):
+    """The LP part of g_xplant for the LP with start and stop costs at 4x, which runs in blocks."""
+    m, pf = lp_variant(T, "lpt4")
+    pmax = S["p_max"].to_numpy(np.float32)
+    plant, order = S["plant"].to_numpy(), S["unit_order"].to_numpy()
+    out = []
+    for p in S["plant"].unique():
+        idx = np.flatnonzero(plant == p)
+        lp = (pf[:, idx] * pmax[idx][None, :, None]).sum(1) / pmax[idx].sum()
+        name = p.replace(" ", "_")
+        out += [(f"xp4_lp_{name}", _h(lp)), (f"xp4_lpw_{name}", _c(lp.mean(1))), (f"xp4_m_{name}", _h(m[:, idx[np.argmin(order[idx])]]))]
+    return out
+
+
+def g_localt(T, S):
+    """Hour and weekday in Norway and whether it is summer time; hod and dow in g_base are in UTC."""
+    start = pd.DatetimeIndex(T["start"])
+    n = len(start)
+    t = (start.repeat(H) + pd.to_timedelta(np.tile(np.arange(H), n), unit="h")).tz_convert("Europe/Oslo")
+    hod = t.hour.to_numpy().reshape(n, H)
+    summer = (hod - np.arange(H)[None, :] % 24) % 24 == 2
+    return [("hod_oslo", _h(hod)), ("dow_oslo", _h(t.dayofweek.to_numpy().reshape(n, H))), ("summer_time", _h(summer))]
+
+
+def g_constr2(T, S):
+    """Minimum flow in the gate of the unit's own intake, absolute and against the plant's discharge, the distance to the
+    minimum volume in hours of full discharge, and the r_Vest_Vassdraget deficit as a share of the week and over 24 h."""
+    n = len(T["P"])
+    own = np.zeros((n, len(UNITS), H), np.float32)
+    for j, u in enumerate(UNITS):
+        c = "b_" + INTAKE[plant_of(u)]
+        if c in MINF_COLS:
+            own[:, j] = T["MINF"][:, :, MINF_COLS.index(c)]
+    qmax = S["plant_q_max"].to_numpy(np.float32)
+    rv = T["MINF"][:, :, MINF_COLS.index("r_Vest_Vassdraget")] - T["INF"][:, :, INFLOW_COLS.index("r_Vest_Vassdraget")]
+    in_idx = S["in_idx"].to_numpy()
+    vmin = np.zeros_like(T["VOL"][:, 0])
+    for j, c in enumerate(MINV_COLS):
+        vmin[:, RES.index(c)] = T["MINV"][:, 0, j]
+    gap = (T["VOL"][:, 0, in_idx] - vmin[:, in_idx]) / (qmax[None, :] * 3600 / 1e6)
+    return [("own_bypass", own), ("own_bypass_rel", own / qmax[None, :, None]), ("mv_gap_h", _u(gap)),
+            ("vest_def_frac", _c((rv > 0).mean(1))), ("vest_def_r24", _h(_roll_sum(rv, 25) / 25))]
+
+
+def g_ustat(T, S):
+    """Fixed data of the unit as numbers, next to the categorical unit_id."""
+    n = len(T["P"])
+    return [(c, _u(np.broadcast_to(S[c].to_numpy(np.float32)[None, :], (n, len(UNITS)))))
+            for c in ("p_min", "p_max", "start_cost", "n_units_plant", "unit_order", "plant_q_max")]
+
+
+GROUPS = {**{t: _g_lp_variant(t) for t in LP_VARIANTS}, **{t: _g_milp_variant(t) for t in MILP_VARIANTS}, "wbal": g_wbal, "pk": g_pk, "lpz": g_lpz, "xp4": g_xp4, "localt": g_localt, "constr2": g_constr2, "ustat": g_ustat, "plan": g_plan, "xplant": g_xplant, "extra": g_extra, "rel_wk": g_rel_wk, "lpmwk": g_lpmwk, "pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
 

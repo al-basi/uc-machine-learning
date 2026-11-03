@@ -136,8 +136,9 @@ def run_one_fold(a, exp_dir, model, X, yrow, Y, folds, dev_idx, hold_idx, seeds,
     out["auc_seed_avg_pred"] = micro_auc(Y[va], np.mean(preds, 0))
     out.update({"runtime_min": (time.time() - t0) / 60, "hardware": hardware(), "git_commit": git_hash(),
                 "n_features": len(names), "features": names, "seeds": seeds})
-    np.savez_compressed(exp_dir / "artifacts" / f"fold_{a.fold}.npz", va=va, pred=np.stack(preds))
-    (exp_dir / f"fold_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))
+    tag = "fwd" if a.forward else "fold"
+    np.savez_compressed(exp_dir / "artifacts" / f"{tag}_{a.fold}.npz", va=va, pred=np.stack(preds))
+    (exp_dir / f"{tag}_{a.fold}.json").write_text(json.dumps(out, indent=1, default=str))
 
 
 def merge_folds(exp_id):
@@ -210,6 +211,8 @@ def main():
                     help="only (re)build the registry row from metrics.json, e.g. after pulling from IDUN")
     ap.add_argument("--fold", type=int, choices=[2019, 2020, 2021, 2022],
                     help="run one CV fold (2022 = train on dev, score the holdout) as its own job; then --merge")
+    ap.add_argument("--forward", action="store_true",
+                    help="with --fold: train only on the years before the fold; writes fwd_<year>.json and artifacts/fwd_<year>.npz")
     ap.add_argument("--merge", action="store_true",
                     help="combine the --fold outputs into metrics.json, oof.parquet and the registry row")
     ap.add_argument("--threads", type=int, help="override num_threads in the model params")
@@ -271,6 +274,9 @@ def main():
         dev_idx = dev_idx[keep_tr[dev_idx]]
     if a.screen:
         folds = [f for f in folds if f[2] == 2021]
+    if a.forward:
+        yrs = pd.DatetimeIndex(starts).year.to_numpy()
+        folds = [(tr[yrs[tr] < y], va, y) for tr, va, y in folds]
 
     if a.threads:
         cfg["model"].setdefault("params", {})["num_threads"] = a.threads

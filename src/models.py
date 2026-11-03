@@ -23,6 +23,7 @@ class LGBM:
         self._key, self._ds = None, None
         self.recency = float(cfg.get("recency_weight", 0.0))       # row weight 1 + recency * (case index / N_TRAIN_CASES)
         self.case_w = None                                         # optional per-case weights, set by tools/run_exp.py
+        self.every = int(cfg.get("train_every_hours", 1))          # train on every n-th hour, shifted one hour per case
         # optional: ON probability non-decreasing in the listed features (exact names or prefixes ending in "*")
         mono = cfg.get("monotone_increasing", [])
         if mono:
@@ -38,6 +39,10 @@ class LGBM:
                 w = np.repeat(1 + self.recency * np.asarray(case_idx, float) / N_TRAIN_CASES, NU * H).astype(np.float32)
             if self.case_w is not None:
                 w = np.repeat(self.case_w[np.asarray(case_idx)], NU * H).astype(np.float32)
+            if self.every > 1:
+                i = np.arange(len(X))
+                keep = (i % H + i // (NU * H)) % self.every == 0
+                X, y, w = X[keep], y[keep], None if w is None else w[keep]
             self._ds = self.lgb.Dataset(X, label=y, weight=w, feature_name=self.names, categorical_feature=self.cat,
                                         params={"max_bin": self.params.get("max_bin", 255), "verbose": -1,
                                                 "num_threads": self.params.get("num_threads", 0)},

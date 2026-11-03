@@ -1,0 +1,45 @@
+exp_id: E0249
+parent_id: E0234
+hypothesis: Different library or model type on the features that lifted LightGBM in E0242, for a second selection whose errors
+  differ from E0246.
+change: E0234 + xplant
+uses_future_volume: false
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpqn
+  - xplant
+model:
+  type: lgbm_level
+  level_cross: true
+  level_base: xgb
+  num_boost_round: 800
+  params:
+    eta: 0.05
+    grow_policy: lossguide
+    max_leaves: 127
+    max_depth: 0
+    min_child_weight: 50
+    subsample: 0.7
+    colsample_bytree: 0.8
+    lambda: 1.0
+    max_bin: 256
+    nthread: 16
+    eval_metric: auc
+seeds:
+- 0
+- 1
+- 2
+data_window: all training cases 2015-01-01 to 2022-12-31; dev CV folds 2019/2020/2021 purged 7 days; holdout 2022
