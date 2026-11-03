@@ -488,7 +488,7 @@ def g_lpm(T, S):
 
 
 # LP objective variants: group name -> arguments of solve_cases. Each gets its own cache and the same features as lpm.
-LP_VARIANTS = {"lpv": dict(dump="value"), "lpl": dict(dump="value", loss=True)}
+LP_VARIANTS = {"lpv": dict(dump="value"), "lpl": dict(dump="value", loss=True), "lpt": dict(dump="value", loss="tunnel")}
 
 
 def lp_variant(T, tag):
@@ -520,7 +520,8 @@ def _g_lp_variant(tag):
 
 
 # MILP objective variants, same idea: group name -> arguments of solve_cases
-MILP_VARIANTS = {"milpv": dict(dump="value"), "milpl": dict(dump="value", loss=True)}
+MILP_VARIANTS = {"milpv": dict(dump="value"), "milpl": dict(dump="value", loss=True),
+                 "milpq": dict(dump="value", loss="tunnel", pq=True)}
 
 
 def milp_variant(T, tag):
