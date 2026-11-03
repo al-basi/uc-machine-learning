@@ -487,6 +487,8 @@ def g_lpm(T, S):
     return out + econ
 
 
+FULL_CACHE_MIN = 3000      # only a run over all cases writes a variant cache (not the small what-if runs of tools/interpret.py)
+
 # LP objective variants: group name -> arguments of solve_cases. Each gets its own cache and the same features as lpm.
 LP_VARIANTS = {"lpv": dict(dump="value"), "lpl": dict(dump="value", loss=True), "lpt": dict(dump="value", loss="tunnel")}
 
@@ -502,6 +504,8 @@ def lp_variant(T, tag):
         if len(z["key"]) == len(key) and (z["key"] == key).all():
             return z["m"], z["pf"]
     m, pf, st = solve_cases(TOPO, T, np.arange(len(key)), lp=True, **LP_VARIANTS[tag])
+    if len(key) < FULL_CACHE_MIN:
+        return m, pf
     os.makedirs("cache", exist_ok=True)
     tmp = path + f".{os.getpid()}.tmp.npz"
     np.savez_compressed(tmp, key=key, m=m, pf=pf, status=st)
@@ -535,6 +539,8 @@ def milp_variant(T, tag):
         if len(z["key"]) == len(key) and (z["key"] == key).all():
             return z["u"], z["pf"]
     u, pf, st = solve_cases(TOPO, T, np.arange(len(key)), **MILP_VARIANTS[tag])
+    if len(key) < FULL_CACHE_MIN:
+        return u, pf
     os.makedirs("cache", exist_ok=True)
     tmp = path + f".{os.getpid()}.tmp.npz"
     np.savez_compressed(tmp, key=key, u=u, pf=pf, status=st)
