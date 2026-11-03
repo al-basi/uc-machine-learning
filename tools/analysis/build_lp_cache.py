@@ -8,8 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import numpy as np
 
-
-from src.features import lp_variant, unit_static
+sys.path.insert(0, str(ROOT / "tools"))
+from run_exp import load_data  # noqa: E402
+from src.features import lp_variant, unit_static  # noqa: E402
 
 tag = sys.argv[1]
 D = load_data(ROOT / "data")
