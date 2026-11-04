@@ -1,6 +1,6 @@
 # Oversikt: toppmodeller, innlevering og tester
 
-Sist oppdatert 2026-11-04 11:40. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
+Sist oppdatert 2026-11-04 11:55. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
 
 Alle scorer per eksperiment står i `MODELS_AND_SCORES.md`. Dev og holdout under er for snittet av seeds der ikke annet står.
 
@@ -8,13 +8,13 @@ Alle scorer per eksperiment står i `MODELS_AND_SCORES.md`. Dev og holdout under
 
 | Modell | Hva det er | Dev | Holdout | Public | Notebook på 4 CPU / 32 GB |
 |---|---|---|---|---|---|
-| **E0276** | 0,45 E0266 + 0,45 E0270 + 0,1 nevralt nett E0247 | **0,99425** | 0,99334 | **0,99629** | Ikke laget. Trenger GPU |
-| **E0277** | 0,45 E0266 + 0,45 E0268 + 0,1 nevralt nett E0247 | 0,99421 | **0,99336** | 0,99628 | Ikke laget. Trenger GPU |
-| E0275 | E0266 + E0268 + E0270 | 0,99412 | 0,99322 | 0,99620 | Ikke laget |
-| **E0272** | E0266 + E0270: LightGBM + totrinns XGBoost | 0,99412 | 0,99324 | 0,99618 | Ikke laget |
-| E0273 | E0266 + E0268 | 0,99409 | 0,99324 | 0,99617 | Ikke laget |
+| **E0276** | 0,45 E0266 + 0,45 E0270 + 0,1 nevralt nett E0247 | **0,99425** | 0,99334 | **0,99629** | Kjører, to kjøringer på A100 |
+| **E0277** | 0,45 E0266 + 0,45 E0268 + 0,1 nevralt nett E0247 | 0,99421 | **0,99336** | 0,99628 | Kjører på A100 |
+| E0275 | E0266 + E0268 + E0270 | 0,99412 | 0,99322 | 0,99620 | Kjører |
+| **E0272** | E0266 + E0270: LightGBM + totrinns XGBoost | 0,99412 | 0,99324 | 0,99618 | Kjører, på ny og gammel node |
+| E0273 | E0266 + E0268 | 0,99409 | 0,99324 | 0,99617 | Kjører |
 | E0274 | E0266 + E0267 | 0,99410 | 0,99323 | 0,99616 | Ikke laget |
-| E0270 | Totrinns XGBoost med `xplant`, `extra`, `lpz`, `constr2`, `pk` | 0,99395 | 0,99299 | 0,99615 | Ikke laget |
+| E0270 | Totrinns XGBoost med `xplant`, `extra`, `lpz`, `constr2`, `pk` | 0,99395 | 0,99299 | 0,99615 | Kjører |
 | **E0265** | E0242 + E0244 | 0,99389 | 0,99315 | 0,99612 | Godkjent: 557 min, 20,2 GB, notebook-resultat 0,99612 |
 | E0266 | LightGBM med `xplant`, `extra`, `lpz`, `constr2`, `pk` | 0,99403 | 0,99330 | 0,99611 | Ikke laget |
 | **E0246** | E0242 + E0241 | 0,99389 | 0,99320 | 0,99610 | Godkjent to ganger: 524 og 823 min, 19,6 GB, notebook-resultat 0,99610 |
@@ -57,9 +57,9 @@ Rangert på dev, holdout og robusthetstesten. Public er bare en sjekk.
 
 | Rang | Modell | Hvorfor | Risiko |
 |---|---|---|---|
-| 1 | **E0276** | Høyest på dev og i fremover-snittet (0,99396). Beste i 41 % av trekkene | Nevralt nett består ikke kravet. Trenger GPU. Ingen notebook |
+| 1 | **E0276** | Høyest på dev og i fremover-snittet (0,99396). Beste i 41 % av trekkene | Nevralt nett består ikke kravet, men er godkjent av oss. Trenger GPU. Notebook kjører |
 | 2 | **E0277** | Nesten lik E0276, best holdout | Som E0276, og to LightGBM i stedet for XGBoost |
-| 3 | **E0272** | Best uten nevralt nett (fremover 0,99383). Bare CPU | Ingen notebook |
+| 3 | **E0272** | Best uten nevralt nett (fremover 0,99383). Bare CPU | Notebook kjører |
 | 4 | **E0246** | Uten de nye gruppene. Notebook godkjent, a og b er identiske | Lavere dev (0,99389). Over 12 t på den gamle noden |
 
 E0265 er likeverdig med E0246, men er bare kjørt på den nye noden.
@@ -74,11 +74,11 @@ Kravet var satt før kjøringen: dev +0,0002 med fast vekt 0,1. **Det er ikke op
 | E0273 (gir E0277) | +0,00013 | +0,00008 / +0,00012 / +0,00019 | +0,00012 | +0,00011 |
 | E0246 | +0,00015 | +0,00009 / +0,00018 / +0,00019 | +0,00013 | Ikke sendt inn |
 
-Gevinsten er liten, men positiv overalt. Regelen sier også at en notebook må gjenta vår beste Kaggle-score, og den beste er nå E0276. **Beslutning som gjenstår: ta i bruk nevralt nett eller ikke.**
+Gevinsten er liten, men positiv overalt. Regelen sier også at en notebook må gjenta vår beste Kaggle-score, og den beste er nå E0276. **Avgjort 2026-11-04: nevralt nett tas i bruk selv om det er under kravet.**
 
 ### Par
 
-**Anbefaling nå: E0276 + E0246, hvis nevralt nett godkjennes.** Uten nevralt nett: E0272 + E0246.
+**Anbefaling nå: E0276 + E0246.** Reserve uten GPU: E0272 + E0246.
 
 | Par | Forventet maks, fremover | Nummer to vinner i |
 |---|---|---|
@@ -132,11 +132,39 @@ Resultatene er identiske mellom nodetypene. **E0235 og E0246 går over 12 timer 
 
 | Kjører nå | Hvorfor |
 |---|---|
-| E0278: E0266 + alle gjenværende små positive grupper (`ucdp`, `lpsys`, `hl`, `budget`, `spill`, `wbal`, `plan`) | Siste rest av feature-gevinstene |
-| E0279: E0266 med læringsrate 0,025 og 1800 runder | Sist testet ved dev rundt 0,988, før MILP, `xplant` og `extra` |
-| E0280: E0266 med `min_data_in_leaf` 5000 og `lambda_l2` 30 | Sist testet ved dev rundt 0,984 |
+| Notebook på 4 CPU / 32 GB, ny node: E0272, E0275, E0273, E0270 | Klare til innlevering |
+| Notebook på gammel node: E0272 | Verste fall for tiden |
+| Notebook på A100 og 4 CPU / 32 GB: E0276 (to kjøringer), E0277 | Klare til innlevering. To kjøringer viser hvor mye GPU-resultatet varierer |
+| Prøvekjøring av E0276 og E0275 med LP og MILP fra lageret | Finner minne- og kodefeil etter noen timer i stedet for etter ti |
+| E0278: E0266 + alle gjenværende små positive grupper | Ligger an til å tape: 2019 −0,00011 |
+| E0279: E0266 med læringsrate 0,025 og 1800 runder | Ikke ferdig |
+| E0280: E0266 med `min_data_in_leaf` 5000 og `lambda_l2` 30 | Ligger an til å tape: 2020 −0,00023 |
+| E0281: E0266 med `extra_trees`, E0282: E0270 med dybdebegrensede trær | Nye medlemmer. Vurderes på gevinst i blandingen |
+| E0283: nevralt nett med tre nye seeds | Kan løfte nettet og blandingen |
 
-Neste steg: notebook for den valgte modellen. Den trenger `lpz`, `constr2`, `pk` og en vei for XGBoost + LightGBM, og nevralt nett på GPU hvis det godkjennes.
+Kolonnesjekk: alle 288 kolonnene i notebooken er identiske med modellene på Kaggle, og treningskoden til alle seks kandidatene er kjørt på et lite utvalg.
+
+## 5b. Blending og stacking mot E0276
+
+Dev 0,99425, holdout 0,99334. Alt som tilpasses er tilpasset på to år og scoret på det tredje. Holdout er den rene testen, fordi medlemmene der er trent bare på dev-årene. Kjøres med `tools/analysis/stack_tests.py`. **Ingenting består kravet på +0,0002.**
+
+| Metode | Dev | Holdout | Vurdering |
+|---|---|---|---|
+| Hill climbing over 17 medlemmer | −0,00001 | −0,00001 | Finner nesten samme vekter som E0276 (0,375 / 0,375 / 0,125 + 0,125 E0267) |
+| Logistisk stacking av de tre medlemmene | −0,00001 | −0,00000 | Samme |
+| Rangsnitt | +0,00000 | −0,00010 | Forkastet |
+| Snitt av sannsynligheter | −0,00003 | +0,00011 | 2021 −0,00018, forkastet |
+| Vekt på nettet 0,15 i stedet for 0,1 | +0,00001 | −0,00002 | Ingen gevinst |
+| Nettet med 2 seeds i stedet for 3 | 0,00000 | 0,00000 | Kan spare omtrent 11 min på A100 |
+| Glatting over nabotimer | −0,00001 | −0,00004 | Forkastet |
+| Ukenivå-stacking, 25 % av justeringen | −0,00008 | −0,00001 | Forkastet |
+| Ukenivå-stacking, 100 % av justeringen | −0,00116 | −0,00146 | Forkastet |
+| LightGBM på restfeilen | −0,00027 | −0,00033 | Forkastet |
+| LightGBM som nivå 2 | −0,00039 | −0,00068 | Forkastet |
+| Logistisk per anlegg | −0,00032 | −0,00029 | Forkastet |
+| Kalibrering per enhet | −0,00049 | −0,00013 | Forkastet |
+
+Den enkle blandingen ligger på et platå: mer tilpassede metoder taper, og de overtilpasser på de to treningsårene.
 
 ## 6. Resultater fra kompisens fil
 
