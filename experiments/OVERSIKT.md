@@ -1,6 +1,6 @@
 # Oversikt: toppmodeller, innlevering og tester
 
-Sist oppdatert 2026-11-04 17:10. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
+Sist oppdatert 2026-11-04 22:05. Alle innsendinger over VT1 med notebook, maskinvare og tid ligger i `kaggle-submissions-notebook/OVERSIKT.md`. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
 
 Alle scorer per eksperiment står i `MODELS_AND_SCORES.md`. Dev og holdout under er for snittet av seeds der ikke annet står.
 
@@ -10,11 +10,11 @@ Alle scorer per eksperiment står i `MODELS_AND_SCORES.md`. Dev og holdout under
 |---|---|---|---|---|---|
 | **E0276** | 0,45 E0266 + 0,45 E0270 + 0,1 nevralt nett E0247 | **0,99425** | 0,99334 | **0,99629** | Kjører, to kjøringer på A100 |
 | **E0277** | 0,45 E0266 + 0,45 E0268 + 0,1 nevralt nett E0247 | 0,99421 | **0,99336** | 0,99628 | Kjører på A100 |
-| E0275 | E0266 + E0268 + E0270 | 0,99412 | 0,99322 | 0,99620 | Kjører |
-| **E0272** | E0266 + E0270: LightGBM + totrinns XGBoost | 0,99412 | 0,99324 | 0,99618 | Kjører, på ny og gammel node |
+| E0275 | E0266 + E0268 + E0270 | 0,99412 | 0,99322 | 0,99620 | Notebook-fil 0,99620, men ikke lik Kaggle-filen (del 5) |
+| **E0272** | E0266 + E0270: LightGBM + totrinns XGBoost | 0,99412 | 0,99324 | 0,99618 | Notebook-fil 0,99618, men ikke lik Kaggle-filen (del 5). Gammel node kjører |
 | E0273 | E0266 + E0268 | 0,99409 | 0,99324 | 0,99617 | Kjører |
 | E0274 | E0266 + E0267 | 0,99410 | 0,99323 | 0,99616 | Ikke laget |
-| E0270 | Totrinns XGBoost med `xplant`, `extra`, `lpz`, `constr2`, `pk` | 0,99395 | 0,99299 | 0,99615 | Kjører |
+| E0270 | Totrinns XGBoost med `xplant`, `extra`, `lpz`, `constr2`, `pk` | 0,99395 | 0,99299 | 0,99615 | Notebook-fil 0,99617, men ikke lik Kaggle-filen (del 5) |
 | **E0265** | E0242 + E0244 | 0,99389 | 0,99315 | 0,99612 | Godkjent: 557 min, 20,2 GB, notebook-resultat 0,99612 |
 | E0266 | LightGBM med `xplant`, `extra`, `lpz`, `constr2`, `pk` | 0,99403 | 0,99330 | 0,99611 | Ikke laget |
 | **E0246** | E0242 + E0241 | 0,99389 | 0,99320 | 0,99610 | Godkjent to ganger: 524 og 823 min, 19,6 GB, notebook-resultat 0,99610 |
@@ -59,7 +59,7 @@ Rangert på dev, holdout og robusthetstesten. Public er bare en sjekk.
 |---|---|---|---|
 | 1 | **E0276** | Høyest på dev og i fremover-snittet (0,99396). Beste i 41 % av trekkene | Nevralt nett består ikke kravet, men er godkjent av oss. Trenger GPU. Notebook kjører |
 | 2 | **E0277** | Nesten lik E0276, best holdout | Som E0276, og to LightGBM i stedet for XGBoost |
-| 3 | **E0272** | Best uten nevralt nett (fremover 0,99383). Bare CPU | Notebook kjører |
+| 3 | **E0272** | Best uten nevralt nett (fremover 0,99383). Bare CPU | Notebook-filen har public 0,99618, men er ikke lik Kaggle-filen. Årsak ikke funnet |
 | 4 | **E0246** | Uten de nye gruppene. Notebook godkjent, a og b er identiske | Lavere dev (0,99389). Over 12 t på den gamle noden |
 
 E0265 er likeverdig med E0246, men er bare kjørt på den nye noden.
@@ -127,16 +127,36 @@ Alle kjørt på 4 CPU og 32 GB uten nettverk. Node a er nyere, node b er gammel.
 | E0235 | 520 min, 15,7 GB | **787 min** | Ja | 0,99599 |
 | E0246 | 524 min, 19,6 GB | **823 min** | Ja | 0,99610 |
 | E0265 | 557 min, 20,2 GB | Ikke kjørt | | 0,99612 |
+| E0272 | 522 min, 32,4 GB | Kjører | | 0,99618 |
+| E0270 | 488 min, 31,8 GB | Ikke kjørt | | 0,99617 |
+| E0273 | 577 min, 22,2 GB | Ikke kjørt | | 0,99617 |
+| E0275 | 599 min, 32,6 GB | Ikke kjørt | | 0,99620 |
 
 Resultatene er identiske mellom nodetypene. **E0235 og E0246 går over 12 timer på den gamle noden** (13,1 og 13,7 t). E0272 og E0276 blir lengre enn E0265. Trening på hver 3. time er reserven, men den sparer bare en liten del av tiden.
 
 | Kjører nå | Status |
 |---|---|
-| Notebook på 4 CPU / 32 GB, ny node: E0272, E0275, E0273, E0270 | Startet 11:50 |
+| Notebook på 4 CPU / 32 GB, ny node: E0250, E0264, E0266, E0274, E0221 | Startet 21:56 |
+| Notebook på H100: E0210, E0210b | Startet 21:56 |
 | Notebook på gammel node: E0272 | Startet 11:50 |
-| Notebook på A100 eller H100 og 4 CPU / 32 GB: E0276 (to kjøringer), E0277 | **I kø.** Estimert start 12.–14. november, altså etter fristen |
-| Prøvekjøring av E0277 med LP og MILP fra lageret | I kø |
-| Minnemåling av E0272 | Kjører |
+| Notebook på A100 eller H100 og 4 CPU / 32 GB: E0276 (to kjøringer), E0277 | Startet 17:04 og 17:37 |
+| LP og MILP for alle 3647 caser mot lageret | Startet 20:57 |
+| Prøvekjøring av E0250, E0264, E0266, E0274 | Startet 21:56 |
+
+### Avvik i notebook-kjøringene
+
+| Notebook | Spearman mot Kaggle-filen | Største forskjell | Public, Kaggle-fil | Public, notebook-fil |
+|---|---|---|---|---|
+| E0272 | 0,99937 | 0,218 | 0,99618 | 0,99618 |
+| E0270 | 0,99857 | 0,463 | 0,99615 | 0,99617 |
+| E0273 | 0,99945 | 0,235 | 0,99617 | 0,99617 |
+| E0275 | 0,99956 | 0,272 | 0,99620 | 0,99620 |
+
+Public-scoren endrer seg ikke, men filene er ikke like, og avviket er bredt: alle 725 caser har største forskjell over 0,01. Prøvekjøringene med LP og MILP fra lageret traff 1,0.
+
+Utelukket så langt: pakkeversjoner og bibliotekfiler, LP og MILP for 24 testcaser (identiske, 0 av 288 kolonner flytter seg), nodetype (`memE0272` og `vfyE0270-a` gikk på samme node), XGBoost alene (E0273 er uten XGBoost og avviker også) og verifiseringsmiljøet (E0270 med lagret LP og MILP i det miljøet: Spearman 0,9999996). Åpent: LP og MILP for treningscasene.
+
+Minnetallene fra verifiseringen er i GB (10^9), så 32,4 GB er 30,2 GiB.
 
 ### Prøvekjøringer med LP og MILP fra lageret
 
@@ -144,8 +164,10 @@ Resultatene er identiske mellom nodetypene. **E0235 og E0246 går over 12 timer 
 |---|---|---|---|---|
 | E0276 på A100 | 159 min, nettet 34 av dem | **30,3 GiB av 32** | 0,9999998 | 0,0030 |
 | E0275 på ny node | 158 min | 28,7 GiB av 32 | 1,0 | 0,0022 |
+| E0272 på ny node | 109 min | 29,9 GiB av 32 | 1,0 | 0,0032 |
+| E0277 på idun-01-06 | 146 min | 20,9 GiB av 32 | 0,999989 | 0,0442 |
 
-Begge gir samme prediksjon som på Kaggle. **Minnet er for nært grensen.** Toppen er i tremodellene, ikke i nettet.
+E0276, E0275 og E0272 gir samme prediksjon som på Kaggle. E0277 avviker litt mer, og årsaken er ikke sjekket. **Minnet er for nært grensen for modellene med XGBoost.** Minnemålingen av E0272 viser at toppen kommer når XGBoost-trinnet bygger dataene sine. E0277 uten XGBoost holder seg på 20,9 GiB.
 
 ### Siste tester på modellene
 

@@ -41,7 +41,8 @@ CANDIDATES = [
     dict(exp="E0265", what="E0242 + E0244: both with the result of every plant and the price statistics",
          notebook="experiments/E0265_blend_242_244/Short_notebook.ipynb",
          run="IDUN 4 cpu / 32 GB: 557 min, 20.2 GB, Spearman 1.0, notebook output public 0.99612"),
-    dict(exp="E0272", what="LightGBM + two-stage XGBoost with lpz, constr2 and pk (E0266 + E0270)", notebook="not yet", run="not verified yet"),
+    dict(exp="E0272", what="LightGBM + two-stage XGBoost with lpz, constr2 and pk (E0266 + E0270)", notebook="experiments/E0272_blend_266_270/Short_notebook.ipynb",
+         run="IDUN 4 cpu / 32 GB: 522 min, 32.4 GB, Spearman 0.99937, notebook output public 0.99618; difference to the pipeline file not explained yet"),
     dict(exp="E0276", what="E0272 with the unit NN E0247 at weight 0.1 (needs a GPU)", notebook="not yet", run="not verified yet"),
 ]
 # dev years / holdout of blends without metrics.json (from experiments/E0210_blend_147_nn203/notes.md)

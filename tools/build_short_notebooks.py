@@ -1633,8 +1633,147 @@ The network is trained on the same cases with 3 seeds (60 epochs each) and gets 
     return spec
 
 
+# E0221: the first LP with dumped water priced, without head losses and without a MILP
+_WATER_POTENTIAL = LP_MILP[LP_MILP.index("    def water_potential"):LP_MILP.index("        return {r: pot(r) for r in RES}, follow\n")] + "        return {r: pot(r) for r in RES}, follow\n"
+LP_LPV = LP
+LP_LPV = physics(LP_LPV, '''        """MW per m3/s for every unit: 9.81e-3 x head x best turbine efficiency x best generator efficiency, with the
+        head from the start levels of the intake and outlet (V0: reservoir -> storage in Mm3)."""
+        cg = {}
+''', '''        """MW per m3/s for every unit and MWh per Mm3 for every plant: 9.81e-3 x head x best turbine efficiency x best generator
+        efficiency, with the head from the start levels of the intake and outlet (V0: reservoir -> storage in Mm3)."""
+        cg, ep = {}, {}
+''')
+LP_LPV = physics(LP_LPV, """            head = max(h_in - h_out, 1.0)
+            for g in UNITS:
+""", """            head = max(h_in - h_out, 1.0)
+            best = 0.0
+            for g in UNITS:
+""")
+LP_LPV = physics(LP_LPV, """                cg[g] = 9.81e-3 * head * eta
+        return cg
+""", """                cg[g] = 9.81e-3 * head * eta
+                best = max(best, cg[g])
+            ep[p] = best / M3S_H
+        return cg, ep
+
+""" + _WATER_POTENTIAL)
+LP_LPV = physics(LP_LPV, """    cg = system.conversions(V0)
+""", """    cg, ep = system.conversions(V0)
+    wv_ratio = {g: ep[plant_of(g)] * M3S_H / cg[g] for g in UNITS}   # an MWh of a less efficient unit costs more water
+""")
+LP_LPV = physics(LP_LPV, """    rvi = {r: j for j, r in enumerate(rivers)}
+    for h in range(H):
+""", """    rvi = {r: j for j, r in enumerate(rivers)}
+    # a river leaving a reservoir costs the water value it skips, so a plant cannot pass its water around the plant below
+    pot, follow = system.water_potential(ep, wv_end)
+    dump_cost = {}
+    for rname in rivers:
+        src = [u for u in system.up.get(rname, []) if system.kind[u] == "reservoir"]
+        if src:
+            dump_cost[rname] = max(0.0, pot[src[0]] - follow(rname)) * M3S_H
+    for h in range(H):
+""")
+LP_LPV = physics(LP_LPV, """            c[ix("p", j, h)] = -P[h] + float(wv_end[RES.index(INTAKE[plant_of(g)])])
+""", """            c[ix("p", j, h)] = -P[h] + float(wv_end[RES.index(INTAKE[plant_of(g)])]) * wv_ratio[g]
+""")
+LP_LPV = physics(LP_LPV, """            c[ix("f", j, h)] = _river_cost(rv)
+""", """            c[ix("f", j, h)] = _river_cost(rv) + dump_cost.get(rname, 0.0)
+""")
+LP_LPV = physics(LP_LPV, """            marg[j] = (P - float(wv_end[RES.index(INTAKE[p])]) - w).astype(np.float32)
+""", """            marg[j] = (P - float(wv_end[RES.index(INTAKE[p])]) * wv_ratio[g] - w).astype(np.float32)
+""")
+SECTION3_LPV = physics(SECTION3_LP, """water value of the plant's intake reservoir.
+""", """water value of the plant's intake reservoir. A river leaving a reservoir costs the water value it skips, so a plant cannot pass
+its water around the plant below for free.
+""")
+FEATURES_LPV = FEATURES.replace("lpm", "lpv")
+LGBM_PARAMS_LPV = physics(LGBM_PARAMS, '''"price_shape", "lpm"]''', '''"price_shape", "lpv"]''')
+FEATURE_LPV_MD = "- `lpv`: the LP effective margin from section 3, and econ features over it"
+
+
+def nn_203(weight, cv, holdout, public):
+    """E0210 and E0210b: the two LightGBM models with the unit network E0203 (3 seeds) at the given weight."""
+    params = physics(NN_PARAMS, """NN = {"width": 256, "gru": 256, "layers": 2, "dropout": 0.2, "lr": 5e-4, "weight_decay": 1e-4, "epochs": 60,
+""", """NN = {"width": 192, "gru": 192, "layers": 2, "dropout": 0.15, "lr": 7e-4, "weight_decay": 1e-4, "epochs": 50,
+""")
+    params = physics(physics(params, "NN_SEEDS = [0]", "NN_SEEDS = [0, 1, 2]"), "NN_WEIGHT = 0.1", f"NN_WEIGHT = {weight}")
+    tag = f"w{round(weight * 100)}"
+    name = "E0210" if weight == 0.1 else "E0210b"
+    run = physics(RUN_NN, "115 minutes in\ntotal", f"RUNTIME_{name} in\ntotal")
+    run = physics(physics(run, "at most 16 GB", f"at most MEMORY_{name}"), ", the network about 10 minutes of it", "")
+    return dict(k=2, out=f"experiments/E0210_blend_147_nn203/Short_notebook_{tag}.ipynb", title="LightGBM and a neural network",
+                models_md=physics(MODELS_NN, "0.9 x (average of the two LightGBM models) + 0.1 x network", f"{1 - weight:.1f} x (average of the two LightGBM models) + {weight} x network"),
+                cv=cv, holdout=holdout, public=public, run_md=run, params=params, nn=True,
+                nn_train_md=f"\nThe network is trained on the same cases with 3 seeds (50 epochs each) and gets weight {weight} in the final blend.\n")
+
+
+def only_lgbm(spec):
+    """A candidate with the plain LightGBM alone has no use for the two-stage class."""
+    return dict(spec, model_code=LGBM_CLASS + """
+
+def make_model(cfg, names):
+    return MODEL_CLASSES[cfg["type"]](cfg, names)
+""", section5="""
+## 5. Models
+
+`LGBM` is a small wrapper around the LightGBM library.
+""")
+
+
+# E0274: the two-stage model does not use the group "extra", which sits in the middle of the matrix
+TRAIN_NO_EXTRA = physics(TRAIN_ONE, """L = 0.0
+for cfg in MODELS:
+""", """def remove_columns_in_place(A, first, count, chunk=1_000_000):
+    \"\"\"Moves the columns after the removed ones to the left, so no new memory is needed. The last count columns are then unused.\"\"\"
+    for i in range(0, len(A), chunk):
+        A[i:i + chunk, first:-count] = A[i:i + chunk, first + count:]
+
+
+L = 0.0
+for cfg in MODELS:
+    if "drop_columns" in cfg:                        # the last model, so the others are done with these columns
+        first, count = cfg["drop_columns"]
+        print("  left out:", names[first], "to", names[first + count - 1])
+        remove_columns_in_place(X, first, count)
+        X_train, X_test = X_train[:, :-count], X_test[:, :-count]
+        names = names[:first] + names[first + count:]
+""")
+_E0274 = candidate_lpz("E0274", "blend_266_267", ["lgbm", "level"], "0.99410", "0.99323", "0.99616")
+_E0274["params"] = physics(_E0274["params"], """"level_base": "lgbm", "num_boost_round": 900,
+     "categorical": ["unit_id"], "params": LGBM_PARAMS},
+""", """"level_base": "lgbm", "num_boost_round": 900,
+     "categorical": ["unit_id"], "params": LGBM_PARAMS, "drop_columns": (243, 17)},    # without the 17 features of "extra"
+""")
+_E0274["models_md"] = physics(_E0274["models_md"], "The tree models use 288 features and 3 seeds each.",
+                              "LightGBM uses 288 features and the two-stage model 271 of them, all except the group `extra`. Each uses 3 seeds.")
+_E0274["train"] = TRAIN_NO_EXTRA
+
+
 # Models tried on the way to a hand-in, written next to their experiment; the hand-in notebooks are not touched
 CANDIDATES = {
+    "E0221": dict(k=1, out="experiments/E0221_blend_213_214/Short_notebook.ipynb", title="LightGBM on LP features",
+                  models_md=MODELS_TREES, cv="0.99163", holdout="0.99192", public="0.99530",
+                  run_md=physics(physics(RUN_CPU, "about 100 minutes", "about RUNTIME_E0221"), "16 GB", "MEMORY_E0221"),
+                  params=LGBM_PARAMS_LPV, nn=False, lp_code=LP_LPV, features=FEATURES_LPV, section3=SECTION3_LPV, feature_md=FEATURE_LPV_MD),
+    "E0210": nn_203(0.1, "0.98883", "0.99025", "0.99311"),
+    "E0210b": nn_203(0.2, "0.98887", "0.99028", "0.99325"),
+    "E0250": dict(k=1, out="experiments/E0250_xgb_level_xplant_extra/Short_notebook.ipynb", title="XGBoost on LP and MILP features",
+                  models_md=physics(MODELS_XGB, "It is trained on the same 198 features as\nour other selected model, with 3 seeds that are averaged.",
+                                    "It is trained on 260 features, with 3 seeds that are averaged."),
+                  cv="0.99380", holdout="0.99291", public="0.99608",
+                  run_md=RUN_MILPN.replace("RUNTIME_MILP", "RUNTIME_E0250").replace("16 GB", "MEMORY_E0250").replace("REPEATED", ""),
+                  params=physics(XGB_PARAMS, '''"lpt", "milpq"]''', '''"lpt", "milpq", "xplant", "extra"]'''), nn=False, milp=True, xgb=True,
+                  lp_code=LP_MILPQN, features=FEATURES_ALLPLANTS, section3=SECTION3_MILPQ, feature_md=FEATURE_ALLPLANTS_MD,
+                  model_code=XGB_CLASS + LEVEL_CLASS_DET, section5=SECTION5_XGB, section6=SECTION6_XGB, train=TRAIN_ONE),
+    "E0264": dict(k=1, out="experiments/E0264_blend_242_233/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
+                  models_md=physics(MODELS_ALLPLANTS, "243 of these features, all except the group `extra`", "198 of these features, all except the groups `xplant` and `extra`"),
+                  cv="0.99384", holdout="0.99325", public="0.99607",
+                  run_md=RUN_MILPN.replace("RUNTIME_MILP", "RUNTIME_E0264").replace("16 GB", "MEMORY_E0264").replace("REPEATED", ""),
+                  params=physics(LGBM_PARAMS_ALLPLANTS, '''"skip_last": 17},    # without the 17 features of "extra"''', '''"skip_last": 62},    # without the 62 features of "xplant" and "extra"'''),
+                  nn=False, milp=True, lp_code=LP_MILPQN, features=FEATURES_ALLPLANTS, section3=SECTION3_MILPQ, feature_md=FEATURE_ALLPLANTS_MD,
+                  model_code=LGBM_CLASS + LEVEL_CLASS_DET, train=TRAIN_ALLPLANTS),
+    "E0266": only_lgbm(candidate_lpz("E0266", "lgbm_lpz_constr2_pk", ["lgbm"], "0.99403", "0.99330", "0.99611")),
+    "E0274": _E0274,
     "E0276": candidate_lpz("E0276", "blend_266_270_nn247", ["lgbm", "xgb"], "0.99425", "0.99334", "0.99629", nn=True),
     "E0277": candidate_lpz("E0277", "blend_266_268_nn247", ["lgbm", "level"], "0.99421", "0.99336", "0.99628", nn=True),
     "E0272": candidate_lpz("E0272", "blend_266_270", ["lgbm", "xgb"], "0.99412", "0.99324", "0.99618"),
