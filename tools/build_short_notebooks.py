@@ -1481,8 +1481,168 @@ FEATURE_ALLPLANTS_MD = FEATURE_MILPQ_MD + """
 - `xplant`: what the LP and the MILP do in each of the 9 plants, the same on every row of a case hour
 - `extra`: price statistics of the week and the 14 days before the case, head and run-of-river share of the unit"""
 
+# The newest models: E0242, E0241 and E0250 with the LP hourly water value, the own gate and minimum volume, and the share of
+# the week above the water value. The groups come last, so the network can use the first 198 columns of the same matrix.
+FEATURES_LPZ = physics(FEATURES_ALLPLANTS, """GROUPS = {"base": g_base,""", '''def _rank_desc(x):
+    """Rank of each hour inside the week, 0 = the highest value."""
+    return H - 1 - x.argsort(-1).argsort(-1)
+
+
+def g_lpz(T, S):
+    """From the LP: the hourly water value that the margin implies, its weekly mean and spread, the rank of the hour's
+    margin inside the week, the weekly means, and the power fraction smoothed and one hour before and after."""
+    m, pf = T["LPM"], T["LPPF"]
+    wv = T["P"][:, None, :] - m
+    return [("lpz_wv", wv), ("lpz_wv_wk", wv.mean(-1, keepdims=True)), ("lpz_wv_std", wv.std(-1, keepdims=True)),
+            ("lpz_m_rank", _rank_last(m)), ("lpz_m_wk", m.mean(-1, keepdims=True)), ("lpz_pf_wk", pf.mean(-1, keepdims=True)),
+            ("lpz_pf_prev", np.concatenate([pf[..., :1], pf[..., :-1]], -1)),
+            ("lpz_pf_next", np.concatenate([pf[..., 1:], pf[..., -1:]], -1))] + [(f"lpz_pf_r{w}", _roll_sum(pf, w) / w) for w in (3, 5, 13, 25)]
+
+
+def g_constr2(T, S):
+    """Minimum flow in the gate of the unit's own intake, absolute and against the plant's discharge, the distance to the
+    minimum volume in hours of full discharge, and the r_Vest_Vassdraget deficit as a share of the week and over 24 h."""
+    n = len(T["P"])
+    own = np.zeros((n, NU, H), np.float32)
+    for j, u in enumerate(UNITS):
+        c = "b_" + INTAKE[plant_of(u)]
+        if c in MINF_COLS:
+            own[:, j] = T["MINF"][:, :, MINF_COLS.index(c)]
+    qmax = S["plant_q_max"].to_numpy(np.float32)
+    rv = T["MINF"][:, :, MINF_COLS.index("r_Vest_Vassdraget")] - T["INF"][:, :, INFLOW_COLS.index("r_Vest_Vassdraget")]
+    in_idx = S["in_idx"].to_numpy()
+    vmin = np.zeros_like(T["VOL"][:, 0])
+    for j, c in enumerate(MINV_COLS):
+        vmin[:, RES.index(c)] = T["MINV"][:, 0, j]
+    gap = (T["VOL"][:, 0, in_idx] - vmin[:, in_idx]) / (qmax[None, :] * 3600 / 1e6)
+    return [("own_bypass", own), ("own_bypass_rel", own / qmax[None, :, None]), ("mv_gap_h", _u(gap)),
+            ("vest_def_frac", _c((rv > 0).mean(1))), ("vest_def_r24", _h(_roll_sum(rv, 25) / 25))]
+
+
+def g_pk(T, S):
+    """Share of the week above the end water value of every plant, and the hours above the threshold minus the rank of the
+    hour (positive = among the best hours), for the own intake and for the LP margin."""
+    P = T["P"]
+    wve = T["WV"][:, 7]
+    out = [(f"pk_{p.replace(' ', '_')}", _c((P > wve[:, [RES.index(INTAKE[p])]]).mean(1))) for p in S["plant"].unique()]
+    wv_in, _ = _wv_in_out(T, S)
+    m = T["LPM"]
+    return out + [("topk", _u((P[:, None, :] > wv_in[:, :, None]).sum(-1)) - _h(_rank_desc(P))),
+                  ("topk_lp", _u((m > 0).sum(-1)) - _rank_desc(m))]
+
+
+GROUPS = {"base": g_base,''')
+FEATURES_LPZ = physics(FEATURES_LPZ, """"xplant": g_xplant, "extra": g_extra}""", """"xplant": g_xplant, "extra": g_extra, "lpz": g_lpz, "constr2": g_constr2, "pk": g_pk}""")
+FEATURE_LPZ_MD = FEATURE_ALLPLANTS_MD + """
+- `lpz`: the hourly water value that the LP margin implies, the rank of the margin in the week, the LP power smoothed in time
+- `constr2`: minimum flow in the gate of the unit's own intake, distance to the minimum volume, the r_Vest_Vassdraget deficit
+- `pk`: share of the week above the end water value of every plant, hours above the threshold minus the rank of the hour"""
+
+_HEAD_LPZ = physics(LGBM_PARAMS_MILPQN, """"lpt", "milpq"]""", """"lpt", "milpq", "xplant", "extra", "lpz", "constr2", "pk"]""")
+_GROUPS_LPZ = _HEAD_LPZ.split("LGBM_PARAMS =")[0]
+_LGBM_LPZ = "LGBM_PARAMS =" + _HEAD_LPZ.split("LGBM_PARAMS =")[1].split("MODELS = [")[0]
+_XGB_LPZ = XGB_PARAMS[XGB_PARAMS.index("XGB_PARAMS ="):XGB_PARAMS.index("MODELS = [")]
+_MEMBERS_LPZ = {"lgbm": """{"name": "LightGBM", "type": "lgbm", "num_boost_round": 900, "categorical": ["unit_id"], "params": LGBM_PARAMS}""",
+                "level": """{"name": "two-stage LightGBM", "type": "level", "level_base": "lgbm", "num_boost_round": 900,
+     "categorical": ["unit_id"], "params": LGBM_PARAMS}""",
+                "xgb": """{"name": "two-stage XGBoost", "type": "level", "level_base": "xgb", "num_boost_round": 800, "params": XGB_PARAMS}"""}
+_TEXT_LPZ = {"lgbm": "LightGBM on one row per (case, unit, hour).",
+             "level": """A two-stage LightGBM. Stage 1 (LightGBM) predicts the share of hours each unit is ON in the week. Stage 2 (LightGBM) is
+   the hourly model with the 14 weekly predictions of the case added as features.""",
+             "xgb": """A two-stage XGBoost. Stage 1 (LightGBM) predicts the share of hours each unit is ON in the week. Stage 2 (XGBoost) is the
+   hourly model with the 14 weekly predictions of the case added as features."""}
+_NAME_LPZ = {"lgbm": "LightGBM", "level": "two-stage LightGBM", "xgb": "two-stage XGBoost"}
+MIXED_CLASS = (physics(LGBM_CLASS, """MODEL_CLASSES = {"lgbm": LGBM}\n""", "")
+               + physics(XGB_CLASS, """MODEL_CLASSES = {"xgb": XGB}""", """MODEL_CLASSES = {"lgbm": LGBM, "xgb": XGB}""") + LEVEL_CLASS_DET)
+TRAIN_NN_LPZ = """
+standardize_in_place(X[:, :NN_FEATURES], n_train_rows)                # the trees are done with X
+X_cases = X.reshape(n_train + n_test, NU, H, -1)[..., :NN_FEATURES]   # views, no copies
+p_nn = 0.0
+for seed in NN_SEEDS:
+    p_nn = p_nn + fit_predict_unit_nn(X_cases[:n_train], raw["Y"], X_cases[n_train:], NN, seed) / len(NN_SEEDS)
+    print(f"  unit NN, seed {seed} done, {time.time() - T0:.0f} s")
+prob = (1 / (1 + np.exp(-((1 - NN_WEIGHT) * L + NN_WEIGHT * logit(p_nn))))).reshape(n_test, -1)
+"""
+RUN_NN_LPZ = """The trees run on the CPU and the network on one GPU. Install a CUDA build of PyTorch 2.14.1 (pytorch.org lists the pip
+command for each CUDA version). We ran it on IDUN on one NVIDIA A100 (PyTorch 2.14.1, CUDA 13.0) with 4 CPU cores and 32 GB RAM:
+about RUNTIME_E in total and at most MEMORY_E of memory, the network about 35 minutes of it. Most of the time is the MILP
+(section 3). The MILP has no time limit and the trees use fixed seeds and 4 threads, so their part of the result does not depend
+on the speed of the machine. Without a GPU the notebook still runs, but the network then takes far longer than the time limit."""
+
+
+def candidate_lpz(exp, folder, members, cv, holdout, public, nn=False):
+    """A candidate on the 288 features: an average in logit space of the tree models, and with nn=True the network at weight 0.1."""
+    uses_xgb, uses_lgbm = "xgb" in members, any(m != "xgb" for m in members)
+    params = _GROUPS_LPZ + (_LGBM_LPZ if uses_lgbm else "") + (_XGB_LPZ if uses_xgb else "")
+    params += "MODELS = [\n" + "".join(f"    {_MEMBERS_LPZ[m]},\n" for m in members) + "]\n"
+    params += "SEEDS = [0, 1, 2]       # every model is trained once per seed and the predictions are averaged\n"
+    items = [_TEXT_LPZ[m] for m in members]
+    names = [_NAME_LPZ[m] for m in members]
+    if nn:
+        params += """
+# the unit network (section 5), on the 198 features up to "milpq"; its weight in the blend is NN_WEIGHT, the trees share the rest
+NN = {"width": 256, "gru": 256, "layers": 2, "dropout": 0.2, "lr": 5e-4, "weight_decay": 1e-4, "epochs": 60,
+      "batch_size": 8}
+NN_FEATURES = 198
+NN_SEEDS = [0, 1, 2]
+NN_WEIGHT = 0.1
+"""
+        items.append("""A neural network on the first 198 features. It reads the features of a case as one 168-hour sequence per unit, so it
+   sees the order of the hours and the 14 units of the case together.""")
+    if len(items) == 1:
+        models_md = "The final prediction comes from one model, trained on 288 features with 3 seeds that are averaged.
+
+" + items[0]
+    else:
+        models_md = "The prediction blends these models in logit space:\n\n" + "\n".join(f"{i + 1}. {t}" for i, t in enumerate(items))
+        models_md += "\n\nThe tree models use 288 features and 3 seeds each."
+        models_md += (" In logit space: 0.9 x (average of the tree models) + 0.1 x network. The network alone is weaker than the\ntrees, but its errors differ from theirs."
+                      if nn else " They get equal weights.")
+    section5 = None
+    if uses_xgb and uses_lgbm:
+        section5 = """
+## 5. Models
+
+`LGBM` and `XGB` are small wrappers around the two libraries. `LevelModel` is the two-stage model: it first predicts how many
+hours each unit runs in the week and then adds these predictions as features to the hourly model.
+"""
+    elif uses_xgb:
+        section5 = SECTION5_XGB
+    joined = ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
+    section6 = f"""
+## 6. Train and predict
+
+{joined} {'are' if len(names) > 1 else 'is'} trained on all 2,922 training cases with 3 seeds and averaged{' in logit space with equal weights' if len(names) > 1 else ''}.
+"""
+    run_md = (RUN_NN_LPZ.replace("RUNTIME_E", "RUNTIME_" + exp).replace("MEMORY_E", "MEMORY_" + exp) if nn
+              else RUN_MILPN.replace("RUNTIME_MILP", "RUNTIME_" + exp).replace("16 GB", "MEMORY_" + exp).replace("REPEATED", ""))
+    spec = dict(k=1, out=f"experiments/{exp}_{folder}/Short_notebook.ipynb",
+                title=" + ".join(names + (["neural network"] if nn else [])) + " on LP and MILP features",
+                models_md=models_md, cv=cv, holdout=holdout, public=public, run_md=run_md, params=params, nn=nn, milp=True, xgb=uses_xgb,
+                lp_code=LP_MILPQN, features=FEATURES_LPZ, section3=SECTION3_MILPQ, feature_md=FEATURE_LPZ_MD,
+                model_code=(MIXED_CLASS if uses_xgb and uses_lgbm else XGB_CLASS + LEVEL_CLASS_DET if uses_xgb else LGBM_CLASS + LEVEL_CLASS_DET),
+                section6=section6, train=TRAIN_ONE)
+    if section5:
+        spec["section5"] = section5
+    if nn:
+        spec.update(train_nn=TRAIN_NN_LPZ, nn_md="""
+The network sees the first 198 features, arranged as (case, unit, hour, feature). Each unit's week goes through a shared encoder
+(convolutions over neighbouring hours and a bidirectional GRU over the whole week), and the mean over the 14 units is fed back so
+the units of a plant can coordinate. Features are scaled with the mean and standard deviation of the training rows.
+""", nn_train_md="""
+The network is trained on the same cases with 3 seeds (60 epochs each) and gets weight 0.1 in the final blend.
+""")
+    return spec
+
+
 # Models tried on the way to a hand-in, written next to their experiment; the hand-in notebooks are not touched
 CANDIDATES = {
+    "E0276": candidate_lpz("E0276", "blend_266_270_nn247", ["lgbm", "xgb"], "0.99425", "0.99334", "0.99629", nn=True),
+    "E0277": candidate_lpz("E0277", "blend_266_268_nn247", ["lgbm", "level"], "0.99421", "0.99336", "0.99628", nn=True),
+    "E0272": candidate_lpz("E0272", "blend_266_270", ["lgbm", "xgb"], "0.99412", "0.99324", "0.99618"),
+    "E0275": candidate_lpz("E0275", "blend_266_268_270", ["lgbm", "level", "xgb"], "0.99412", "0.99322", "0.99620"),
+    "E0273": candidate_lpz("E0273", "blend_266_268", ["lgbm", "level"], "0.99409", "0.99324", "0.99617"),
+    "E0270": candidate_lpz("E0270", "xgb_extra_lpz_constr2_pk", ["xgb"], "0.99395", "0.99299", "0.99615"),
     "E0246": dict(k=1, out="experiments/E0246_blend_242_241/Short_notebook.ipynb", title="LightGBM on LP and MILP features",
                   models_md=MODELS_ALLPLANTS, cv="0.9939", holdout="0.9932", public="0.9961",
                   run_md=RUN_MILPN.replace("RUNTIME_MILP", "RUNTIME_E0246").replace("16 GB", "MEMORY_E0246").replace("REPEATED", ""),
@@ -1586,12 +1746,12 @@ hours each unit runs in the week and then adds these predictions as features to 
 """))
     code(spec.get("model_code", LGBM_CLASS + LEVEL_CLASS))
     if spec["nn"]:
-        md("""
+        md(spec.get("nn_md", """
 The network sees the same 193 features as the trees, arranged as (case, unit, hour, feature). Each unit's week goes
 through a shared encoder (convolutions over neighbouring hours and a bidirectional GRU over the whole week), and the
 mean over the 14 units is fed back so the units of a plant can coordinate. Features are scaled with the mean and
 standard deviation of the training rows.
-""")
+"""))
         code(NN_CLASS)
 
     md(spec.get("section6", """
@@ -1602,10 +1762,10 @@ weights.
 """))
     code(spec.get("train", TRAIN))
     if spec["nn"]:
-        md("""
+        md(spec.get("nn_train_md", """
 The network is trained on the same cases with one seed (60 epochs) and gets weight 0.1 in the final blend.
-""")
-        code(TRAIN_NN)
+"""))
+        code(spec.get("train_nn", TRAIN_NN))
     else:
         code(PROB)
     code(WRITE)
