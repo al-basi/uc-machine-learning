@@ -1,6 +1,6 @@
 # Oversikt: toppmodeller, innlevering og tester
 
-Sist oppdatert 2026-11-04 11:55. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
+Sist oppdatert 2026-11-04 17:10. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
 
 Alle scorer per eksperiment står i `MODELS_AND_SCORES.md`. Dev og holdout under er for snittet av seeds der ikke annet står.
 
@@ -130,17 +130,33 @@ Alle kjørt på 4 CPU og 32 GB uten nettverk. Node a er nyere, node b er gammel.
 
 Resultatene er identiske mellom nodetypene. **E0235 og E0246 går over 12 timer på den gamle noden** (13,1 og 13,7 t). E0272 og E0276 blir lengre enn E0265. Trening på hver 3. time er reserven, men den sparer bare en liten del av tiden.
 
-| Kjører nå | Hvorfor |
+| Kjører nå | Status |
 |---|---|
-| Notebook på 4 CPU / 32 GB, ny node: E0272, E0275, E0273, E0270 | Klare til innlevering |
-| Notebook på gammel node: E0272 | Verste fall for tiden |
-| Notebook på A100 og 4 CPU / 32 GB: E0276 (to kjøringer), E0277 | Klare til innlevering. To kjøringer viser hvor mye GPU-resultatet varierer |
-| Prøvekjøring av E0276 og E0275 med LP og MILP fra lageret | Finner minne- og kodefeil etter noen timer i stedet for etter ti |
-| E0278: E0266 + alle gjenværende små positive grupper | Ligger an til å tape: 2019 −0,00011 |
-| E0279: E0266 med læringsrate 0,025 og 1800 runder | Ikke ferdig |
-| E0280: E0266 med `min_data_in_leaf` 5000 og `lambda_l2` 30 | Ligger an til å tape: 2020 −0,00023 |
-| E0281: E0266 med `extra_trees`, E0282: E0270 med dybdebegrensede trær | Nye medlemmer. Vurderes på gevinst i blandingen |
-| E0283: nevralt nett med tre nye seeds | Kan løfte nettet og blandingen |
+| Notebook på 4 CPU / 32 GB, ny node: E0272, E0275, E0273, E0270 | Startet 11:50 |
+| Notebook på gammel node: E0272 | Startet 11:50 |
+| Notebook på A100 eller H100 og 4 CPU / 32 GB: E0276 (to kjøringer), E0277 | **I kø.** Estimert start 12.–14. november, altså etter fristen |
+| Prøvekjøring av E0277 med LP og MILP fra lageret | I kø |
+| Minnemåling av E0272 | Kjører |
+
+### Prøvekjøringer med LP og MILP fra lageret
+
+| Notebook | Tid uten LP og MILP | Toppminne | Spearman mot Kaggle-filen | Største forskjell |
+|---|---|---|---|---|
+| E0276 på A100 | 159 min, nettet 34 av dem | **30,3 GiB av 32** | 0,9999998 | 0,0030 |
+| E0275 på ny node | 158 min | 28,7 GiB av 32 | 1,0 | 0,0022 |
+
+Begge gir samme prediksjon som på Kaggle. **Minnet er for nært grensen.** Toppen er i tremodellene, ikke i nettet.
+
+### Siste tester på modellene
+
+| Test | Dev mot utgangspunktet | Vurdering |
+|---|---|---|
+| E0278: E0266 + alle gjenværende små grupper | +0,00002 (−0,00011 / +0,00002 / +0,00013) | Forkastet |
+| E0279: læringsrate 0,025, 1800 runder | +0,00006 per seed, +0,00001 på snittet | Forkastet, omtrent 3 ganger så lang trening |
+| E0280: `min_data_in_leaf` 5000, `lambda_l2` 30 | −0,00007 | Forkastet |
+| E0281: `extra_trees` | −0,00021. I E0276: −0,00001 med vekt 0,1 | Forkastet |
+| E0282: XGBoost med dybdegrense | +0,00005. I stedet for E0270 i E0276: 0,00000 | Ikke brukt |
+| E0283: nevralt nett med tre nye seeds | Seks seeds i E0276: +0,00001. Med vekt 0,15: +0,00002 | Ikke brukt |
 
 Kolonnesjekk: alle 288 kolonnene i notebooken er identiske med modellene på Kaggle, og treningskoden til alle seks kandidatene er kjørt på et lite utvalg.
 
