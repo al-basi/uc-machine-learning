@@ -1590,9 +1590,7 @@ NN_WEIGHT = 0.1
         items.append("""A neural network on the first 198 features. It reads the features of a case as one 168-hour sequence per unit, so it
    sees the order of the hours and the 14 units of the case together.""")
     if len(items) == 1:
-        models_md = "The final prediction comes from one model, trained on 288 features with 3 seeds that are averaged.
-
-" + items[0]
+        models_md = "The final prediction comes from one model, trained on 288 features with 3 seeds that are averaged.\n\n" + items[0]
     else:
         models_md = "The prediction blends these models in logit space:\n\n" + "\n".join(f"{i + 1}. {t}" for i, t in enumerate(items))
         models_md += "\n\nThe tree models use 288 features and 3 seeds each."
