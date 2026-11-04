@@ -1,6 +1,6 @@
 # Oversikt: toppmodeller, innlevering og tester
 
-Sist oppdatert 2026-11-04 11:00. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
+Sist oppdatert 2026-11-04 11:40. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
 
 Alle scorer per eksperiment står i `MODELS_AND_SCORES.md`. Dev og holdout under er for snittet av seeds der ikke annet står.
 
@@ -41,19 +41,19 @@ Mye av gevinsten kommer fortsatt fra 2020.
 
 Treningsetikettene er permutert, og scoren er mot de ekte etikettene. Forventet rundt 0,5 over alle år.
 
-| Modell | Over alle år | Innen år |
-|---|---|---|
-| E0242 | 0,51041 | 0,56272 |
-| E0241 | 0,51776 | 0,46677 |
-| **E0266** | **0,53529** (0,52622 / 0,54760 / 0,53206) | 0,55034 |
-| E0268 | 0,50082 | 0,41988 |
-| E0270 | 0,50249 | |
+| Modell | Over alle år, per permutasjon | Snitt | Innen år |
+|---|---|---|---|
+| E0242 | 0,51041 / 0,48269 / 0,49345 | 0,49552 | 0,56272 |
+| E0241 | 0,51776 | | 0,46677 |
+| **E0266** | 0,53529 / 0,49999 / 0,48873 / 0,52624 / 0,48823 | **0,50770** | 0,55034 |
+| E0268 | 0,50082 | | 0,41988 |
+| E0270 | 0,50249 / 0,48684 / 0,47494 | 0,48809 | |
 
-**E0266 er ikke avklart.** Alle tre årene ligger over 0,5 over alle år, og den er høyere enn E0242. Det er bare én permutasjon, og støyen per år er rundt ±0,05, så det kan være tilfeldig. Fire nye permutasjoner av E0266 kjører, med E0242 og E0270 som kontroll. E0266 er med i alle de fem øverste blandingene.
+**E0266 er avklart.** Den første verdien på 0,535 var støy: snittet av fem permutasjoner er 0,508, med standardfeil rundt 0,010.
 
 ## 3. De fire høyest rangerte for innlevering
 
-Rangert på dev, holdout og robusthetstesten. Public er bare en sjekk. Alt med E0266 forutsetter at shuffle-testen er i orden.
+Rangert på dev, holdout og robusthetstesten. Public er bare en sjekk.
 
 | Rang | Modell | Hvorfor | Risiko |
 |---|---|---|---|
@@ -78,7 +78,7 @@ Gevinsten er liten, men positiv overalt. Regelen sier også at en notebook må g
 
 ### Par
 
-**Anbefaling nå: E0276 + E0246, hvis nevralt nett godkjennes og E0266 består shuffle-testen.** Uten nevralt nett: E0272 + E0246.
+**Anbefaling nå: E0276 + E0246, hvis nevralt nett godkjennes.** Uten nevralt nett: E0272 + E0246.
 
 | Par | Forventet maks, fremover | Nummer to vinner i |
 |---|---|---|
@@ -132,7 +132,9 @@ Resultatene er identiske mellom nodetypene. **E0235 og E0246 går over 12 timer 
 
 | Kjører nå | Hvorfor |
 |---|---|
-| Shuffle over alle år: E0266 med 4 nye permutasjoner, E0242 og E0270 med 2 hver | Avklarer E0266 |
+| E0278: E0266 + alle gjenværende små positive grupper (`ucdp`, `lpsys`, `hl`, `budget`, `spill`, `wbal`, `plan`) | Siste rest av feature-gevinstene |
+| E0279: E0266 med læringsrate 0,025 og 1800 runder | Sist testet ved dev rundt 0,988, før MILP, `xplant` og `extra` |
+| E0280: E0266 med `min_data_in_leaf` 5000 og `lambda_l2` 30 | Sist testet ved dev rundt 0,984 |
 
 Neste steg: notebook for den valgte modellen. Den trenger `lpz`, `constr2`, `pk` og en vei for XGBoost + LightGBM, og nevralt nett på GPU hvis det godkjennes.
 
