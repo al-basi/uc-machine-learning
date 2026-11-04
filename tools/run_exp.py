@@ -197,6 +197,7 @@ def main():
     ap.add_argument("--holdout", action="store_true")
     ap.add_argument("--no-full", action="store_true")
     ap.add_argument("--seeds", type=int, nargs="*")
+    ap.add_argument("--shuffle-seed", type=int, default=12345, help="seed of the label permutation of --shuffle-labels")
     ap.add_argument("--shuffle-labels", choices=["case", "cell", "all"],
                     help="leakage audit (1 seed, no holdout/full fit). Labels are permuted within each calendar year, "
                          "so no validation-year labels move into training. case: whole 14x168 blocks move between "
@@ -253,7 +254,7 @@ def main():
     print(f"features: {len(names)} cols, {X.shape[0]} rows, built in {time.time() - t1:.0f}s", flush=True)
     yrow = Y.reshape(-1).astype(np.float32)
     if a.shuffle_labels:
-        rng = np.random.default_rng(12345)
+        rng = np.random.default_rng(a.shuffle_seed)
         yr = pd.DatetimeIndex(D["train_cases"]["starttime"]).year.to_numpy()
         Ys = rng.permutation(Y.reshape(-1)).reshape(Y.shape) if a.shuffle_labels == "all" else Y.copy()
         for y_ in (np.unique(yr) if a.shuffle_labels != "all" else []):
@@ -325,7 +326,8 @@ def main():
         oof_df.insert(0, "Run No", D["train_cases"]["Run No"].to_numpy()[va_all])
         if a.shuffle_labels:
             res.update({"shuffle_labels": a.shuffle_labels, "git_commit": git_hash(), "runtime_min": (time.time() - t0) / 60})
-            (exp_dir / f"metrics_shuffle_{a.shuffle_labels}.json").write_text(json.dumps(res, indent=1, default=str))
+            perm = "" if a.shuffle_seed == 12345 else f"_p{a.shuffle_seed}"
+            (exp_dir / f"metrics_shuffle_{a.shuffle_labels}{perm}.json").write_text(json.dumps(res, indent=1, default=str))
             print("label shuffle test written", flush=True)
             return
         oof_df.to_parquet(art / ("oof_screen.parquet" if a.screen else "oof.parquet"))

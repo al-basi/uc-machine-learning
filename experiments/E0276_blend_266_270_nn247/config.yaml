@@ -1,0 +1,38 @@
+exp_id: E0276
+parent_id: E0272
+hypothesis: 'E0272 with the unit NN at weight 0.1 set before the run. The NN limit (+0.0002 on dev) is not met: +0.00013,
+  holdout +0.00010. Needs a GPU in the notebook.'
+change: logit blend 0.45 x E0266 0.45 x E0270 0.1 x E0247
+model_family: blend
+uses_future_volume: false
+members:
+- E0266
+- E0270
+- E0247
+weights:
+- 0.45
+- 0.45
+- 0.1
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpqn
+  - xplant
+  - extra
+  - lpz
+  - constr2
+  - pk
+model:
+  type: blend

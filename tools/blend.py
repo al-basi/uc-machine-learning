@@ -89,6 +89,12 @@ def main():
                             "weights": [float(x) for x in w]}
         print(f"  {yr}: weighted {res['folds'][yr]['auc_seed_mean']:.5f}  plain {res['folds'][yr]['plain_avg']:.5f}  "
               f"w={np.round(w, 3).tolist()}", flush=True)
+    if "weights" in cfg:  # fixed weights set before the run
+        for yr in (2019, 2020, 2021):
+            te = years == yr
+            res["folds"][yr]["fixed"] = micro_auc(y[te], sum(wi * L[te] for wi, L in zip(cfg["weights"], Ls)))
+        res["cv_fixed"] = float(np.mean([v["fixed"] for v in res["folds"].values()]))
+        print(f"CV fixed weights {res['cv_fixed']:.5f}", flush=True)
     res["cv_mean"] = float(np.mean([v["auc_seed_mean"] for v in res["folds"].values()]))
     res["cv_plain_avg"] = float(np.mean([v["plain_avg"] for v in res["folds"].values()]))
     res["seed_std"] = None
@@ -97,7 +103,7 @@ def main():
     res["per_unit_auc"] = per_unit_auc(y, 1 / (1 + np.exp(-blend_oof)))
     print(f"CV weighted {res['cv_mean']:.5f} plain {res['cv_plain_avg']:.5f}; final weights {res['weights_all']}", flush=True)
     use_plain = cfg.get("use_plain_average", False)
-    wf = np.ones(len(members)) / len(members) if use_plain else w_all
+    wf = np.array(cfg["weights"], float) if "weights" in cfg else np.ones(len(members)) / len(members) if use_plain else w_all
     cols = D["sample_cols"][1:]
     if a.holdout:
         h0 = pd.read_parquet(find_exp(members[0]) / "artifacts" / "holdout_pred.parquet")

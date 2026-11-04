@@ -1,0 +1,34 @@
+exp_id: E0273
+parent_id: E0265
+hypothesis: 'Same features as E0272 in both but two LightGBM models. Tells whether the second family in E0272 matters: dev
+  0.99409, holdout 0.99324, forward mean 0.99380.'
+change: plain logit average of E0266 + E0268
+model_family: blend
+uses_future_volume: false
+members:
+- E0266
+- E0268
+use_plain_average: true
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpqn
+  - xplant
+  - extra
+  - lpz
+  - constr2
+  - pk
+model:
+  type: blend
