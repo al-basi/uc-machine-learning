@@ -165,4 +165,4 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   only for passing experiments. From 13:30 on: dev CV first (`--no-full`), holdout via `--holdout-only` only after a pass.
 
 ## Open questions
-- none yet
+- 2026-11-04 19:33: `ssh idun` fails with a changed host key for idun-login1.hpc.ntnu.no (stored ED25519 SHA256:zBKi9KFt3ax9F4baj+V/w8KDh/PbIzmI3AE6H1wZNhE, offered SHA256:KPQKCE7y/YWZi84ZZyAK5ROAhEwvB4Iw6riuwFv//Q4). It worked at 17:06. idun-login2 still offers the stored key. known_hosts is unchanged and nothing was connected to; IDUN is skipped until Alper decides.
