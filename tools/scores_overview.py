@@ -33,9 +33,16 @@ CANDIDATES = [
          notebook="experiments/E0226_blend_222_223/Short_notebook.ipynb",
          run="IDUN 4 cpu / 32 GB: 286 min, 15.75 GB, Spearman 0.99939, notebook output public 0.99599"),
     dict(exp="E0235", what="E0226 with the MILP solved without a time limit (E0232 + E0233)",
-         notebook="in progress", run="verification on IDUN 4 cpu / 32 GB is running"),
+         notebook="experiments/E0235_blend_232_233/Short_notebook.ipynb",
+         run="IDUN 4 cpu / 32 GB: 520 min, 15.7 GB, notebook output public 0.99599; 787 min on the old node"),
     dict(exp="E0246", what="E0235 with the LP and MILP result of every plant on every row, price statistics for the plain model (E0242 + E0241)",
-         notebook="not yet", run="not verified yet"),
+         notebook="experiments/E0246_blend_242_241/Short_notebook.ipynb",
+         run="IDUN 4 cpu / 32 GB: 524 min, 19.6 GB, Spearman 1.0, notebook output public 0.99610; 823 min on the old node"),
+    dict(exp="E0265", what="E0242 + E0244: both with the result of every plant and the price statistics",
+         notebook="experiments/E0265_blend_242_244/Short_notebook.ipynb",
+         run="IDUN 4 cpu / 32 GB: 557 min, 20.2 GB, Spearman 1.0, notebook output public 0.99612"),
+    dict(exp="E0272", what="LightGBM + two-stage XGBoost with lpz, constr2 and pk (E0266 + E0270)", notebook="not yet", run="not verified yet"),
+    dict(exp="E0276", what="E0272 with the unit NN E0247 at weight 0.1 (needs a GPU)", notebook="not yet", run="not verified yet"),
 ]
 # dev years / holdout of blends without metrics.json (from experiments/E0210_blend_147_nn203/notes.md)
 MANUAL = {"E0210": dict(y2019=0.99039, y2020=0.98584, y2021=0.99027, dev=0.98883, holdout=0.99025),

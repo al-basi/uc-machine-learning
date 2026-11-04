@@ -1,6 +1,6 @@
 exp_id: E0277
 parent_id: E0273
-hypothesis: E0273 with the unit NN at weight 0.1 set before the run. Dev 0.99422, holdout 0.99336, forward mean 0.99393. Needs
+hypothesis: E0273 with the unit NN at weight 0.1 set before the run. Dev 0.99421, holdout 0.99336, forward mean 0.99393. Needs
   a GPU in the notebook.
 change: logit blend 0.45 x E0266 0.45 x E0268 0.1 x E0247
 model_family: blend

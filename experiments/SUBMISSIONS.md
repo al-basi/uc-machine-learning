@@ -34,3 +34,13 @@ Message format: `<EXP_ID> <short git hash> cv=<dev cv mean>`. Daily cap for the 
 | 2026-11-03 22:14 CET | E0265 | c3c2070 | 0.99389 | 0.99315 | 0.99612 | plain logit average of E0242 + E0244. Full fit from the pipeline (28 threads), not notebook output. |
 | 2026-11-03 22:14 CET | E0235 | c3c2070 | 0.99367 | 0.99315 | 0.99599 | output of the notebook, run a: IDUN 4 cpu / 32 GB, network blocked, 520 min, 15.7 GB. Spearman 0.99999994 vs the Kaggle file, largest difference 0.005. |
 | 2026-11-03 23:55 CET | E0250 | bfbfb06 | 0.99380 | 0.99291 | 0.99608 | two-stage XGBoost + xplant + extra. Full fit from the pipeline (16 threads), not notebook output. |
+| 2026-11-04 10:41 CET | E0246 | c1fa87b | 0.99389 | 0.99320 | 0.99610 | output of the notebook, runs a and b identical: IDUN 4 cpu / 32 GB, network blocked, 524 min and 19.6 GB on the newer node, 823 min on the old one. Spearman 1.0 vs the Kaggle file, largest difference 0.0031. |
+| 2026-11-04 10:41 CET | E0265 | c1fa87b | 0.99389 | 0.99315 | 0.99612 | output of the notebook, run a: IDUN 4 cpu / 32 GB, network blocked, 557 min, 20.2 GB. Spearman 1.0 vs the Kaggle file, largest difference 0.0017. |
+| 2026-11-04 10:41 CET | E0266 | c1fa87b | 0.99403 | 0.99330 | 0.99611 | LightGBM + lpz, constr2, pk. Full fit from the pipeline, not notebook output. |
+| 2026-11-04 10:41 CET | E0270 | c1fa87b | 0.99395 | 0.99299 | 0.99615 | two-stage XGBoost + extra, lpz, constr2, pk. Full fit from the pipeline, not notebook output. |
+| 2026-11-04 10:52 CET | E0272 | 6f34599 | 0.99412 | 0.99324 | 0.99618 | plain logit average of E0266 + E0270. Full fits from the pipeline, not notebook output. |
+| 2026-11-04 10:52 CET | E0273 | 6f34599 | 0.99409 | 0.99324 | 0.99617 | plain logit average of E0266 + E0268. Full fits from the pipeline, not notebook output. |
+| 2026-11-04 10:52 CET | E0274 | 6f34599 | 0.99410 | 0.99323 | 0.99616 | plain logit average of E0266 + E0267. Full fits from the pipeline, not notebook output. |
+| 2026-11-04 10:52 CET | E0275 | 6f34599 | 0.99412 | 0.99322 | 0.99620 | plain logit average of E0266 + E0268 + E0270. Full fits from the pipeline, not notebook output. |
+| 2026-11-04 10:52 CET | E0276 | 6f34599 | 0.99425 | 0.99334 | 0.99629 | 0.45 E0266 + 0.45 E0270 + 0.1 unit NN E0247 (logit). Full fits from the pipeline, not notebook output. The NN limit is not met on dev. |
+| 2026-11-04 10:52 CET | E0277 | 6f34599 | 0.99421 | 0.99336 | 0.99628 | 0.45 E0266 + 0.45 E0268 + 0.1 unit NN E0247 (logit). Full fits from the pipeline, not notebook output. The NN limit is not met on dev. |
