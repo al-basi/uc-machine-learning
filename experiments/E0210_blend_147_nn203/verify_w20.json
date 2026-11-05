@@ -1,0 +1,17 @@
+{
+ "notebook": "experiments/E0210_blend_147_nn203/Short_notebook_w20.ipynb",
+ "returncode": 0,
+ "wall_min": 110.1127829114596,
+ "peak_ram_gb": 15.811432448,
+ "threads": 4,
+ "network": "blocked (non-localhost)",
+ "machine": "IDUN idun-01-06 Slurm job 25915562 (4 cpus, 32768 MB)",
+ "workdir": "/tmp/verify_oresjx5u",
+ "same_ids": true,
+ "same_columns": true,
+ "spearman": 0.9999439189973854,
+ "max_abs_diff": 0.09678300000000001,
+ "mean_abs_diff": 0.0010526577768003754,
+ "passed": true,
+ "sha256": "b164027099fae338ef8ce75470cbc3add7a31f5865dd47ee298dae753f3f0e5f"
+}
