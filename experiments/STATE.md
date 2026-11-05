@@ -175,3 +175,6 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   E0272 b on the old pe630 node: 835 min (over 12 h), same sha as a. whydiff2: fresh LP and MILP equal the cache for all 3647 cases (5 decimals),
   rehearsals of E0250/E0264/E0266/E0274 with the cache match (>= 0.9999997). Every model with lpz/constr2/pk differs, models without them match; cause not confirmed.
   The notebook outputs of E0221, E0266, E0274, E0276, E0277 are not submitted to Kaggle, so their public score is unknown.
+- 2026-11-06 00:16: notebook outputs submitted. E0276 0.99629 and E0277 0.99628 (equal to the pipeline files), E0266 0.99609 (-0.00002),
+  E0274 0.99619 (+0.00003), E0221 0.99533 (+0.00003). By mistake the old notebook outputs E0046-E0133 and E0212 were also submitted
+  (all equal to their pipeline files). kaggle-submissions-notebook/OVERSIKT.md now has a "Kan leveres" column: all 31 notebooks can be handed in.

@@ -1,6 +1,6 @@
 # Oversikt: toppmodeller, innlevering og tester
 
-Sist oppdatert 2026-11-06 14:00. Alle innsendinger over VT1 med notebook, maskinvare og tid ligger i `kaggle-submissions-notebook/OVERSIKT.md`. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
+Sist oppdatert 2026-11-06 14:30. Alle innsendinger over VT1 med notebook, maskinvare og tid ligger i `kaggle-submissions-notebook/OVERSIKT.md`. Dev = snitt av 2019, 2020 og 2021. Holdout = 2022. Public = 2023, private = 2024, og private er det som teller. Karakteren bruker den beste av våre to valgte innleveringer på private.
 
 Alle scorer per eksperiment står i `MODELS_AND_SCORES.md`. Dev og holdout under er for snittet av seeds der ikke annet står.
 
@@ -8,15 +8,15 @@ Alle scorer per eksperiment står i `MODELS_AND_SCORES.md`. Dev og holdout under
 
 | Modell | Hva det er | Dev | Holdout | Public | Notebook på 4 CPU / 32 GB |
 |---|---|---|---|---|---|
-| **E0276** | 0,45 E0266 + 0,45 E0270 + 0,1 nevralt nett E0247 | **0,99425** | 0,99334 | **0,99629** | Ferdig på H100: 564 og 557 min, 30,9 GB, a og b er identiske. Ikke lik Kaggle-filen, notebook-filen ikke sendt inn |
-| **E0277** | 0,45 E0266 + 0,45 E0268 + 0,1 nevralt nett E0247 | 0,99421 | **0,99336** | 0,99628 | Ferdig på H100: 570 min, 22,5 GB. Ikke lik Kaggle-filen, notebook-filen ikke sendt inn |
+| **E0276** | 0,45 E0266 + 0,45 E0270 + 0,1 nevralt nett E0247 | **0,99425** | 0,99334 | **0,99629** | Ferdig på H100: 564 og 557 min, 30,9 GB, a og b er identiske. Notebook-fil 0,99629, lik Kaggle-filen på public |
+| **E0277** | 0,45 E0266 + 0,45 E0268 + 0,1 nevralt nett E0247 | 0,99421 | **0,99336** | 0,99628 | Ferdig på H100: 570 min, 22,5 GB. Notebook-fil 0,99628, lik Kaggle-filen på public |
 | E0275 | E0266 + E0268 + E0270 | 0,99412 | 0,99322 | 0,99620 | Notebook-fil 0,99620, men ikke lik Kaggle-filen (del 5) |
 | **E0272** | E0266 + E0270: LightGBM + totrinns XGBoost | 0,99412 | 0,99324 | 0,99618 | Notebook-fil 0,99618, men ikke lik Kaggle-filen (del 5). 835 min på gammel node, over 12 t |
 | E0273 | E0266 + E0268 | 0,99409 | 0,99324 | 0,99617 | Notebook-fil 0,99617, men ikke lik Kaggle-filen (del 5) |
-| E0274 | E0266 + E0267 | 0,99410 | 0,99323 | 0,99616 | 564 min, 21,6 GB. Ikke lik Kaggle-filen, notebook-filen ikke sendt inn |
+| E0274 | E0266 + E0267 | 0,99410 | 0,99323 | 0,99616 | 564 min, 21,6 GB. Notebook-fil 0,99619 (+0,00003) |
 | E0270 | Totrinns XGBoost med `xplant`, `extra`, `lpz`, `constr2`, `pk` | 0,99395 | 0,99299 | 0,99615 | Notebook-fil 0,99617, men ikke lik Kaggle-filen (del 5) |
 | **E0265** | E0242 + E0244 | 0,99389 | 0,99315 | 0,99612 | Godkjent: 557 min, 20,2 GB, notebook-resultat 0,99612 |
-| E0266 | LightGBM med `xplant`, `extra`, `lpz`, `constr2`, `pk` | 0,99403 | 0,99330 | 0,99611 | 530 min, 16,2 GB. Ikke lik Kaggle-filen (Spearman 0,99902), notebook-filen ikke sendt inn |
+| E0266 | LightGBM med `xplant`, `extra`, `lpz`, `constr2`, `pk` | 0,99403 | 0,99330 | 0,99611 | 530 min, 16,2 GB. Notebook-fil 0,99609 (−0,00002), Spearman 0,99902 |
 | **E0246** | E0242 + E0241 | 0,99389 | 0,99320 | 0,99610 | Godkjent to ganger: 524 og 823 min, 19,6 GB, notebook-resultat 0,99610 |
 | E0250 | Totrinns XGBoost + `xplant` + `extra` | 0,99380 | 0,99291 | 0,99608 | Godkjent: 478 min, 28,8 GB, Spearman 1,0 |
 | E0264 | E0242 + E0233 | 0,99384 | 0,99325 | 0,99607 | Godkjent: 529 min, 17,9 GB, Spearman 1,0 |
@@ -57,7 +57,7 @@ Rangert på dev, holdout og robusthetstesten. Public er bare en sjekk.
 
 | Rang | Modell | Hvorfor | Risiko |
 |---|---|---|---|
-| 1 | **E0276** | Høyest på dev og i fremover-snittet (0,99396). Beste i 41 % av trekkene | Nevralt nett består ikke kravet, men er godkjent av oss. Trenger GPU. Notebook ferdig på 9,4 t, men notebook-filen er ikke sendt inn |
+| 1 | **E0276** | Høyest på dev og i fremover-snittet (0,99396). Beste i 41 % av trekkene | Nevralt nett består ikke kravet, men er godkjent av oss. Trenger GPU. Notebook ferdig på 9,4 t, og notebook-filen fikk 0,99629 |
 | 2 | **E0277** | Nesten lik E0276, best holdout | Som E0276, og to LightGBM i stedet for XGBoost |
 | 3 | **E0272** | Best uten nevralt nett (fremover 0,99383). Bare CPU | Notebook-filen har public 0,99618, men er ikke lik Kaggle-filen. Årsak ikke funnet |
 | 4 | **E0246** | Uten de nye gruppene. Notebook godkjent, a og b er identiske | Lavere dev (0,99389). Over 12 t på den gamle noden |
@@ -131,13 +131,13 @@ Alle kjørt på 4 CPU og 32 GB uten nettverk. Node a er nyere, node b er gammel.
 | E0270 | 488 min, 31,8 GB | Ikke kjørt | | 0,99617 |
 | E0273 | 577 min, 22,2 GB | Ikke kjørt | | 0,99617 |
 | E0275 | 599 min, 32,6 GB | Ikke kjørt | | 0,99620 |
-| E0266 | 530 min, 16,2 GB | Ikke kjørt | | Ikke sendt inn |
-| E0274 | 564 min, 21,6 GB | Ikke kjørt | | Ikke sendt inn |
+| E0266 | 530 min, 16,2 GB | Ikke kjørt | | 0,99609 |
+| E0274 | 564 min, 21,6 GB | Ikke kjørt | | 0,99619 |
 | E0250 | 478 min, 28,8 GB | Ikke kjørt | | Ikke sendt inn |
 | E0264 | 529 min, 17,9 GB | Ikke kjørt | | Ikke sendt inn |
-| E0221 | 100 min, 15,4 GB | Ikke kjørt | | Ikke sendt inn |
-| E0276, H100 | 564 min, 30,9 GB | 557 min, 30,8 GB, annen H100-node | Ja | Ikke sendt inn |
-| E0277, H100 | 570 min, 22,5 GB | Ikke kjørt | | Ikke sendt inn |
+| E0221 | 100 min, 15,4 GB | Ikke kjørt | | 0,99533 |
+| E0276, H100 | 564 min, 30,9 GB | 557 min, 30,8 GB, annen H100-node | Ja | 0,99629 |
+| E0277, H100 | 570 min, 22,5 GB | Ikke kjørt | | 0,99628 |
 | E0210 og E0210b, H100 | 117 og 110 min, 15,8 GB | Ikke kjørt | | Ikke sendt inn |
 
 Resultatene er identiske mellom nodetypene. **E0235, E0246 og E0272 går over 12 timer på den gamle noden** (13,1, 13,7 og 13,9 t). Trening på hver 3. time er reserven, men den sparer bare en liten del av tiden.
@@ -152,13 +152,13 @@ Ingen jobber kjører på IDUN. Alle ble ferdige natt til 5. november og er hente
 | E0270 | 0,99857 | 0,463 | 0,99615 | 0,99617 |
 | E0273 | 0,99945 | 0,235 | 0,99617 | 0,99617 |
 | E0275 | 0,99956 | 0,272 | 0,99620 | 0,99620 |
-| E0266 | 0,99902 | 0,269 | 0,99611 | Ikke sendt inn |
-| E0274 | 0,99941 | 0,243 | 0,99616 | Ikke sendt inn |
-| E0276 | 0,99944 | 0,196 | 0,99629 | Ikke sendt inn |
-| E0221 | 0,99949 | 0,305 | 0,99530 | Ikke sendt inn |
-| E0277 | 0,99950 | 0,206 | 0,99628 | Ikke sendt inn |
+| E0266 | 0,99902 | 0,269 | 0,99611 | 0,99609 |
+| E0274 | 0,99941 | 0,243 | 0,99616 | 0,99619 |
+| E0276 | 0,99944 | 0,196 | 0,99629 | 0,99629 |
+| E0221 | 0,99949 | 0,305 | 0,99530 | 0,99533 |
+| E0277 | 0,99950 | 0,206 | 0,99628 | 0,99628 |
 
-Public-scoren endrer seg ikke der den er målt, men filene er ikke like, og avviket er bredt: alle 725 caser har største forskjell over 0,01. Prøvekjøringene med LP og MILP fra lageret traff 1,0. Alle modellene med `lpz`, `constr2` og `pk` avviker, også E0266, som bare er én LightGBM. E0221 med `lpv` avviker også. E0246, E0250, E0264 og E0265 gir samme fil.
+Public-scoren endrer seg med høyst 0,00003, men filene er ikke like, og avviket er bredt: alle 725 caser har største forskjell over 0,01. Prøvekjøringene med LP og MILP fra lageret traff 1,0. Alle modellene med `lpz`, `constr2` og `pk` avviker, også E0266, som bare er én LightGBM. E0221 med `lpv` avviker også. E0246, E0250, E0264 og E0265 gir samme fil.
 
 Utelukket så langt: pakkeversjoner og bibliotekfiler, LP og MILP for 24 testcaser (identiske, 0 av 288 kolonner flytter seg), nodetype (`memE0272` og `vfyE0270-a` gikk på samme node), XGBoost alene (E0273 er uten XGBoost og avviker også) og verifiseringsmiljøet (E0270 med lagret LP og MILP i det miljøet: Spearman 0,9999996). LP og MILP for alle 3647 caser (`whydiff2`): like lagret LP og MILP med 5 desimaler, 0 caser avviker. Årsaken er derfor trolig svært små tallforskjeller under dette nivået som `lpz`-featurene forsterker, men det er ikke bekreftet.
 

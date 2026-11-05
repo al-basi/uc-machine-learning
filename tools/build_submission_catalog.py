@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 EXP = ROOT / "experiments"
 OUT = ROOT / "kaggle-submissions-notebook"
 VT1 = 0.99040
-UPDATED = "2026-11-06 14:00"
+UPDATED = "2026-11-06 14:30"
 
 # Blends with a network are not in metrics.json with the same keys, so their scores are written here
 FIXED_SCORES = {"E0210": dict(y=(0.99039, 0.98584, 0.99027), dev=0.98883, holdout=0.99025),
@@ -32,6 +32,9 @@ DIFFERS = {"E0221", "E0266", "E0270", "E0272", "E0273", "E0274", "E0275", "E0276
 # The network on the GPU is not bit-exact, the rest of the blend is
 GPU_NOISE = {"E0210", "E0210b"}
 TIME_LIMIT = {"E0224", "E0226"}
+NEEDS_GPU = {"E0210", "E0210b", "E0212", "E0276", "E0277"}
+LIMIT_MIN = 720
+LIMIT_GB = 32 * 2**30 / 1e9
 
 MODELS = {
     "E0046": dict(kind="LightGBM", members="", features="122", special="`mix`, `mix_econ`, `sys`, `sys_econ`",
@@ -252,7 +255,7 @@ def status(exp, rs, pub):
         parts.append("Avhenger av maskinens fart: MILP har tidsgrense")
     elif exp in DIFFERS:
         if pub.get(exp, {}).get("nb") is not None:
-            parts.append("Filen avviker fra Kaggle-filen, men public er lik innenfor 0,00002. Årsak ikke funnet")
+            parts.append("Filen avviker fra Kaggle-filen, men public er lik innenfor 0,00003. Årsak ikke funnet")
         else:
             parts.append("Filen avviker fra Kaggle-filen. Public for notebook-filen er ikke målt. Årsak ikke funnet")
     elif exp in GPU_NOISE:
@@ -264,6 +267,36 @@ def status(exp, rs, pub):
     if exp in STILL_RUNNING:
         parts.append(STILL_RUNNING[exp])
     return ". ".join(parts)
+
+
+def deliverable(exp, pub):
+    """Can the notebook be handed in: it ran on 4 CPU / 32 GB within 12 h and 32 GiB, and its file keeps the ranking against the VTs."""
+    rs = runs(exp)
+    if not rs:
+        return "Nei, ikke kjørt"
+    nb = pub.get(exp, {}).get("nb")
+    sp = min(r.get("spearman") or 0 for r in rs)
+    if nb is None and sp < 0.9999:
+        return "Ukjent, notebook-filen er ikke sendt inn"
+    if (nb if nb is not None else max(pub.get(exp, {}).values(), default=0)) <= VT1:
+        return "Nei, under VT1"
+    fast = [r for r in rs if "pe630" not in machine(r)]
+    if not fast or min(r["wall_min"] for r in fast) > LIMIT_MIN:
+        return "Nei, over 12 t"
+    if max(r["peak_ram_gb"] for r in rs) > LIMIT_GB:
+        return "Nei, over 32 GiB minne"
+    notes = []
+    if nb is None:
+        notes.append("public ikke målt, men Spearman ≥ 0,9999")
+    if exp in NEEDS_GPU:
+        notes.append("trenger GPU")
+    if any(r["wall_min"] > LIMIT_MIN for r in rs):
+        notes.append("over 12 t på gammel node")
+    if max(r["peak_ram_gb"] for r in rs) > 32:
+        notes.append("over 32 GB, men under 32 GiB")
+    if exp in TIME_LIMIT:
+        notes.append("MILP-tidsgrense")
+    return "**Ja**" + (", " + ", ".join(notes) if notes else "")
 
 
 def write_md(names):
@@ -280,23 +313,24 @@ For å kjøre en notebook herfra: sett `UC_DATA_DIR` til datamappen, eller legg 
 
 ## 1. Kort oppsummert
 
-- **Alle 31 notebookene er nå kjørt ferdig på 4 CPU / 32 GB, og alle fullførte.** De siste 11 kjøringene kom fra IDUN 5. november.
-- **E0276 (0,99629) og E0277 (0,99628) er ferdige: 564 og 570 min med H100, 30,9 og 22,5 GB.** E0276 er kjørt to ganger på to ulike noder og ga nøyaktig samme fil. Notebook-filene deres er ikke sendt inn ennå, så vi vet ikke om de treffer public.
-- **Best der notebook-filen er sendt inn: E0275 med public 0,99620** (599 min, 32,6 GB).
-- **Alle modellene med `lpz`, `constr2` og `pk` gir en litt annen fil enn pipelinen** (Spearman 0,9986–0,9996). Modellene uten disse gruppene (E0246, E0250, E0264, E0265) gir samme fil. Der notebook-filen er sendt inn, har public vært lik innenfor 0,00002.
+- **Alle 31 notebookene er kjørt ferdig på 4 CPU / 32 GB, og alle kan leveres** (kolonnen «Kan leveres» i del 2). Ingen notebook-fil endrer public med mer enn 0,00003, og alle ligger minst 0,0002 over VT1.
+- **E0276 og E0277 treffer public nøyaktig: notebook-filene fikk 0,99629 og 0,99628, samme som Kaggle-filene.** De brukte 564 og 570 min med H100 og 30,9 og 22,5 GB. E0276 er kjørt to ganger på to ulike noder og ga nøyaktig samme fil.
+- **Alle modellene med `lpz`, `constr2` og `pk` gir en litt annen fil enn pipelinen** (Spearman 0,9986–0,9996), men public endrer seg med høyst 0,00003. Modellene uten disse gruppene (E0246, E0250, E0264, E0265) gir samme fil.
 - **Alle modellene her slår alle de 10 VT-ene på public.** Poengene regnes på private, så det er marginen der som teller, og den kan vi ikke se.
-- **Anbefaling nå: E0276 + E0246.** Send inn notebook-filen til E0276 først for å sjekke at den treffer 0,99629. Reserve uten GPU: E0272 + E0246, eller E0273 + E0246 hvis minnet er viktigst. Valget gjøres på Kaggle av dere.
+- **Anbefaling nå: E0276 + E0246.** Velg notebook-filene på Kaggle: `E0276_nb_a.csv` og notebook a av E0246. Reserve uten GPU: E0272 + E0246, eller E0273 + E0246 hvis minnet er viktigst. Valget gjøres på Kaggle av dere.
 
 ## 2. Scorer
 
 Sortert etter høyeste public. Dev er snittet av 2019, 2020 og 2021. Holdout er 2022, altså vårt eget testår, som er holdt utenfor dev-foldene. Public er 2023. Private er 2024 og vises først etter fristen. Enkeltmodeller er målt på snittet av seedene, altså det som faktisk sendes inn.
 
-| Modell | 2019 | 2020 | 2021 | Dev | Holdout 2022 (test) | Public, Kaggle-fil | Public, notebook-fil | Over VT1 |
-|---|---|---|---|---|---|---|---|---|""")
+«Kan leveres» følger reglene: notebooken er kjørt ferdig på 4 CPU / 32 GB på under 12 timer og under 32 GiB minne, og notebook-filen slår de samme VT-ene som Kaggle-filen («A small difference (not affecting your ranking against VTs) is acceptable»). Der notebook-filen ikke er sendt inn, regnes den som lik når Spearman er minst 0,9999. Merknadene er ting å vite, men stopper ikke leveringen.
+
+| Modell | 2019 | 2020 | 2021 | Dev | Holdout 2022 (test) | Public, Kaggle-fil | Public, notebook-fil | Over VT1 | Kan leveres |
+|---|---|---|---|---|---|---|---|---|---|""")
     for e in order:
         s = scores(e)
         p = pub.get(e, {})
-        add(f"| {e} | {comma(s['y'][0])} | {comma(s['y'][1])} | {comma(s['y'][2])} | **{comma(s['dev'])}** | {comma(s['holdout'])} | {comma(p.get('file')) or 'Ikke sendt inn'} | {comma(p.get('nb')) or 'Ikke sendt inn'} | +{comma(best(e) - VT1, 4)} |")
+        add(f"| {e} | {comma(s['y'][0])} | {comma(s['y'][1])} | {comma(s['y'][2])} | **{comma(s['dev'])}** | {comma(s['holdout'])} | {comma(p.get('file')) or 'Ikke sendt inn'} | {comma(p.get('nb')) or 'Ikke sendt inn'} | +{comma(best(e) - VT1, 4)} | {deliverable(e, pub)} |")
     add("""
 ## 3. Notebook, maskinvare og tid
 
@@ -346,14 +380,19 @@ Her sammenligner vi filen fra notebooken med filen vi sendte inn fra pipelinen. 
 
 | Modell | Spearman | Endring i public |
 |---|---|---|
+| E0266 | 0,99902 | −0,00002 |
 | E0270 | 0,99857 | +0,00002 |
 | E0272 | 0,99937 | 0,00000 |
 | E0226 | 0,99939 | −0,00003 |
+| E0274 | 0,99941 | +0,00003 |
+| E0276 | 0,99944 | 0,00000 |
 | E0273 | 0,99945 | 0,00000 |
 | E0224 | 0,99947 | −0,00002 |
+| E0221 | 0,99949 | +0,00003 |
+| E0277 | 0,99950 | 0,00000 |
 | E0275 | 0,99956 | 0,00000 |
 
-Disse notebook-filene er ikke sendt inn, så endringen i public er ukjent: E0266 (0,99902), E0274 (0,99941), E0276 (0,99944), E0221 (0,99949) og E0277 (0,99950).
+Alle andre notebook-filer har Spearman over 0,9999 og har gitt samme public der de er sendt inn.
 
 «Største forskjell» viser hvor mye én enkelt celle flyttet seg. Den sier lite om scoren.
 
@@ -375,7 +414,7 @@ Disse notebook-filene er ikke sendt inn, så endringen i public er ukjent: E0266
 - **Tid.** De nye modellene bruker 8,0–10,0 timer på en nyere node, og mest av det er MILP. E0276 og E0277 brukte 9,3–9,5 timer med GPU. **På den gamle noden gikk E0272 over 12 timer (835 min, 13,9 t)**, slik E0235 og E0246 gjorde før (13,1 og 13,7 t). Alle modellene med MILP er derfor over 12 timer på en treg maskin. E0221 og eldre modeller har god margin.
 - **Minne.** E0272, E0275 og E0270 har XGBoost og topper på 31,8–32,6 GB, som er 29,6–30,3 GiB. E0276 lå på 30,9 GB i begge kjøringene. Det er under 32 GiB, men nær grensen, og en PC bruker også minne til annet. E0273 (22,2 GB), E0274 (21,6 GB), E0277 (22,5 GB) og E0266 (16,2 GB) ligger lavt. Toppen kommer når XGBoost bygger dataene sine.
 - **Tidsgrense på MILP.** E0224 og E0226 har 60 s per case, så resultatet endrer seg med maskinens fart. Alle modeller fra E0234 og utover er uten tidsgrense.
-- **Uforklart avvik.** Alle modellene med `lpz`, `constr2` og `pk` (E0266, E0270, E0272, E0273, E0274, E0275, E0276, E0277) gir ikke samme fil som pipelinen. Det gjelder også E0266 alene, som bare er én LightGBM. E0221 avviker også (0,99949). E0246, E0250, E0264 og E0265 gir samme fil. Prøvekjøringer med lagret LP og MILP treffer 1,0 for alle, også E0266. LP og MILP fra notebooken er like lagret LP og MILP med 5 desimaler for alle 3647 caser. Årsaken er derfor trolig svært små tallforskjeller som `lpz`-featurene forsterker, men det er ikke bekreftet. Der notebook-filen er sendt inn, er public lik innenfor 0,00002. Effekten på private kan vi ikke måle.
+- **Uforklart avvik.** Alle modellene med `lpz`, `constr2` og `pk` (E0266, E0270, E0272, E0273, E0274, E0275, E0276, E0277) gir ikke samme fil som pipelinen. Det gjelder også E0266 alene, som bare er én LightGBM. E0221 avviker også (0,99949). E0246, E0250, E0264 og E0265 gir samme fil. Prøvekjøringer med lagret LP og MILP treffer 1,0 for alle, også E0266. LP og MILP fra notebooken er like lagret LP og MILP med 5 desimaler for alle 3647 caser. Årsaken er derfor trolig svært små tallforskjeller som `lpz`-featurene forsterker, men det er ikke bekreftet. Alle disse notebook-filene er sendt inn, og public er lik innenfor 0,00003. Effekten på private kan vi ikke måle.
 - **Nettet er under kravet.** Det gir +0,00013 på dev mot kravet på +0,0002, men er positivt i alle år og på holdout. Dette er godkjent av oss.
 
 ### Robusthetstest

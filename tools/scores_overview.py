@@ -46,7 +46,7 @@ CANDIDATES = [
     dict(exp="E0272", what="LightGBM + two-stage XGBoost with lpz, constr2 and pk (E0266 + E0270)", notebook="experiments/E0272_blend_266_270/Short_notebook.ipynb",
          run="IDUN 4 cpu / 32 GB: 522 min, 32.4 GB, Spearman 0.99937, notebook output public 0.99618; 835 min on the old node; difference to the pipeline file not explained yet"),
     dict(exp="E0276", what="E0272 with the unit NN E0247 at weight 0.1 (needs a GPU)", notebook="experiments/E0276_blend_266_270_nn247/Short_notebook.ipynb",
-         run="IDUN H100 + 4 cpu / 32 GB: 564 min, 30.9 GB, Spearman 0.99944, run a and b identical; notebook output not submitted yet"),
+         run="IDUN H100 + 4 cpu / 32 GB: 564 min, 30.9 GB, Spearman 0.99944, run a and b identical, notebook output public 0.99629"),
 ]
 # dev years / holdout of blends without metrics.json (from experiments/E0210_blend_147_nn203/notes.md)
 MANUAL = {"E0210": dict(y2019=0.99039, y2020=0.98584, y2021=0.99027, dev=0.98883, holdout=0.99025),
