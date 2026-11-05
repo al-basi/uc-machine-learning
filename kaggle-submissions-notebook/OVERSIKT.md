@@ -153,8 +153,8 @@ Her sammenligner vi filen fra notebooken med filen vi sendte inn fra pipelinen. 
 
 | Modell | Spearman | Endring i public |
 |---|---|---|
-| E0266 | 0,99902 | −0,00002 |
 | E0270 | 0,99857 | +0,00002 |
+| E0266 | 0,99902 | −0,00002 |
 | E0272 | 0,99937 | 0,00000 |
 | E0226 | 0,99939 | −0,00003 |
 | E0274 | 0,99941 | +0,00003 |
