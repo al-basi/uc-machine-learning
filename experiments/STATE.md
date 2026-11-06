@@ -183,3 +183,6 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
   25936674 vfyE0221-b (pec6520, repeat), 25936675 vfyE0221-old (pe630), 25936676 vfyE0277-a100 (A100, 28 GB),
   25936677 vfyE0277-fp32 (A100, copy of the notebook with BF16 = False in ../nbtest/E0277_fp32.ipynb, like a GPU without bfloat16),
   25936678 vfyE0277-v100 (V100; the venv torch 2.14.1 with cuDNN 9.24 may need compute capability >= 7.5, so this may fail).
+- 2026-11-06 01:20: final candidates E0277, E0276, E0274, E0246, E0221. Reruns: 25936738 vfyE0276-c (A100), 25936739 vfyE0246-c (pec6520).
+  When a rerun on the standard spec has passed, submit it with `python tools/submit_final.py <EXP> <suffix>`: file FINAL_<EXP>_nb<suffix>.csv,
+  description starting "FINAL CANDIDATE". Planned: E0274 _b, E0221 _b, E0277 _a100m28, E0276 _c, E0246 _c. Test variants (_fp32, _v100) are not submitted.
