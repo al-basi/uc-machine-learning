@@ -178,3 +178,8 @@ Full snapshot: `experiments/leaderboard_public_2026-10-27.csv`.
 - 2026-11-06 00:16: notebook outputs submitted. E0276 0.99629 and E0277 0.99628 (equal to the pipeline files), E0266 0.99609 (-0.00002),
   E0274 0.99619 (+0.00003), E0221 0.99533 (+0.00003). By mistake the old notebook outputs E0046-E0133 and E0212 were also submitted
   (all equal to their pipeline files). kaggle-submissions-notebook/OVERSIKT.md now has a "Kan leveres" column: all 31 notebooks can be handed in.
+- 2026-11-06 01:05: robustness runs of the hand-in candidates (all verify_notebook.py, 4 cpu, network blocked), IDUN is reinstalling many nodes:
+  25936671 vfyE0274-b (pec6520, repeat), 25936672 vfyE0274-old (pe630), 25936673 vfyE0274-m28 (pec6520, 28 GB),
+  25936674 vfyE0221-b (pec6520, repeat), 25936675 vfyE0221-old (pe630), 25936676 vfyE0277-a100 (A100, 28 GB),
+  25936677 vfyE0277-fp32 (A100, copy of the notebook with BF16 = False in ../nbtest/E0277_fp32.ipynb, like a GPU without bfloat16),
+  25936678 vfyE0277-v100 (V100; the venv torch 2.14.1 with cuDNN 9.24 may need compute capability >= 7.5, so this may fail).
