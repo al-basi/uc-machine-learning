@@ -317,7 +317,7 @@ For å kjøre en notebook herfra: sett `UC_DATA_DIR` til datamappen, eller legg 
 - **E0276 og E0277 treffer public nøyaktig: notebook-filene fikk 0,99629 og 0,99628, samme som Kaggle-filene.** De brukte 564 og 570 min med H100 og 30,9 og 22,5 GB. E0276 er kjørt to ganger på to ulike noder og ga nøyaktig samme fil.
 - **Alle modellene med `lpz`, `constr2` og `pk` gir en litt annen fil enn pipelinen** (Spearman 0,9986–0,9996), men public endrer seg med høyst 0,00003. Modellene uten disse gruppene (E0246, E0250, E0264, E0265) gir samme fil.
 - **Alle modellene her slår alle de 10 VT-ene på public.** Poengene regnes på private, så det er marginen der som teller, og den kan vi ikke se.
-- **Anbefaling nå: E0276 + E0246.** Velg notebook-filene på Kaggle: `E0276_nb_a.csv` og notebook a av E0246. Reserve uten GPU: E0272 + E0246, eller E0273 + E0246 hvis minnet er viktigst. Valget gjøres på Kaggle av dere.
+- **Anbefaling nå: E0274 + E0246, begge uten GPU.** Den beste av de to må kunne reproduseres, og de to ligger så nær hverandre at begge må det. Begge er kjørt på 4 CPU / 32 GB på under 10 timer og under 22 GB. E0276 og E0277 er bare 0,0001 bedre, men trenger GPU. Valget gjøres på Kaggle av dere.
 
 ## 2. Scorer
 
@@ -401,7 +401,7 @@ Alle andre notebook-filer har Spearman over 0,9999 og har gitt samme public der 
 ### Reglene
 
 - Vi velger 2 prediksjoner, og den beste av dem på private gir poengene.
-- «At least one of the two short notebooks should repeat your best Kaggle score.» Vi leser «best» som den beste av de to vi velger. Det er vår tolkning.
+- «At least one of the two short notebooks should repeat your best Kaggle score.» Foreleseren har bekreftet på e-post at «best» er den beste av de to vi velger, målt på private. Det er altså den sterkeste av de to som må kunne reproduseres, og ligger de nær hverandre, må begge kunne det.
 - «A small difference (not affecting your ranking against VTs) is acceptable. Otherwise, we will run your notebook again and pick the best score among our multiple runs for grading.»
 - Maks 12 timer på en vanlig PC med 4 kjerner og 32 GB. Én GPU er lov, men «don't expect a high-end GPU».
 - Hyperparametere og vekter må forklares i rapporten. Blanding er lov. Fristen er 8. november kl. 22:00.
