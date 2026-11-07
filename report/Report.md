@@ -78,7 +78,7 @@ SHOP maximises the income from selling power minus the value of the water it use
 - The plants are connected. Water used by Vinje ends up in Vinjevatn, where Tokke uses it again, and a full or empty reservoir further down the river changes what the water upstream is worth.
 - Units in the same plant share tunnels. Each extra unit loses a bit more head (pressure), and the units start in a fixed order.
 
-SHOP first decides which units are on (unit commitment) and then how much each produces. The course introduction describes our task as predicting these ON/OFF decisions. SINTEF has also published work on predicting them with neural networks (Barjaktarevic, Kong, Yang and Naversen, 2026). Our sources were the SHOP documentation (docs.shop.sintef.energy), the course introduction slides and the dataset description.
+SHOP first decides which units are on (unit commitment) and then how much each produces. The course introduction describes our task as predicting these ON/OFF decisions. SINTEF has also published work on predicting them with neural networks (Barjaktarevic, Kong, Yang and Naversen, 2026). Our sources were the SHOP documentation (docs.shop.sintef.energy), the course introduction slides and the dataset description. We used them only to understand the problem: all features and labels come from the competition data, and every number in our LP and MILP comes from the case inputs and the topology file in the dataset.
 
 | plant | units | takes water from | sends water to |
 |---|---|---|---|
