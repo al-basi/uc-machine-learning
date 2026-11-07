@@ -1747,6 +1747,12 @@ _E0274["params"] = physics(_E0274["params"], """"level_base": "lgbm", "num_boost
 _E0274["models_md"] = physics(_E0274["models_md"], "The tree models use 288 features and 3 seeds each.",
                               "LightGBM uses 288 features and the two-stage model 271 of them, all except the group `extra`. Each uses 3 seeds.")
 _E0274["train"] = TRAIN_NO_EXTRA
+# E0296: E0274 with the MILP stopped at a 1 % gap instead of 0.1 %. The slow cases spend their time proving the last
+# 0.1 %, so this halves the MILP (experiments/E0293_milp_timing); the stop is still the same on every machine.
+_E0296 = dict(_E0274, out="experiments/E0296_blend_294_295/Short_notebook.ipynb", cv="CV_E0296", holdout="HOLDOUT_E0296",
+              public="PUBLIC_E0296", run_md=_E0274["run_md"].replace("RUNTIME_E0274", "RUNTIME_E0296").replace("MEMORY_E0274", "MEMORY_E0296"),
+              lp_code=physics(LP_MILPQN, "MILP_GAP = 1e-3\n",
+                              "MILP_GAP = 1e-2         # stop at a 1 % gap: half the time of 0.1 %, under 1 % of the schedule changes\n"))
 
 
 # Models tried on the way to a hand-in, written next to their experiment; the hand-in notebooks are not touched
@@ -1774,9 +1780,13 @@ CANDIDATES = {
                   model_code=LGBM_CLASS + LEVEL_CLASS_DET, train=TRAIN_ALLPLANTS),
     "E0266": only_lgbm(candidate_lpz("E0266", "lgbm_lpz_constr2_pk", ["lgbm"], "0.99403", "0.99330", "0.99611")),
     "E0274": _E0274,
+    "E0296": _E0296,
     "E0276": candidate_lpz("E0276", "blend_266_270_nn247", ["lgbm", "xgb"], "0.99425", "0.99334", "0.99629", nn=True),
     "E0277": candidate_lpz("E0277", "blend_266_268_nn247", ["lgbm", "level"], "0.99421", "0.99336", "0.99628", nn=True),
     "E0272": candidate_lpz("E0272", "blend_266_270", ["lgbm", "xgb"], "0.99412", "0.99324", "0.99618"),
+    # E0298: E0272 with the MILP at a 1 % gap, as E0296
+    "E0298": dict(candidate_lpz("E0298", "blend_294_297", ["lgbm", "xgb"], "CV_E0298", "HOLDOUT_E0298", "PUBLIC_E0298"),
+                  lp_code=_E0296["lp_code"]),
     "E0275": candidate_lpz("E0275", "blend_266_268_270", ["lgbm", "level", "xgb"], "0.99412", "0.99322", "0.99620"),
     "E0273": candidate_lpz("E0273", "blend_266_268", ["lgbm", "level"], "0.99409", "0.99324", "0.99617"),
     "E0270": candidate_lpz("E0270", "xgb_extra_lpz_constr2_pk", ["xgb"], "0.99395", "0.99299", "0.99615"),

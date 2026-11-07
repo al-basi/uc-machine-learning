@@ -1,0 +1,166 @@
+{
+ "features": [
+  "base",
+  "wv_all",
+  "econ",
+  "constraints",
+  "mix",
+  "mix_econ",
+  "sys",
+  "sys_econ",
+  "sys_econ_hv",
+  "vol_all",
+  "inflow_all",
+  "price_shape",
+  "lpt",
+  "milpqn",
+  "xplant",
+  "extra",
+  "lpz",
+  "constr2",
+  "pk"
+ ],
+ "n_features": 288,
+ "n_train": 200000,
+ "n_val": 200000,
+ "years": {
+  "2019": {
+   "LightGBM (reference, same sample)": {
+    "auc": 0.9936409333856091,
+    "sec": 20.2793390750885
+   },
+   "Naive Bayes (Gaussian)": {
+    "auc": 0.9638508880580763,
+    "sec": 1.2621145248413086
+   },
+   "Logistic regression": {
+    "auc": 0.9866745768589171,
+    "sec": 11.4089035987854
+   },
+   "Linear SVM": {
+    "auc": 0.9864221230781662,
+    "sec": 39.93813419342041
+   },
+   "SVM, RBF kernel (20k rows)": {
+    "auc": 0.9822820433147479,
+    "sec": 125.6951835155487
+   },
+   "KNN (k = 50)": {
+    "auc": 0.9803825975461935,
+    "sec": 24.31890368461609
+   },
+   "Decision tree (depth 12)": {
+    "auc": 0.986098867143415,
+    "sec": 41.83142948150635
+   },
+   "Random forest (300 trees)": {
+    "auc": 0.9914090601591171,
+    "sec": 32.19880294799805
+   },
+   "AdaBoost (300 trees of depth 3)": {
+    "auc": 0.991181691536551,
+    "sec": 3516.8486003875732
+   },
+   "MLP (256-128)": {
+    "auc": 0.9877056212674563,
+    "sec": 56.87583374977112
+   }
+  },
+  "2020": {
+   "LightGBM (reference, same sample)": {
+    "auc": 0.9913520174637807,
+    "sec": 18.91519021987915
+   },
+   "Naive Bayes (Gaussian)": {
+    "auc": 0.9580273297208769,
+    "sec": 1.3289449214935303
+   },
+   "Logistic regression": {
+    "auc": 0.9830922506785252,
+    "sec": 14.626432180404663
+   },
+   "Linear SVM": {
+    "auc": 0.9827952760129921,
+    "sec": 33.66462969779968
+   },
+   "SVM, RBF kernel (20k rows)": {
+    "auc": 0.9799655333932492,
+    "sec": 133.94797611236572
+   },
+   "KNN (k = 50)": {
+    "auc": 0.9778306332848017,
+    "sec": 20.324060440063477
+   },
+   "Decision tree (depth 12)": {
+    "auc": 0.9810942821435702,
+    "sec": 41.882516860961914
+   },
+   "Random forest (300 trees)": {
+    "auc": 0.9888689669103797,
+    "sec": 31.607378005981445
+   },
+   "AdaBoost (300 trees of depth 3)": {
+    "auc": 0.9890046225127681,
+    "sec": 3486.9157876968384
+   },
+   "MLP (256-128)": {
+    "auc": 0.9850341838657816,
+    "sec": 57.069523334503174
+   }
+  },
+  "2021": {
+   "LightGBM (reference, same sample)": {
+    "auc": 0.9949760384169071,
+    "sec": 18.480436086654663
+   },
+   "Naive Bayes (Gaussian)": {
+    "auc": 0.9100080450680545,
+    "sec": 1.5441982746124268
+   },
+   "Logistic regression": {
+    "auc": 0.97118433353559,
+    "sec": 16.730387449264526
+   },
+   "Linear SVM": {
+    "auc": 0.9792425517201927,
+    "sec": 44.36020588874817
+   },
+   "SVM, RBF kernel (20k rows)": {
+    "auc": 0.9533576803299391,
+    "sec": 132.05810618400574
+   },
+   "KNN (k = 50)": {
+    "auc": 0.964027061284962,
+    "sec": 19.67305612564087
+   },
+   "Decision tree (depth 12)": {
+    "auc": 0.9848069258222554,
+    "sec": 38.37541460990906
+   },
+   "Random forest (300 trees)": {
+    "auc": 0.9928488239136612,
+    "sec": 27.201833724975586
+   },
+   "AdaBoost (300 trees of depth 3)": {
+    "auc": 0.993347437880375,
+    "sec": 3536.4009318351746
+   },
+   "MLP (256-128)": {
+    "auc": 0.973744512863536,
+    "sec": 66.21268677711487
+   }
+  }
+ },
+ "mean": {
+  "LightGBM (reference, same sample)": 0.993322996422099,
+  "Naive Bayes (Gaussian)": 0.9439620876156692,
+  "Logistic regression": 0.9803170536910107,
+  "Linear SVM": 0.9828199836037838,
+  "SVM, RBF kernel (20k rows)": 0.9718684190126453,
+  "KNN (k = 50)": 0.9740800973719858,
+  "Decision tree (depth 12)": 0.9840000250364135,
+  "Random forest (300 trees)": 0.9910422836610527,
+  "AdaBoost (300 trees of depth 3)": 0.9911779173098981,
+  "MLP (256-128)": 0.9821614393322579
+ }
+}

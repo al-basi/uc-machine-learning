@@ -70,12 +70,22 @@ print("feature matrix", X.shape, f"{time.time() - T0:.0f}s")
 FIT = '''all_idx = np.flatnonzero(~np.isin(pd.DatetimeIndex(raw["train_cases"]["starttime"]).year, TRAIN_EXCLUDE_YEARS))
 te_idx = np.arange(n_tr, n_tr + n_te)
 yrow = Y.reshape(-1).astype(np.float32)
+
+def rows_of(A, case_idx):
+    """The rows of these cases. A slice (no copy) when the cases are consecutive, which saves several GB of memory;
+    the values are the same either way."""
+    r = case_rows(case_idx)
+    if len(r) and r[-1] - r[0] + 1 == len(r) and (np.diff(r) == 1).all():
+        return A[r[0]:r[-1] + 1]
+    return A[r]
+
+
 model = make_model(MODEL_CFG, names)
-ds = model.dataset(("all",), X[case_rows(all_idx)], yrow[case_rows(all_idx)], all_idx)
+ds = model.dataset(("all",), rows_of(X, all_idx), rows_of(yrow, all_idx), all_idx)
 preds = []
 for s in SEEDS:
     m = model.fit(ds, s)
-    preds.append(model.predict(m, X[case_rows(te_idx)], te_idx))
+    preds.append(model.predict(m, rows_of(X, te_idx), te_idx))
     print(f"seed {s} done, {time.time() - T0:.0f}s")
 tp = np.clip(np.mean(preds, 0).reshape(n_te, -1), 0, 1)
 sub = pd.DataFrame(tp, columns=raw["sample_cols"][1:])
@@ -96,6 +106,14 @@ S = unit_static(raw["topology"])
 all_idx = np.arange(n_tr)
 te_idx = np.arange(n_tr, n_tr + n_te)
 yrow = Y.reshape(-1).astype(np.float32)
+
+def rows_of(A, case_idx):
+    """The rows of these cases. A slice (no copy) when the cases are consecutive, which saves several GB of memory;
+    the values are the same either way."""
+    r = case_rows(case_idx)
+    if len(r) and r[-1] - r[0] + 1 == len(r) and (np.diff(r) == 1).all():
+        return A[r[0]:r[-1] + 1]
+    return A[r]
 
 
 def logit(p):
@@ -121,11 +139,11 @@ def member_test_pred(mb):
         X, names = X[:, keep], [names[i] for i in keep]
     print(mb["id"], "feature matrix", X.shape, f"{time.time() - T0:.0f}s")
     model = make_model(mb["model"], names)
-    ds = model.dataset(("all",), X[case_rows(all_idx)], yrow[case_rows(all_idx)], all_idx)
+    ds = model.dataset(("all",), rows_of(X, all_idx), rows_of(yrow, all_idx), all_idx)
     preds = []
     for s in mb["seeds"]:
         m = model.fit(ds, s)
-        preds.append(model.predict(m, X[case_rows(te_idx)], te_idx))
+        preds.append(model.predict(m, rows_of(X, te_idx), te_idx))
         print(f"  {mb['id']} seed {s} done, {time.time() - T0:.0f}s")
     return np.mean(preds, 0).reshape(n_te, len(UNITS), H)
 '''
@@ -159,7 +177,8 @@ def strip_local_imports(src):
         if re.match(r"^\s*(from src[\.\w]* import|import src)", line):
             continue
         out.append(line)
-    return "\n".join(out).strip() + "\n"
+    # src/ reads some files relative to the repo root; the notebook reads them from DATA_DIR
+    return "\n".join(out).strip().replace('"data/kernel/', 'DATA_DIR / "kernel/') + "\n"
 
 
 def find_dir(exp_id):

@@ -1,0 +1,31 @@
+exp_id: E0286
+parent_id: E0274
+hypothesis: 'E0274 without the MILP: plain logit average of E0284 + E0285.'
+change: plain logit average of E0284 + E0285
+model_family: blend
+uses_future_volume: false
+members:
+- E0284
+- E0285
+use_plain_average: true
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - extra
+  - lpz
+  - constr2
+  - pk
+model:
+  type: blend

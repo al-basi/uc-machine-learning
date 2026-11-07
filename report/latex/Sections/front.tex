@@ -1,0 +1,52 @@
+\section*{Summary of the project}
+\addcontentsline{toc}{section}{Summary of the project}
+A hydropower company uses SINTEF's scheduling tool SHOP to plan its power plants one week at a time. For each weekly plan we get the inputs (prices, water values, reservoir levels, inflows and constraints) and must predict, for each of the 14 generating units and each of the 168 hours, the probability that SHOP switches the unit ON. The score is the ROC AUC over all units and hours.
+
+We turned the inputs into about 290 features per unit and hour. The most useful ones come from our own simplified version of SHOP's optimisation problem, which we solve for every week. Gradient-boosted trees (LightGBM and XGBoost) then learn the rest from the labels.
+
+Our two selected submissions are below. Both run on the CPU alone, with 4 cores and 32 GB. Both finished within 12 hours on a laptop and on a server from 2016 (6.3).
+
+\begin{center}\small
+\begin{xltabular}{\textwidth}{YYY}
+\toprule
+ & \textbf{Short\_notebook\_1} & \textbf{Short\_notebook\_2} \\
+\midrule
+\endhead
+internal name & E0274 & E0298 \\
+models & LightGBM + two-stage LightGBM & LightGBM + two-stage XGBoost \\
+feature groups & all 19 groups (288 features) & all 19 groups (288 features) \\
+MILP stops at relative gap & 0.001 & 0.01 (about half the MILP time) \\
+validation AUC, mean of 2019-2021 & 0.99410 & 0.99398 \\
+holdout AUC, 2022 & 0.99323 & 0.99312 \\
+public leaderboard (2023) & 0.99619 & 0.99610 \\
+run time: laptop / server from 2016 & 4.9 h / 13.9 h & 2.9 h / 7.9 h \\
+peak memory & 16.7 to 21.6 GB & 21.7 to 32.1 GB \\
+\bottomrule
+\end{xltabular}
+\end{center}
+
+\subsection*{Terms used in this report}
+
+\addcontentsline{toc}{subsection}{Terms used in this report}
+
+\begin{center}\small
+\begin{xltabular}{\textwidth}{lY}
+\toprule
+\textbf{term} & \textbf{meaning} \\
+\midrule
+\endhead
+case & one SHOP run: a plan for one week (168 hours) of all 14 units. A new case starts every day. \\
+unit & one generator. The 9 plants have 14 units, e.g. \texttt{Tokke\_\allowbreak{}G1} to \texttt{Tokke\_\allowbreak{}G4}. \\
+ON / OFF & the label: whether SHOP plans the unit to run in that hour. \\
+AUC & area under the ROC curve. 0.5 is random guessing and 1.0 is a perfect ranking of ON hours above OFF hours. \\
+water value & what a cubic metre of water in a reservoir is worth if it is saved for later, in EUR/MWh. \\
+margin & price minus a water value. A positive margin means producing now earns more than saving the water. \\
+LP / MILP & linear program / mixed-integer linear program. Our small version of SHOP's optimisation problem (section 2.2). \\
+validation years & 2019, 2020 and 2021. Each is predicted by a model trained on the other years (``dev'' score = their mean). \\
+holdout & 2022. Used only as a final check, never to choose between ideas. \\
+out-of-fold (OOF) & a prediction for a case made by a model that did not see that case's year. \\
+logit average & averaging two models' predictions on the log-odds scale, log(p / (1 - p)), and converting back. \\
+two-stage model & first predicts how many hours a unit runs in the week, then which hours (section 3.2). \\
+\bottomrule
+\end{xltabular}
+\end{center}

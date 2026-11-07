@@ -95,7 +95,16 @@ def main():
                        if os.environ.get("SLURM_JOB_ID") else "local i7-1360P (16 GB RAM), threads capped at 4"), "workdir": str(work)}
     sub_path = work / "submission.csv"
     if proc.returncode == 0 and sub_path.exists():
+        # keep the notebook's output first, so a missing reference does not lose a run of many hours
+        res["sha256"] = hashlib.sha256(sub_path.read_bytes()).hexdigest()
+        (exp_dir / "artifacts").mkdir(exist_ok=True)
+        shutil.copy(sub_path, exp_dir / "artifacts" / f"submission_from_notebook{a.suffix}.csv")
         s = pd.read_csv(sub_path)
+        if not ref.exists():
+            res["passed"] = False
+            res["log_tail"] = f"no reference file {ref}"
+            (nb.parent / (f"verify{a.suffix}.json" if nb.parent == exp_dir else f"verify_{nb.stem}{a.suffix}.json")).write_text(json.dumps(res, indent=1))
+            sys.exit(f"no reference file {ref}; the output is in artifacts/submission_from_notebook{a.suffix}.csv")
         r = pd.read_csv(ref)
         res["same_ids"] = bool((s["Run No"].to_numpy() == r["Run No"].to_numpy()).all())
         res["same_columns"] = list(s.columns) == list(r.columns)
@@ -104,9 +113,6 @@ def main():
         res["max_abs_diff"] = float(np.abs(sv - rv).max())
         res["mean_abs_diff"] = float(np.abs(sv - rv).mean())
         res["passed"] = bool(res["same_ids"] and res["same_columns"] and res["spearman"] >= 0.999)
-        res["sha256"] = hashlib.sha256(sub_path.read_bytes()).hexdigest()
-        (exp_dir / "artifacts").mkdir(exist_ok=True)
-        shutil.copy(sub_path, exp_dir / "artifacts" / f"submission_from_notebook{a.suffix}.csv")
     else:
         res["passed"] = False
         res["log_tail"] = out[-3000:]

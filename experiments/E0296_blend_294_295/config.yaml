@@ -1,0 +1,33 @@
+exp_id: E0296
+parent_id: E0274
+hypothesis: 'E0274 on the 1 % gap MILP: under 12 h on the 2016 node, score within noise of E0274 (dev 0.99410, holdout 0.99323).'
+change: plain logit average of E0294 + E0295
+model_family: blend
+uses_future_volume: false
+members:
+- E0294
+- E0295
+use_plain_average: true
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - milpqg1
+  - xplant_milpqg1
+  - extra
+  - lpz
+  - constr2
+  - pk
+model:
+  type: blend

@@ -1,0 +1,137 @@
+{
+ "year": 2021,
+ "rows": 300000,
+ "group_share": {
+  "lpt": 0.2994,
+  "milpqn": 0.1662,
+  "base": 0.1069,
+  "lpz": 0.1005,
+  "xplant": 0.0672,
+  "wv_all": 0.0474,
+  "extra": 0.0346,
+  "econ": 0.0318,
+  "price_shape": 0.0277,
+  "sys_econ": 0.0233,
+  "pk": 0.0201,
+  "vol_all": 0.0151,
+  "mix_econ": 0.0139,
+  "sys_econ_hv": 0.0109,
+  "inflow_all": 0.0088,
+  "sys": 0.0079,
+  "constraints": 0.0079,
+  "constr2": 0.006,
+  "mix": 0.0044
+ },
+ "top10": {
+  "milpqn_u": 1.0231,
+  "unit_id": 0.8983,
+  "lpt_m": 0.6906,
+  "lpt_pf": 0.5969,
+  "lpt_run_value": 0.5458,
+  "milpqn_u_wk": 0.5342,
+  "lpt_m_z": 0.532,
+  "milpqn_pf": 0.4972,
+  "lpt_roll3": 0.4458,
+  "lpz_pf_wk": 0.3607
+ },
+ "top5_per_unit": {
+  "Hogga_G1": [
+   "milpqn_u",
+   "lpt_m",
+   "unit_id",
+   "lpt_pf",
+   "milpqn_u_wk"
+  ],
+  "Tokke_G1": [
+   "unit_id",
+   "milpqn_u",
+   "lpt_m",
+   "lpt_pf",
+   "lpt_run_value"
+  ],
+  "Tokke_G2": [
+   "unit_id",
+   "milpqn_u",
+   "lpt_m",
+   "lpt_m_z",
+   "lpt_pf"
+  ],
+  "Tokke_G3": [
+   "milpqn_u",
+   "lpt_m",
+   "lpt_pf",
+   "lpt_m_z",
+   "lpt_run_value"
+  ],
+  "Tokke_G4": [
+   "unit_id",
+   "milpqn_u",
+   "lpt_m",
+   "lpt_m_z",
+   "lpt_pf"
+  ],
+  "Lio_G1": [
+   "unit_id",
+   "milpqn_u",
+   "lpt_pf",
+   "milpqn_u_wk",
+   "lpt_run_value"
+  ],
+  "Byrte_G1": [
+   "milpqn_u",
+   "lpt_m",
+   "lpt_pf",
+   "unit_id",
+   "lpt_run_value"
+  ],
+  "Vinje_G1": [
+   "unit_id",
+   "milpqn_u",
+   "lpt_pf",
+   "lpt_m",
+   "milpqn_u_wk"
+  ],
+  "Vinje_G2": [
+   "milpqn_u",
+   "lpt_m",
+   "lpt_pf",
+   "lpt_run_value",
+   "lpt_m_z"
+  ],
+  "Vinje_G3": [
+   "unit_id",
+   "milpqn_u",
+   "lpt_m",
+   "lpt_m_z",
+   "lpt_run_value"
+  ],
+  "Haukeli_G1": [
+   "milpqn_u",
+   "unit_id",
+   "milpqn_u_wk",
+   "lpt_m",
+   "lpt_pf"
+  ],
+  "Songa_G1": [
+   "milpqn_u",
+   "lpt_m",
+   "lpt_run_value",
+   "lpt_pf",
+   "milpqn_u_wk"
+  ],
+  "Kjela_G1": [
+   "milpqn_u",
+   "lpt_m",
+   "milpqn_u_wk",
+   "lpt_run_value",
+   "lpt_pf"
+  ],
+  "Vesle Kjela_G1": [
+   "milpqn_u",
+   "lpt_m_z",
+   "lpt_m",
+   "unit_id",
+   "lpt_pf"
+  ]
+ }
+}

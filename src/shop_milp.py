@@ -239,7 +239,7 @@ def _river_cost(rv):
 
 
 def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=False, fix_u=None, wv_scale=1.0,
-               dump="free", loss=False, pq=False, sc_scale=1.0):
+               dump="free", loss=False, pq=False, sc_scale=1.0, node_limit=None):
     """MILP for case i of the tensors T. Returns (u (14, H), pfrac (14, H), status). With lp=True the LP relaxation is
     solved instead and the first array is the effective margin of each unit (EUR/MWh): price - intake water value -
     (shadow value of water in the intake - in the outlet) per MWh, from the duals of the reservoir balances; it is the
@@ -431,7 +431,9 @@ def solve_case(sys_, T, i, value="production", time_limit=60.0, gap=1e-3, lp=Fal
     if lp:
         return _solve_lp(sys_, A, np.array(lo), np.array(hi), c, lb, ub, bal, cg, wv_end, P, nv, off, G, wv_ratio)
     res = milp(c, constraints=LinearConstraint(A, lo, hi), integrality=integ, bounds=Bounds(lb, ub),
-               options={"time_limit": time_limit, "mip_rel_gap": gap, "disp": False})
+               options={"time_limit": time_limit, "mip_rel_gap": gap, "disp": False,
+                        # a node limit stops the search at the same point on every machine (a time limit does not)
+                        **({} if node_limit is None else {"node_limit": node_limit})})
     u = np.full((G, H), np.nan, np.float32)
     pf = np.full((G, H), np.nan, np.float32)
     if res.x is not None:
@@ -476,19 +478,27 @@ def _solve_lp(sys_, A, lo, hi, c, lb, ub, bal, cg, wv_end, P, nv, off, G, wv_rat
     return marg, pf, res.status, sh
 
 
+CHUNKS = 1024   # tasks of solve_cases (a few cases each)
+
+
 def solve_cases(topo, T, idx, value="production", time_limit=60.0, gap=1e-3, n_jobs=-1, lp=False, shadows=False,
-                fix_u=None, wv_scale=1.0, dump="free", loss=False, pq=False, sc_scale=1.0):
+                fix_u=None, wv_scale=1.0, dump="free", loss=False, pq=False, sc_scale=1.0, node_limit=None):
     """Solve cases idx in parallel processes. Returns u (n, 14, H), pfrac (n, 14, H), status (n,) (with lp=True the
     first array is the effective margin, see solve_case)."""
     from joblib import Parallel, delayed
 
-    def run(chunk):
+    def run(Tc, fu):
         s = System(topo)
-        return [solve_case(s, T, i, value, time_limit, gap, lp, None if fix_u is None else fix_u[i], wv_scale, dump, loss, pq, sc_scale)
-                for i in chunk]
+        return [solve_case(s, Tc, j, value, time_limit, gap, lp, None if fu is None else fu[j], wv_scale, dump, loss, pq, sc_scale,
+                           node_limit) for j in range(len(Tc["P"]))]
 
-    chunks = np.array_split(np.asarray(idx), max(1, min(len(idx), 64)))
-    parts = Parallel(n_jobs=n_jobs)(delayed(run)(ch) for ch in chunks if len(ch))
+    # small tasks that carry only the tensors of their own cases: a few cases take much longer than the rest, and with
+    # large chunks the other workers sit idle at the end. Every case is solved on its own, so the result is the same.
+    idx = np.asarray(idx)
+    chunks = np.array_split(idx, max(1, min(len(idx), CHUNKS)))
+    keys = ("VOL", "P", "WV", "INF", "MINF", "MINV")
+    parts = Parallel(n_jobs=n_jobs)(delayed(run)({k: T[k][ch] for k in keys}, None if fix_u is None else fix_u[ch])
+                                    for ch in chunks if len(ch))
     flat = [r for p in parts for r in p]
     out = (np.stack([r[0] for r in flat]), np.stack([r[1] for r in flat]), np.array([r[2] for r in flat]))
     return out + (np.stack([r[3] for r in flat]),) if lp and shadows else out

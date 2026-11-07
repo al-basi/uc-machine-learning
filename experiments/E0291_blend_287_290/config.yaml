@@ -1,0 +1,31 @@
+exp_id: E0291
+parent_id: E0286
+hypothesis: 'All-XGBoost no-MILP pick: two-stage XGBoost E0287 + plain XGBoost E0290.'
+change: plain logit average of E0287 + E0290
+model_family: blend
+uses_future_volume: false
+members:
+- E0287
+- E0290
+use_plain_average: true
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - extra
+  - lpz
+  - constr2
+  - pk
+model:
+  type: blend

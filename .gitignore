@@ -7,3 +7,11 @@ cache/
 *.nbconvert.ipynb
 GIT_COMMIT
 experiments/*/interpret/feature_sample.parquet
+
+# LaTeX build files of the report
+report/latex/*.aux
+report/latex/*.log
+report/latex/*.lof
+report/latex/*.out
+report/latex/*.toc
+report/latex/main.pdf

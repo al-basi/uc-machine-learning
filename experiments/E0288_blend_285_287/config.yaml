@@ -1,0 +1,31 @@
+exp_id: E0288
+parent_id: E0286
+hypothesis: 'No-MILP pair from two model families: two-stage LightGBM E0285 + two-stage XGBoost E0287.'
+change: plain logit average of E0285 + E0287
+model_family: blend
+uses_future_volume: false
+members:
+- E0285
+- E0287
+use_plain_average: true
+features:
+  groups:
+  - base
+  - wv_all
+  - econ
+  - constraints
+  - mix
+  - mix_econ
+  - sys
+  - sys_econ
+  - sys_econ_hv
+  - vol_all
+  - inflow_all
+  - price_shape
+  - lpt
+  - extra
+  - lpz
+  - constr2
+  - pk
+model:
+  type: blend

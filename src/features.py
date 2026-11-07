@@ -529,6 +529,9 @@ MILP_VARIANTS = {"milpv": dict(dump="value"), "milpl": dict(dump="value", loss=T
                  "milpq": dict(dump="value", loss="tunnel", pq=True),
                  # the same without a time limit: the result does not depend on the speed of the machine
                  "milpqn": dict(dump="value", loss="tunnel", pq=True, time_limit=None),
+                 # milpqn stopped at a 1 % gap: half the solve time (the slow cases spend it in the root node, so a node
+                 # limit does not help), 0.8 % of the unit-hours differ on the slow cases (experiments/E0293_milp_timing)
+                 "milpqg1": dict(dump="value", loss="tunnel", pq=True, time_limit=None, gap=1e-2),
                  "milpln": dict(dump="value", loss=True, time_limit=None)}
 
 
@@ -861,10 +864,10 @@ def g_plan(T, S):
             ("plan_m_rank", _rank_last(m)), ("plan_lp_unit", unit)]
 
 
-def g_xplant(T, S):
+def g_xplant(T, S, milp_tag="milpqn"):
     """What the LP and the MILP do in every plant, the same for all rows of a case hour: LP share of the plant power and
     MILP share of its units on at the hour, the same two as weekly means, and the LP margin of the first unit of the plant."""
-    u, _ = milp_variant(T, "milpqn")
+    u, _ = milp_variant(T, milp_tag)
     m, pf = lp_variant(T, "lpt")
     u = np.nan_to_num(u, nan=0.0)
     pmax = S["p_max"].to_numpy(np.float32)
@@ -1060,6 +1063,8 @@ def g_ustat(T, S):
 GROUPS = {**{t: _g_lp_variant(t) for t in LP_VARIANTS}, **{t: _g_milp_variant(t) for t in MILP_VARIANTS}, "wbal": g_wbal, "pk": g_pk, "lpz": g_lpz, "xp4": g_xp4, "localt": g_localt, "constr2": g_constr2, "ustat": g_ustat, "plan": g_plan, "xplant": g_xplant, "extra": g_extra, "rel_wk": g_rel_wk, "lpmwk": g_lpmwk, "pdp": g_pdp, "ucdp": g_ucdp, "lpmw": g_lpmw, "lpmx": g_lpmx, "hl": g_hl, "lpmf": g_lpmf, "lpsys": g_lpsys, "lpm": g_lpm, "milp": g_milp, "base": g_base, "prehist": g_prehist, "econ": g_econ, "constraints": g_constraints, "volume_future": g_volume_future,
           "mix": g_mix, "mix_econ": g_mix_econ, "sys": g_sys, "sys_econ": g_sys_econ, "sys_econ_hv": g_sys_econ_hv, "sys_hogga": g_sys_hogga, "wkdist": g_wkdist, "budget": g_budget, "lp": g_lp, "lp_hk": g_lp_hk, "spill": g_spill,
           "price_shape": g_price_shape, "wv_all": g_wv_all, "vol_all": g_vol_all, "inflow_all": g_inflow_all, "inflow_hr": g_inflow_hr}
+# xplant over another MILP variant: the same feature names, so use it instead of xplant, not beside it
+GROUPS.update({f"xplant_{t}": (lambda t: lambda T, S: g_xplant(T, S, t))(t) for t in MILP_VARIANTS})
 
 
 def build_matrix(T, S, groups, params=None):
