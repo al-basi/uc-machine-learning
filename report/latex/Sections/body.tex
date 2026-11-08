@@ -652,3 +652,7 @@ Two ideas in this table worked later. The first MILP overfitted and head losses 
 The labels are the output of an optimisation, so the most useful features came from solving a simplified version of that optimisation ourselves. Three physical corrections to this LP/MILP raised the validation AUC from 0.9874 to 0.9933 without fitting any new numbers. Summaries of the same solutions for all plants raised a single LightGBM to 0.9939, and the final blend reaches 0.9941. A plain LightGBM and a two-stage LightGBM, averaged with equal weights, gave the best and most stable result. Fitted blends, stacking and more tuning did not beat it. Our second submission swaps the two-stage LightGBM for a two-stage XGBoost and stops the MILP earlier, so it runs in 2.9 hours on a laptop. The remaining error is mostly about how many hours a unit runs in a given week, especially for Vinje G3 and Haukeli.
 
 All experiments with their settings and scores are listed in \texttt{experiments/registry.csv} in our repository.
+
+\section{Use of AI}
+
+We used an AI assistant as a coding aid. It helped us write code and implement our ideas faster, which let us run more experiments in the time we had, and it helped edit the language of the report. We planned the work, decided what to test, judged the results and chose the final submissions, and we take full responsibility for everything in the report.
