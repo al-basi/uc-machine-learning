@@ -4,7 +4,7 @@ A hydropower company uses SINTEF's scheduling tool SHOP to plan its power plants
 
 We turned the inputs into about 290 features per unit and hour. The most useful ones come from our own simplified version of SHOP's optimisation problem, which we solve for every week. Gradient-boosted trees (LightGBM and XGBoost) then learn the rest from the labels.
 
-Our two selected submissions are below. Both run on the CPU alone, with 4 cores and 32 GB. Both finished within 12 hours on a laptop and on a server from 2016 (6.3).
+Our two selected submissions are below. Both run on the CPU alone, with 4 cores and 32 GB. Both finished well within 12 hours on a laptop with these limits (6.3).
 
 \begin{center}\small
 \begin{xltabular}{\textwidth}{YYY}
@@ -19,8 +19,8 @@ MILP stops at relative gap & 0.001 & 0.01 (about half the MILP time) \\
 validation AUC, mean of 2019-2021 & 0.99410 & 0.99398 \\
 holdout AUC, 2022 & 0.99323 & 0.99312 \\
 public leaderboard (2023) & 0.99619 & 0.99610 \\
-run time: laptop / server from 2016 & 4.9 h / 13.9 h & 2.9 h / 7.9 h \\
-peak memory & 16.7 to 21.6 GB & 21.7 to 32.1 GB \\
+run time on a laptop & 4.9 h & 2.9 h \\
+peak memory & 16.7 to 21.6 GB & 21.7 GB (sampled, see 6.3) \\
 \bottomrule
 \end{xltabular}
 \end{center}

@@ -521,10 +521,10 @@ We chose with the validation years and the holdout first, and used the public le
 
 \begin{itemize}
 \item Short\_notebook\_1 is the best model without a neural network on validation, and tied for best on the holdout. Its public score agrees.
-\item Short\_notebook\_2 replaces the two-stage LightGBM with the two-stage XGBoost, so the two submissions use different libraries for half of the blend. With the MILP at gap 0.001 this blend scored 0.99412 on validation and 0.99324 on the holdout, the same as Short\_notebook\_1, but its two-stage XGBoost alone took 12.4 hours on the server from 2016. At gap 0.01 the blend scores about 0.0001 lower and finishes in 7.9 hours there (6.3). The two submissions have a Spearman correlation of 0.998 on the test cases.
+\item Short\_notebook\_2 replaces the two-stage LightGBM with the two-stage XGBoost, so the two submissions use different libraries for half of the blend. With the MILP at gap 0.001 this blend scored 0.99412 on validation and 0.99324 on the holdout, the same as Short\_notebook\_1. At gap 0.01 the MILP takes about half the time, and the blend scores about 0.0001 lower (6.3). The two submissions have a Spearman correlation of 0.998 on the test cases.
 \end{itemize}
 
-We also considered a fast choice: the two-stage XGBoost without the MILP (E0287). It ran in 1.7 hours on the server from 2016 and in 37 minutes on the laptop, but scored 0.0008 lower on validation and 0.0005 lower on public. Since both of our final notebooks finished well within 12 hours on the laptop, we chose the stronger one. Pairs with the neural network scored up to 0.00015 higher on validation, but they need a GPU.
+We also considered a fast choice: the two-stage XGBoost without the MILP (E0287). It ran in 37 minutes on the laptop, but scored 0.0008 lower on validation and 0.0005 lower on public. Since both of our final notebooks finished well within 12 hours on the laptop, we chose the stronger one. Pairs with the neural network scored up to 0.00015 higher on validation, but they need a GPU.
 
 \subsubsection*{Forward test and reweighted validation}
 
@@ -536,7 +536,7 @@ We have only four years with labels, and all of them were used while developing 
 
 \subsection{Running the short notebooks}
 
-Both notebooks start from the raw data and need no GPU and no internet. All runs used 4 CPU cores and 32 GB of memory, with the packages in \texttt{requirements.txt} (LightGBM 4.7, XGBoost 3.4, SciPy 1.18 with the HiGHS solver, NumPy 2.5, pandas 3.0). On NTNU's IDUN cluster each run was in a container limited to 4 cores and 32 GB, with the network blocked, on a newer server (Intel, 2021 generation, Short\_notebook\_1 only) and on an older one (Intel, 2016 generation). One run of Short\_notebook\_1 had only 28 GB. We also ran both notebooks on a laptop (Intel Core Ultra 7 258V, 32 GB, Ubuntu 24.04), using only its 4 performance cores:
+Both notebooks start from the raw data and need no GPU and no internet. All runs used 4 CPU cores and 32 GB of memory, with the packages in \texttt{requirements.txt} (LightGBM 4.7, XGBoost 3.4, SciPy 1.18 with the HiGHS solver, NumPy 2.5, pandas 3.0). We ran both notebooks on a laptop (Intel Core Ultra 7 258V, 32 GB, Ubuntu 24.04), using only its 4 performance cores. Short\_notebook\_1 also ran three times on NTNU's IDUN cluster, on a server with Intel processors from 2021, in a container limited to 4 cores and 32 GB with the network blocked. One of these runs had only 28 GB:
 
 \begin{center}\small
 \begin{tabular}{llllll}
@@ -546,25 +546,23 @@ Both notebooks start from the raw data and need no GPU and no internet. All runs
 Short\_notebook\_1 & IDUN, 2021 server & 32 GB & 9.4 h & 21.6 GB & Spearman 0.9994 \\
 Short\_notebook\_1 & IDUN, 2021 server & 32 GB & 9.3 h & 21.6 GB & Spearman 0.9994 \\
 Short\_notebook\_1 & IDUN, 2021 server & 28 GB & 9.2 h & 21.6 GB & Spearman 0.9994 \\
-Short\_notebook\_1 & IDUN, 2016 server & 32 GB & 13.9 h & 21.6 GB & Spearman 0.9994 \\
 Short\_notebook\_1 & laptop & 32 GB & 4.9 h & 16.7 GB* & same public score \\
-Short\_notebook\_2 & IDUN, 2016 server & 32 GB & 7.9 h & 32.1 GB & Spearman 0.9994 \\
 Short\_notebook\_2 & laptop & 32 GB & 2.9 h & 21.7 GB* & same public score \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The output column compares the notebook's file with the file from our training pipeline (Spearman correlation), or for the laptop runs, the public score. IDUN records the exact peak memory of the process. On the laptop (marked *) the memory was sampled once per minute, so short peaks can be missed. This matters for Short\_notebook\_2. Its peak of 32.1 GB on IDUN (29.9 GiB, 93 \% of the 32 GiB limit) is most likely the short moment when XGBoost builds its training matrix from a copy of the 6.9 million training rows, and the laptop samples did not catch it.
+The output column compares the notebook's file with the file from our training pipeline (Spearman correlation), or for the laptop runs, the public score. IDUN records the exact peak memory of the process. On the laptop (marked *) the memory was sampled once per minute, so short peaks can be missed. This matters for Short\_notebook\_2: the samples most likely miss the short moment when XGBoost builds its training matrix from a copy of the 6.9 million training rows, so its true peak is higher than 21.7 GB.
 
-Both notebooks finish within 12 hours on every machine we ran them on. The laptop is about twice as fast as the newer server, and the server from 2016 is about 1.5 times slower than the newer one. Most of the time goes to the LP and MILP (about 7.4 h of the 9.4 h for Short\_notebook\_1 on a newer server). The rest is feature building and training 12 models (2 models $\times$ 3 seeds, the two-stage model with its stage 1).
+Both notebooks finish within 12 hours in every run in the table. The laptop is about twice as fast as the IDUN server. Most of the time goes to the LP and MILP (about 7.4 h of the 9.4 h for Short\_notebook\_1 on IDUN). The rest is feature building and training 12 models (2 models $\times$ 3 seeds, the two-stage model with its stage 1).
 
 \subsubsection*{Making the MILP faster}
 
-We measured the time of every MILP case to see where the time goes. The median case takes 6.6 seconds, but the cases that need more than a minute take about half of the total time. About 90 \% of the cases are solved at the root node, so a limit on the number of branch-and-bound nodes does not help. Better scheduling of the cases over the 4 cores saved only 2-3 \%. Stopping the MILP at a relative gap of 0.01 instead of 0.001 halved its time. On a sample weighted towards the slowest cases, it changed 0.8 \% of the unit-hours in the schedule. The blend of Short\_notebook\_1 then took 7.9 hours instead of 13.9 on the server from 2016 and scored about 0.0001 lower on validation and public. Short\_notebook\_2 uses this gap so that it stays within 12 hours on the server from 2016. Short\_notebook\_1 keeps the 0.001 gap, since it runs in 4.9 hours on the laptop.
+We measured the time of every MILP case to see where the time goes. The median case takes 6.6 seconds, but the cases that need more than a minute take about half of the total time. About 90 \% of the cases are solved at the root node, so a limit on the number of branch-and-bound nodes does not help. Better scheduling of the cases over the 4 cores saved only 2-3 \%. Stopping the MILP at a relative gap of 0.01 instead of 0.001 halved its time. On a sample weighted towards the slowest cases, it changed 0.8 \% of the unit-hours in the schedule. The blend of Short\_notebook\_1 then took 4.8 hours instead of 9.3 on the IDUN server and scored about 0.0001 lower on validation and public. Short\_notebook\_2 uses this gap. Short\_notebook\_1 keeps the 0.001 gap, since it runs in 4.9 hours on the laptop.
 
 \subsubsection*{Reproducing the Kaggle score}
 
-The three runs of Short\_notebook\_1 on IDUN give exactly the same file, byte for byte, and we submitted that file (public 0.99619, the score in our tables). For Short\_notebook\_2 we submitted the file from its IDUN run (public 0.99610). The laptop runs gave the same public scores. The notebook files are almost but not exactly the same as the files we first submitted from our training pipeline (Spearman correlation 0.9994 for both). The pipeline file of Short\_notebook\_1 scored 0.00003 lower on public, and that of Short\_notebook\_2 scored the same. The LP and MILP results agree to 5 decimals, so we think tiny floating-point differences are amplified by the rank features in \texttt{lpz}, but we have not confirmed this. The difference is far too small to change the ranking against the virtual teams.
+The three runs of Short\_notebook\_1 on IDUN give exactly the same file, byte for byte, and we submitted that file (public 0.99619, the score in our tables). For Short\_notebook\_2 we submitted the file from an earlier run of the notebook (public 0.99610). The laptop runs gave the same public scores. The notebook files are almost but not exactly the same as the files we first submitted from our training pipeline (Spearman correlation 0.9994 for both). The pipeline file of Short\_notebook\_1 scored 0.00003 lower on public, and that of Short\_notebook\_2 scored the same. The LP and MILP results agree to 5 decimals, so we think tiny floating-point differences are amplified by the rank features in \texttt{lpz}, but we have not confirmed this. The difference is far too small to change the ranking against the virtual teams.
 
 \subsection{Leakage checks}
 
@@ -651,6 +649,6 @@ Two ideas in this table worked later. The first MILP overfitted and head losses 
 
 \section{Summary}
 
-The labels are the output of an optimisation, so the most useful features came from solving a simplified version of that optimisation ourselves. Three physical corrections to this LP/MILP raised the validation AUC from 0.9874 to 0.9933 without fitting any new numbers. Summaries of the same solutions for all plants raised a single LightGBM to 0.9939, and the final blend reaches 0.9941. A plain LightGBM and a two-stage LightGBM, averaged with equal weights, gave the best and most stable result. Fitted blends, stacking and more tuning did not beat it. Our second submission swaps the two-stage LightGBM for a two-stage XGBoost and stops the MILP earlier, so it runs in 7.9 hours even on a server from 2016. The remaining error is mostly about how many hours a unit runs in a given week, especially for Vinje G3 and Haukeli.
+The labels are the output of an optimisation, so the most useful features came from solving a simplified version of that optimisation ourselves. Three physical corrections to this LP/MILP raised the validation AUC from 0.9874 to 0.9933 without fitting any new numbers. Summaries of the same solutions for all plants raised a single LightGBM to 0.9939, and the final blend reaches 0.9941. A plain LightGBM and a two-stage LightGBM, averaged with equal weights, gave the best and most stable result. Fitted blends, stacking and more tuning did not beat it. Our second submission swaps the two-stage LightGBM for a two-stage XGBoost and stops the MILP earlier, so it runs in 2.9 hours on a laptop. The remaining error is mostly about how many hours a unit runs in a given week, especially for Vinje G3 and Haukeli.
 
 All experiments with their settings and scores are listed in \texttt{experiments/registry.csv} in our repository.

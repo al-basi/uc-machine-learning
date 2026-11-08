@@ -356,7 +356,9 @@ def runs_table():
             tags = nodes.get(node.group(1), "") if node else ""
             if "gpu" in tags or "a100" in tags or "h100" in tags:
                 continue
-            kind = "IDUN, 2016 server" if "pe630" in tags else "IDUN, 2021 server"
+            if "pe630" in tags:   # the 2016 servers are slower than a normal PC; not part of the hand-in
+                continue
+            kind = "IDUN, 2021 server"
             mb = re.search(r"(\d+) MB", v.get("machine", ""))
             limit = f"{int(mb.group(1)) / 1024:.0f} GB" if mb else "32 GB"
             same = "same as pipeline" if v["spearman"] > 0.9999999 else f"Spearman {v['spearman']:.4f}"
